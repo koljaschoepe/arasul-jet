@@ -1,8 +1,8 @@
 # Probelauf der Schleife am Orin, 29.11.2026
 
 > Karte `schleife-abnahme-am-orin` (J47, M7). Probelauf mit Stellvertretern,
-> **kein** Abnahmelauf: die zwei echten Läufe (Koljas echte Meldung, zwei
-> Tage, einmal Codex) kann nur Kolja fahren. Ablauf und Kurzanleitung:
+> **kein** Abnahmelauf: die zwei echten Läufe (echte Meldung des Inhabers, zwei
+> Tage, einmal Codex) kann nur der Inhaber fahren. Ablauf und Kurzanleitung:
 > [`docs/ops/SCHLEIFE_ABNAHME.md`](../../../ops/SCHLEIFE_ABNAHME.md).
 
 `probe-j36-a` meldet, `probe-admin` arbeitet in der Werkstatt, App Probe
@@ -29,6 +29,6 @@ nach Live, Rückfrage, live, `09` live nachher.
 | Fund                                                                                                                                                     | Folge                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Probe-App stand auf Bibliothek 5, das Gerät liefert 6: das Kit weist ab                                                                                  | Vor jedem Lauf `vorher` und die Fassung der Bibliothek prüfen; Kurzanleitung nennt `marken --sync`                                     |
-| `probe-j36-a` hatte keinen Zugang zur App                                                                                                                | Freigabe nötig; für Kolja entfällt das, er ist Entwickler und Eigentümer                                                               |
-| `claude -p` im Kit-Klon ignoriert die erlaubten Befehle, solange der Ordner nicht als vertraut bestätigt ist, und hält jeden `node .ara/tools`-Aufruf an | Für Proben `--permission-mode bypassPermissions`; Kolja bestätigt den Ordner einmal interaktiv. Folgekarte fürs Kit (siehe PR „Offen“) |
+| `probe-j36-a` hatte keinen Zugang zur App                                                                                                                | Freigabe nötig; für den Inhaber entfällt das, er ist Entwickler und Eigentümer                                                               |
+| `claude -p` im Kit-Klon ignoriert die erlaubten Befehle, solange der Ordner nicht als vertraut bestätigt ist, und hält jeden `node .ara/tools`-Aufruf an | Für Proben `--permission-mode bypassPermissions`; der Inhaber bestätigt den Ordner einmal interaktiv. Folgekarte fürs Kit (siehe PR „Offen“) |
 | Das Ergebnis kannte weder Agent noch Laufart                                                                                                             | `motor` und `laufart` im Ergebnis ergänzt                                                                                              |

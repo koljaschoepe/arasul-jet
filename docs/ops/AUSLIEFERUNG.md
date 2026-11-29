@@ -476,8 +476,8 @@ keinen Healthcheck), Oberfläche 200, `SYSTEM_VERSION` 0.8.15. Aufgeräumt:
 bleibt als Rückweg. Zählung vorher gegen nachher gleich: Konten (Zeilen und Hash
 der Zugänge), Lizenzdateien, Apps, App-Stände, App-Datenbanken, Flows, Modelle,
 Firmenordner-Rechte; verschoben haben sich nur `api_keys` (+1, der Schlüssel für
-den Lauf) und der Firmenordner (4381 auf 4417 Dateien, der Abgleich von Koljas
-Konto schreibt alle fünf Minuten weiter; nichts fehlt).
+den Lauf) und der Firmenordner (4381 auf 4417 Dateien, der Abgleich vom
+Konto des Inhabers schreibt alle fünf Minuten weiter; nichts fehlt).
 
 **Eine Fassung bringt ihr eigenes Skript mit, und das läuft beim nächsten
 Einspielen.** `v0.8.15` wurde vor dem Fix des Hilfscontainers getaggt: wer auf

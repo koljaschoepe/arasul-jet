@@ -440,9 +440,9 @@ describe('Der Fingerabdruck des Kontraktes', () => {
     // des Abschnitts `marken` nennen sie so. Kein Weg, kein Feld, kein Bereich
     // aendert sich. Eine App, die `/marken/5/` laedt, findet dort nichts mehr
     // und meldet die Verwaltung; die Vorlage des Kits zieht nach. Die Zahl
-    // bleibt bei 14, die Entscheidung ueber eine 15 liegt bei Kolja.
+    // bleibt zunaechst bei 14.
     //
-    // 27.11.2026 (M7, J60, Entscheidung der Hauptsitzung im Auftrag Koljas):
+    // 27.11.2026 (M7, J60, Entscheidung der Hauptsitzung im Auftrag des Inhabers):
     // Kontrakt 15, `abteilung` im Manifest, freiwillig. Der Store gruppiert
     // danach, ohne das Feld steht eine App unter „Weitere“. Ein Kit, das nur
     // bis 14 zaehlt, meldet „Geraet ist neuer“; die Kit-Seite ist eine

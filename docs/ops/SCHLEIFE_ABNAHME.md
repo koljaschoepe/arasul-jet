@@ -63,7 +63,7 @@ Das braucht es einmal je Rechner und Gerät, nicht je Lauf.
 ## Schritt 0: vorher prüfen
 
 ```bash
-ARASUL_PLAYWRIGHT=/Users/koljaschope/Code/arasul/arasul-jet \
+ARASUL_PLAYWRIGHT=/pfad/zum/arasul-jet \
 ARASUL_BENUTZER=probe-admin \
 ARASUL_PASSWORT="$(geheim get 'Arasul Jet Dashboard, probe-admin (Orin)')" \
 ARASUL_SCHLUESSEL="$(security find-generic-password -a ARASUL_FEEDBACK_ORIN -s ara-kit -w)" \
@@ -76,6 +76,15 @@ und Livefassung mit Oberfläche, dass **im Test nichts wartet** (sonst wäre
 „Test nach Live“ in Schritt 5 nicht nur Ihre Änderung), das Icon über der App,
 dass ein Klick ein Foto aufnimmt, und mit dem Schlüssel den Kontrakt und die
 Sicht des Kits. Die letzte Zeile sagt, ob Bilder an den Agenten gehen.
+
+Weitere Umgebung, alles freiwillig:
+
+| Variable            | Wirkung                                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ARASUL_URL`        | Adresse des Geräts, Vorgabe `https://100.121.244.80`.                                                             |
+| `ARASUL_NEU`        | nur beim Schritt `live`: die Fassung, die danach live laufen muss.                                                |
+| `ARASUL_BILDER`     | Ordner, in den je Schritt ein Bild geht (1440 px, hell).                                                          |
+| `ARASUL_AUSBLENDEN` | App-Kennungen, deren Kacheln und Einträge in der Leiste auf den Bildern fehlen, etwa wenn ihr Name ein Kunde ist. |
 
 ## Schritt 1: melden, über das Icon
 
@@ -182,7 +191,7 @@ Fassung …“. Darunter „Zurück“, 24 Stunden lang, auf die Fassung davor.
 ## Schritt 6: nachher prüfen
 
 ```bash
-ARASUL_PLAYWRIGHT=/Users/koljaschope/Code/arasul/arasul-jet \
+ARASUL_PLAYWRIGHT=/pfad/zum/arasul-jet \
 ARASUL_BENUTZER=probe-admin \
 ARASUL_PASSWORT="$(geheim get 'Arasul Jet Dashboard, probe-admin (Orin)')" \
 ARASUL_SCHLUESSEL="$(security find-generic-password -a ARASUL_FEEDBACK_ORIN -s ara-kit -w)" \
@@ -254,7 +263,7 @@ klicken wollen (nur für Proben): `melden "<text>"`, `eingang <nr>`, `live`.
 
 ## Der Probelauf vom 29.11.2026
 
-Stellvertreter statt Kolja: `probe-j36-a` (Mitarbeiter) meldet, `probe-admin`
+Stellvertreter statt des Inhabers: `probe-j36-a` (Mitarbeiter) meldet, `probe-admin`
 (Entwickler) arbeitet in der Werkstatt, App „Probe Cockpit“
 (`probe-cockpit-1120`, Fassung 3.2.0 → 3.2.1), Kit 0.91.0 im frischen Klon mit
 Schlüsselbund, Agent Claude Code (`claude -p`). Zählt nicht als einer der

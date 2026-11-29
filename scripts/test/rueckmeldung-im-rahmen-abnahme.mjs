@@ -20,7 +20,7 @@
  * Abnahme bleiben in der Liste (Text beginnt mit „Abnahme J42“).
  *
  *   ssh -f -N -L 8443:localhost:443 jetson
- *   ARASUL_PLAYWRIGHT=/Users/koljaschope/Code/arasul/arasul-jet \
+ *   ARASUL_PLAYWRIGHT=/pfad/zum/arasul-jet \
  *   ARASUL_BENUTZER=probe-admin \
  *   ARASUL_PASSWORT="$(geheim get 'Arasul Jet Dashboard, probe-admin (Orin)')" \
  *   ARASUL_A=probe-j36-a ARASUL_A_PASSWORT="$(geheim get 'Arasul Orin Probe-Konto probe-j36-a')" \

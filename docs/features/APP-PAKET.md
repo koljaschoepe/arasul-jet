@@ -535,7 +535,7 @@ Eine App **kann** die Bibliothek vom Gerät laden, statt sie als Kopie ins
 Paket zu legen. Dann nennt ihr Manifest nur die Hauptzahl:
 
 ```json
-{ "marken": "5" }
+{ "marken": "6" }
 ```
 
 und ihr Frontend lädt `/marken/6/marken.css` und `/marken/6/marken.js`. Das
@@ -544,7 +544,7 @@ Paket trägt keine Datei der Bibliothek. Der Kontrakt sagt es im Abschnitt
 Versionsregel); den Weg für App-Entwickler mit Beispielen beschreibt
 [APPS.md](APPS.md#die-bibliothek-zur-laufzeit-m5).
 
-**Freiwillig.** Ein Paket mit Kopie (`"marken": "5.2.1"`) rollt unverändert
+**Freiwillig.** Ein Paket mit Kopie (`"marken": "6.0.0"`) rollt unverändert
 aus und bekommt in der Verwaltung weiter die Warnung, sobald es veraltet. Die
 Kontraktversion geht trotzdem auf **9**: ein Kit, das gegen 8 prüft, wiese
 `"marken": "5"` als ungültige Fassung ab. Das Kit hebt `KIT_CONTRACT_VERSIONS`

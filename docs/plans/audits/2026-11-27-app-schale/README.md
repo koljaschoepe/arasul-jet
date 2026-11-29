@@ -13,7 +13,7 @@ Stand 27.11.2026. Gemessen am Demo-Bau (`npm run demo:bauen`, lokal ausgeliefert
 
 ## Bewusst offen
 
-- **Abteilung hat keine Quelle.** Ein Feld in `app.json` wäre Kontrakt 15 (Fingerabdruck in `appKontrakt.test.js`), das entscheidet Kolja. Bis dahin steht jede App unter „Weitere“.
+- **Abteilung hat keine Quelle.** Ein Feld in `app.json` wäre Kontrakt 15 (Fingerabdruck in `appKontrakt.test.js`), das entschied der Inhaber (ja, Kontrakt 15). Ohne das Feld steht jede App unter „Weitere“.
 - Wischen gibt nur frei, wo die Freigabe keine Felder hat und die App sie nicht selbst zeigt.
 - Plus öffnet die Suche; „Neu“ als eigene Auswahl fehlt.
 - „Erste Schritte“ und „Zuletzt“ liegen je Browser, nicht am Gerät.

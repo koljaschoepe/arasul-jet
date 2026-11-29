@@ -221,6 +221,14 @@ Plattform-API mit der Sitzung des Menschen davor. Regeln und Begründung:
 [`RUECKMELDUNG.md`, Die Werkstatt](RUECKMELDUNG.md#die-werkstatt);
 Dienst: `apps/dashboard-backend/src/services/app/mitgeliefert.js`.
 
+**Warum die Werkstatt in der Datenbank fehlt (gemessen am Orin, 29.11.2026).**
+Die Kachel „Werkstatt“ im Store kommt aus `mitgeliefert.js`, nicht aus der
+Tabelle `apps`: dort steht sie nie, und das ist Absicht. Fragt jemand (ein
+Agent, ein Werkzeug des Kits) `GET /apps/werkstatt/api/agent`, antwortet das
+Gerät mit 404 und warnt im Log „werkstatt hat unter … keine Schnittstelle“: die
+Werkstatt hat kein Backend, das sich beschreiben könnte. Das ist kein Fehler.
+Wer sie beschreiben will, liest `app.json` aus dem Abbild.
+
 ### Über jeder App das Icon der Rückmeldung (J42, M7)
 
 Der Rahmen legt oben rechts über jede App ein kleines Icon. Ein Mitarbeiter
@@ -323,7 +331,7 @@ Fassung 5.x.
 dass es keine Kopie gibt, die veralten könnte:
 
 ```json
-{ "marken": "5" }
+{ "marken": "6" }
 ```
 
 **Ohne Bau** (zwei Dateien im Paket, `index.html` und ein Skript):
@@ -1109,7 +1117,7 @@ abgelaufener Schlüssel darf kein Update blockieren, das vielleicht genau den
 Fehler behebt, wegen dem jemand anruft.
 
 **Test- und Livestand zählen zusammen: jede eingespielte App belegt einen
-Platz** (Entscheidung Kolja vom 30.08.2026, J30). Gezählt werden die Zeilen in
+Platz** (Entscheidung des Inhabers vom 30.08.2026, J30). Gezählt werden die Zeilen in
 `apps` und nicht die Stände — eine App mit beiden Ständen ist eine App und kein
 Paar. Phase H7 hatte den Riegel auf das Schalten nach live verschoben, mit dem
 Argument, die Lizenz kaufe den Betrieb; am 30.08.2026 lagen daraufhin drei Apps

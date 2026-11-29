@@ -45,7 +45,7 @@ Jede dieser Stellen schreibt im Protokoll des Trockenlaufs
 id -u        # Sollwert 1000, siehe unten
 # Auf dem Spark, als der Benutzer, der Docker darf. Artefakt wie bei jedem Kunden:
 tar xzf arasul-<Fassung>.tar.gz && cd arasul-<Fassung>
-./install.sh --ssh-behalten        # der Spark ist Kolja zugaenglich, SSH bleibt wie es ist
+./install.sh --ssh-behalten        # der Spark ist dem Inhaber zugaenglich, SSH bleibt wie es ist
 ```
 
 **Sollwert:** `install.sh` endet mit 0, `docker compose ps` zeigt jeden Dienst

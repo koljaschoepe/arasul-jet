@@ -28,7 +28,7 @@
  *   ARASUL_URL=https://100.121.244.80 ARASUL_APP=probe-rahmen-1007 \
  *   ARASUL_ADMIN_PW="$(geheim get 'Arasul Jet Dashboard, probe-admin (Orin)')" \
  *   ARASUL_MA_PW="$(geheim get 'Arasul Orin Probe-Konto probe-j36-a')" \
- *   ARASUL_PLAYWRIGHT=/Users/koljaschope/Code/arasul/arasul-jet \
+ *   ARASUL_PLAYWRIGHT=/pfad/zum/arasul-jet \
  *     node scripts/test/rahmen-einheitlich-bilder.mjs
  *
  * Bilder unter docs/plans/audits/<tag>-rahmen-einheitlich/. Rückgabe 0, wenn

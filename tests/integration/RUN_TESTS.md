@@ -4,7 +4,7 @@
 
 1. **Docker Compose Services Running**
    ```bash
-   cd /Users/koljaschope/Documents/dev/claude
+   cd /pfad/zum/repo
    docker-compose up -d
    ```
 
@@ -28,7 +28,7 @@
 ### All Tests
 
 ```bash
-cd /Users/koljaschope/Documents/dev/claude
+cd /pfad/zum/repo
 pytest tests/integration/test_self_healing_llm.py -v
 ```
 
@@ -103,7 +103,7 @@ docker logs llm-service
 **Solution:**
 ```bash
 # Ensure running from project root
-cd /Users/koljaschope/Documents/dev/claude
+cd /pfad/zum/repo
 pytest tests/integration/test_self_healing_llm.py -v
 ```
 
