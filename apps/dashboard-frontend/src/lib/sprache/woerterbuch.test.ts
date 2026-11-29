@@ -68,4 +68,10 @@ describe('Wörterbuch', () => {
     expect(uebersetzeText('21.11.2026, 01:27')).toBe('21/11/2026, 01:27');
     expect(uebersetzeText('Brückentage 03.12.2026')).toBe('Brückentage 03/12/2026');
   });
+
+  it('übersetzt eingesetzte Werte mit Muster (Stand mit Datum)', () => {
+    expect(uebersetzeText('Die Fassung davor (Stand 02.10.2026) lässt sich wieder holen.')).toBe(
+      'The previous version (version of 02/10/2026) can be restored.'
+    );
+  });
 });

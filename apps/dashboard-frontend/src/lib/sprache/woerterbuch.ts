@@ -223,7 +223,7 @@ const WOERTER_KERN: Record<string, string> = {
   Betriebsleiterin: 'Operations manager',
   'Liegt bei Ihnen.': 'Waiting for you.',
   'Was bei Ihnen liegt, steht direkt darunter bei „Für Sie“.':
-    'What is waiting for you is listed right below under “For you”.',
+    'Waiting for you? See “For you” below.',
   'Ihr Name und Ihre Adresse auf diesem Gerät.': 'Your name and address on this server.',
   'Die Telefonnummer des Servicetechnikers direkt in der Zeile wäre praktisch.':
     'The service technician’s phone number right in the row would be handy.',
@@ -306,7 +306,13 @@ const ZAHLEN: Record<string, string> = {
   Zwölf: 'Twelve',
 };
 
-const name = (s: string) => WOERTER[s] ?? s;
+/** Ein eingesetzter Wert: ein Wort aus dem Wörterbuch, ein Muster (`Stand 21/11/2026`) oder er selbst. */
+const name = (s: string): string => {
+  const w = WOERTER[s];
+  if (w !== undefined) return w;
+  for (const [muster, ersatz] of MUSTER) if (muster.test(s)) return s.replace(muster, ersatz);
+  return s;
+};
 
 /** Sätze mit Zahlen oder Namen darin. Reihenfolge zählt: das erste Muster gewinnt. */
 export const MUSTER: Array<[RegExp, (...teile: string[]) => string]> = [

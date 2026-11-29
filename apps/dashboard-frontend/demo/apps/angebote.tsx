@@ -239,7 +239,7 @@ const def: AppDef = {
     titel: t('Angebote und Aufträge je Monat', 'Quotes and orders per month'),
     satz: t(
       'Netto in Tausend Euro, die letzten zwölf Monate.',
-      'Net in thousand euros, the last twelve months.'
+      'Net, in thousands of euros, last twelve months.'
     ),
     art: 'balken',
     data: proMonat(liste, e => String(e.felder.datum), 12, {
@@ -377,7 +377,10 @@ const def: AppDef = {
             titel: t('Angeboten und gewonnen je Monat', 'Quoted and won per month'),
             d: {
               titel: t('Angeboten und gewonnen je Monat', 'Quoted and won per month'),
-              satz: t(`Netto in Tausend Euro, ${z.text}.`, `Net in thousand euros, ${z.text}.`),
+              satz: t(
+                `Netto in Tausend Euro, ${z.text}.`,
+                `Net, in thousands of euros, ${z.text}.`
+              ),
               art: 'balken',
               data: monate,
               series: [
