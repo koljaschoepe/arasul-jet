@@ -705,6 +705,20 @@ async function entferneApp(appId, { dateien = true } = {}) {
 }
 
 /**
+ * Nennt das Manifest die Suchroute (J58, M7)? Ein Eintrag im Feld `agent` mit
+ * `GET` und dem Weg `suche`: die App beantwortet `GET suche?q=&limit=` mit
+ * `{ data: [{ titel, unterzeile, art, pfad }] }`. Kein neues Manifestfeld, die
+ * Route steht dort, wo die App ihre Wege nennt. Die Shell fragt sie nur, wenn
+ * hier `true` steht.
+ */
+function hatSuchroute(manifest) {
+  return (
+    Array.isArray(manifest?.agent) &&
+    manifest.agent.some(r => r?.method === 'GET' && r?.path === 'suche')
+  );
+}
+
+/**
  * Die Apps, die dieser Mensch sehen darf, mit dem Stand, der fuer ihn gilt.
  *
  * Das ist die Liste aus der Vision: „Mitarbeiter melden sich an und sehen die
@@ -754,6 +768,7 @@ async function appsFuerNutzer(benutzerId) {
               version: z.live_version,
               pfad: `/apps/${z.id}/`,
               api: z.live_manifest?.backend ? `/apps/${z.id}/api/` : null,
+              suche: z.live_manifest?.backend ? hatSuchroute(z.live_manifest) : false,
             }
           : null,
       test:
@@ -762,6 +777,7 @@ async function appsFuerNutzer(benutzerId) {
               version: z.test_version,
               pfad: `/apps/${z.id}/test/`,
               api: z.test_manifest?.backend ? `/apps/${z.id}/test/api/` : null,
+              suche: z.test_manifest?.backend ? hatSuchroute(z.test_manifest) : false,
             }
           : null,
     });
@@ -892,6 +908,7 @@ module.exports = {
   schalte,
   entferneApp,
   appsFuerNutzer,
+  hatSuchroute,
   leseReihenfolge,
   setzeSymbolErsatz,
   setzeReihenfolge,

@@ -237,3 +237,48 @@ describe('URL-Mapping (ansichtZuPfad / pfadZuAnsicht)', () => {
     }
   });
 });
+
+describe('Ziel in der App (J58, Treffer der Suche)', () => {
+  it('steht in der Adresse und kommt aus ihr zurück', async () => {
+    const { ansichtZuPfad, pfadZuAnsicht } = await import('../workspaceStore');
+    const adresse = ansichtZuPfad({
+      type: 'app',
+      appId: 'angebote',
+      stand: 'live',
+      ziel: '/?nr=17',
+    });
+    expect(adresse).toBe('/workspace/app/angebote?ziel=%2F%3Fnr%3D17');
+    const [pfad, abfrage] = adresse.replace('/workspace', '').split('?');
+    expect(pfadZuAnsicht(pfad ?? '', `?${abfrage}`)).toEqual({
+      type: 'app',
+      appId: 'angebote',
+      stand: 'live',
+      ziel: '/?nr=17',
+    });
+  });
+
+  it('weist Ziele ab, die aus der App herausführen', async () => {
+    const { zielSaeubern } = await import('../workspaceStore');
+    for (const boese of [
+      '//evil.example',
+      'https://evil.example',
+      '/a/../../b',
+      '/a\\b',
+      '',
+      'x',
+    ]) {
+      expect(zielSaeubern(boese)).toBeUndefined();
+    }
+    expect(zielSaeubern('/angebote/17?tab=1')).toBe('/angebote/17?tab=1');
+  });
+
+  it('setzt Ziel und Vorgang hinter den Weg der App', async () => {
+    const { appAdresse } = await import('../workspaceStore');
+    expect(appAdresse('a', 'live')).toBe('/apps/a/');
+    expect(appAdresse('a', 'test', { ziel: '/?nr=17' })).toBe('/apps/a/test/?nr=17');
+    expect(appAdresse('a', 'live', { ziel: '/?nr=17', vorgang: 4 })).toBe(
+      '/apps/a/?nr=17&freigabe=4'
+    );
+    expect(appAdresse('a', 'live', { ziel: '//x', vorgang: 4 })).toBe('/apps/a/?freigabe=4');
+  });
+});

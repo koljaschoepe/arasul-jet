@@ -96,7 +96,8 @@ afterEach(() => {
 
 const kennzeichen = wert => db.query.mockResolvedValueOnce({ rows: [{ entwickler: wert }] });
 /** `istAktiv` in `mitgeliefert.js`: eine Zeile, wenn die Person aktiv ist. */
-const aktiv = (ja = true) => db.query.mockResolvedValueOnce({ rows: ja ? [{ '?column?': 1 }] : [] });
+const aktiv = (ja = true) =>
+  db.query.mockResolvedValueOnce({ rows: ja ? [{ '?column?': 1 }] : [] });
 
 describe('die Kennung ist vergeben, die neue und die alte', () => {
   test.each(['werkstatt', 'entwickler-cockpit'])(
@@ -200,7 +201,7 @@ describe('wer die Werkstatt öffnet: jede aktive Person', () => {
         name: 'Werkstatt',
         symbol: 'hammer',
         mitgeliefert: true,
-        live: { version: '2.0.0', pfad: '/apps/werkstatt/', api: null },
+        live: { version: '2.0.0', pfad: '/apps/werkstatt/', api: null, suche: true },
         test: null,
       }),
     ]);
@@ -393,5 +394,57 @@ describe('GET /api/werkstatt/apps', () => {
       live: { version: '2.0.0' },
       meldungen: { offen: 1 },
     });
+  });
+});
+
+describe('GET /api/werkstatt/suche (J58)', () => {
+  const zeile = {
+    id: '17',
+    app_id: 'urlaub',
+    app_name: 'Urlaub',
+    stand: 'live',
+    seite: '/',
+    text: 'Der Knopf Speichern reagiert nicht',
+    stand_meldung: 'offen',
+    erstellt_am: '2026-11-29T10:00:00Z',
+  };
+
+  test('ohne das Recht nur die eigenen Meldungen: die Abfrage bindet die Person', async () => {
+    kennzeichen(false);
+    db.query.mockResolvedValueOnce({ rows: [zeile] });
+    const res = await request(app()).get('/api/werkstatt/suche?q=knopf&limit=5');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([
+      {
+        titel: 'Der Knopf Speichern reagiert nicht',
+        unterzeile: '#17 · Urlaub · offen',
+        art: 'Meldung',
+        pfad: '/?meldung=17',
+      },
+    ]);
+    const [sql, wert] = db.query.mock.calls[1];
+    expect(sql).toMatch(/person_id = \$3/);
+    expect(wert).toEqual(['%knopf%', 5, '2', null]);
+  });
+
+  test('mit dem Recht alle Meldungen: keine Person gebunden', async () => {
+    kennzeichen(true);
+    db.query.mockResolvedValueOnce({ rows: [] });
+    const res = await request(app()).get('/api/werkstatt/suche?q=%2317');
+    expect(res.status).toBe(200);
+    expect(db.query.mock.calls[1][1]).toEqual(['%#17%', 10, null, '17']);
+  });
+
+  test('unter zwei Zeichen: leere Liste, keine Abfrage', async () => {
+    const res = await request(app()).get('/api/werkstatt/suche?q=a');
+    expect(res.body.data).toEqual([]);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  test('Platzhalter im Suchtext zaehlen als Zeichen', async () => {
+    kennzeichen(true);
+    db.query.mockResolvedValueOnce({ rows: [] });
+    await request(app()).get('/api/werkstatt/suche?q=50%25_x');
+    expect(db.query.mock.calls[1][1][0]).toBe('%50\\%\\_x%');
   });
 });

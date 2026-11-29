@@ -59,7 +59,7 @@ import { AppWindow } from '@marken/symbole';
 import { useTheme, themeAmDokument, transparenzAmDokument } from '@/hooks/useTheme';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  appPfad,
+  appAdresse,
   istPalettenTaste,
   useWorkspaceStore,
   type AppStand,
@@ -78,9 +78,11 @@ interface AppRahmenProps {
    * `docs/features/APP-PAKET.md`); ein anderer Vorgang lädt den Rahmen neu.
    */
   vorgang?: number;
+  /** Wohin in der App (Treffer der Suche, J58): Pfad relativ zur App, etwa `/?nr=17`. */
+  ziel?: string;
 }
 
-export function AppRahmen({ appId, stand, vorgang }: AppRahmenProps) {
+export function AppRahmen({ appId, stand, vorgang, ziel }: AppRahmenProps) {
   const { data: apps, isLoading, isError } = useMeineApps();
   const { theme, transparenzReduziert } = useTheme();
   // Die Kapsel schwebt seit J60 nicht mehr über der App, sondern steht in der
@@ -207,9 +209,9 @@ export function AppRahmen({ appId, stand, vorgang }: AppRahmenProps) {
         // in dessen Verlauf — ein „Zurück" im Browser landete dann in der
         // vorigen App statt im vorigen Tab. Das THEME steht bewusst nicht darin
         // (siehe Kopf).
-        key={`${appId}:${stand}:${vorgang ?? ''}`}
+        key={`${appId}:${stand}:${vorgang ?? ''}:${ziel ?? ''}`}
         ref={rahmen}
-        src={appPfad(appId, stand) + (vorgang ? `?freigabe=${vorgang}` : '')}
+        src={appAdresse(appId, stand, { vorgang, ziel })}
         title={name ?? appId}
         // Jedes Dokument, das in diesem Rahmen ankommt, bekommt das Theme —
         // auch das zweite, wenn die App in sich weiternavigiert. Ein Effekt

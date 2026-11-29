@@ -37,6 +37,12 @@ export interface Ansicht {
    */
   vorgang?: number;
   /**
+   * Nur bei `app`: wohin in der App (J58, Treffer der Suche). Ein Pfad relativ
+   * zur App mit führendem `/`, etwa `/?nr=17`; die App liest ihn aus ihrer
+   * Adresse. Steht als `?ziel=` in der Adresse der Shell.
+   */
+  ziel?: string;
+  /**
    * Bei `verwaltung` und `settings`: welcher Bereich. Fehlt er, gilt der erste.
    * Die Einstellungen haben seit dem 07.10.2026 je Bereich eine Seite
    * (`/workspace/settings/<bereich>`: profil, passwort, rechner,
@@ -83,9 +89,13 @@ export function ansichtId(a: Ansicht): string {
 /** Ansicht → Adresse unterhalb von /workspace (bei einer App mit dem Vorgang als Abfrage). */
 export function ansichtZuPfad(a: Ansicht): string {
   if (a.type === 'app') {
+    const q = new URLSearchParams();
+    if (a.vorgang) q.set('freigabe', String(a.vorgang));
+    if (a.ziel) q.set('ziel', a.ziel);
+    const abfrage = q.toString();
     return (
       `/workspace/app/${a.appId}${a.stand === 'test' ? '/test' : ''}` +
-      (a.vorgang ? `?freigabe=${a.vorgang}` : '')
+      (abfrage ? `?${abfrage}` : '')
     );
   }
   if (a.type === 'verwaltung' && a.bereich) {
@@ -146,6 +156,36 @@ export function appPfad(appId: string, stand: AppStand = 'live'): string {
   return stand === 'test' ? `/apps/${appId}/test/` : `/apps/${appId}/`;
 }
 
+/**
+ * Ein Ziel in der App ist ein Pfad relativ zur App: ein `/`, dann kein zweiter
+ * Schrägstrich, kein Backslash, kein `..`, kein Steuerzeichen, höchstens 300
+ * Zeichen. Alles andere wirft die Shell weg: ein Treffer (oder eine Adresse)
+ * darf den Rahmen nie aus der App heraus auf eine fremde Seite zeigen lassen.
+ */
+export function zielSaeubern(ziel: string | null | undefined): string | undefined {
+  if (typeof ziel !== 'string' || ziel.length === 0 || ziel.length > 300) return undefined;
+  if (!ziel.startsWith('/') || ziel.startsWith('//')) return undefined;
+  // eslint-disable-next-line no-control-regex
+  if (/[\\\u0000-\u001f\u007f]/.test(ziel)) return undefined;
+  if (ziel.split(/[/?#]/).some(teil => teil === '..')) return undefined;
+  return ziel;
+}
+
+/** Die Adresse im Rahmen: der Weg der App, dahinter Ziel und Vorgang. */
+export function appAdresse(
+  appId: string,
+  stand: AppStand = 'live',
+  optionen: { vorgang?: number; ziel?: string } = {}
+): string {
+  const basis = appPfad(appId, stand);
+  const ziel = zielSaeubern(optionen.ziel);
+  let adresse = basis + (ziel ? ziel.slice(1) : '');
+  if (optionen.vorgang) {
+    adresse += (adresse.includes('?') ? '&' : '?') + `freigabe=${optionen.vorgang}`;
+  }
+  return adresse;
+}
+
 /** URL-Pfad (nach /workspace) → Ansicht, oder null wenn unbekannt. */
 export function pfadZuAnsicht(subPath: string, search = ''): Ansicht | null {
   const parts = subPath.split('/').filter(Boolean);
@@ -159,12 +199,15 @@ export function pfadZuAnsicht(subPath: string, search = ''): Ansicht | null {
       // Link — und eine Kennung, die keine ist, erst recht keine.
       const appId = parts[1];
       if (!appId || !APP_KENNUNG.test(appId)) return null;
-      const vorgang = Number(new URLSearchParams(search).get('freigabe'));
+      const abfrage = new URLSearchParams(search);
+      const vorgang = Number(abfrage.get('freigabe'));
+      const ziel = zielSaeubern(abfrage.get('ziel'));
       return {
         type: 'app',
         appId,
         stand: parts[2] === 'test' ? 'test' : 'live',
         ...(Number.isInteger(vorgang) && vorgang > 0 ? { vorgang } : {}),
+        ...(ziel ? { ziel } : {}),
       };
     }
     case 'settings': {

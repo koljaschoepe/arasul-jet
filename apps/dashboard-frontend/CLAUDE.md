@@ -355,6 +355,14 @@ src/
                      als `--ara-kapsel-platz`. Die Testfassung trägt (in
                      `WorkspaceShell`) 2 px Blau um die Fläche und das Wort
                      Test oben innen.
+                   • **Suche, Gruppe „Inhalte“** (`Suche.tsx`, `inhaltsSuche.ts`, J58) —
+                     Datensätze der Apps: das Frontend fragt jede App mit
+                     `suche: true` in `/api/apps/meine` selbst (`GET
+                     /apps/<id>/api/suche`, entprellt, 800 ms Abbruch je App,
+                     Teststand nur der offenen App), die Werkstatt über
+                     `/api/werkstatt/suche`. Ein Klick öffnet die App mit
+                     `Ansicht.ziel` (Pfad relativ zur App, `?ziel=` in der
+                     Adresse, `zielSaeubern` hält ihn in der App).
                    • **Befehlspalette** (`Befehlspalette.tsx`, J51) — ⌘K/
                      Strg+K (`istPalettenTaste` im Store, auch aus dem iframe
                      über `AppRahmen`), am Handy „Mehr“ › „Springen zu …“;

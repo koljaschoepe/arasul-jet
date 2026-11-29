@@ -214,6 +214,59 @@ async function liste({ appId, personId, grenze = 500 } = {}) {
 }
 
 /**
+ * Die Suche des Geraets ueber Meldungen (J58, M7): die Werkstatt hat kein
+ * Backend, also antwortet das Geraet fuer sie. Dieselbe Sicht wie `liste`:
+ * mit dem Recht in der Werkstatt alle Meldungen, ohne es nur die eigenen --
+ * wer eine fremde Meldung nicht lesen darf, findet sie auch nicht.
+ * Gesucht wird im Text, in der Seite, im Namen der App und in der Nummer.
+ * Zu kurz (unter zwei Zeichen) ergibt eine leere Liste.
+ * @param {{q: string, limit?: number, personId: number|string}} f
+ */
+async function suche({ q, limit = 10, personId }) {
+  const text = String(q ?? '').trim();
+  if (text.length < 2) {
+    return [];
+  }
+  const muster = `%${text.replace(/[\\%_]/g, m => `\\${m}`)}%`;
+  const nurEigene = !(await hatWerkstattRecht(personId));
+  const nummer = /^#?(\d{1,12})$/.exec(text);
+  const { rows } = await db.query(
+    `SELECT r.id, r.app_id, a.name AS app_name, r.stand, r.seite, r.text, r.stand_meldung,
+            r.erstellt_am
+       FROM public.rueckmeldungen r
+       LEFT JOIN public.apps a ON a.id = r.app_id
+      WHERE ($3::bigint IS NULL OR r.person_id = $3)
+        AND (r.text ILIKE $1 OR r.seite ILIKE $1 OR a.name ILIKE $1 OR r.app_id ILIKE $1
+             OR ($4::bigint IS NOT NULL AND r.id = $4))
+      ORDER BY r.erstellt_am DESC, r.id DESC
+      LIMIT $2`,
+    [
+      muster,
+      Math.min(Math.max(Number(limit) || 10, 1), 10),
+      nurEigene ? personId : null,
+      nummer ? nummer[1] : null,
+    ]
+  );
+  return rows.map(z => {
+    const kurz = String(z.text ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return {
+      titel: kurz.length > 80 ? `${kurz.slice(0, 79)}…` : kurz || `Meldung ${z.id}`,
+      unterzeile: [
+        `#${z.id}`,
+        z.app_name ?? mitgeliefert.BEKANNT[z.app_id]?.name ?? z.app_id,
+        z.stand_meldung,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      art: 'Meldung',
+      pfad: `/?meldung=${z.id}`,
+    };
+  });
+}
+
+/**
  * Die Bytes des Bildes einer Meldung. 404, wenn sie keins hat. Mit
  * `personId` nur, wenn die Meldung dieser Person gehoert, sonst ebenfalls 404
  * (nicht 403): wer ohne das Recht fragt, erfaehrt nicht einmal, ob es eine
@@ -554,6 +607,7 @@ module.exports = {
   setzeBilderAnAgenten,
   melde,
   liste,
+  suche,
   bild,
   loesche,
   pruefeEntwickler,

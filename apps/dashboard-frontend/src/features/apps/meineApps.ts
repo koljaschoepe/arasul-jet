@@ -23,6 +23,8 @@ interface MeinAppStand {
   version: string;
   /** Der Weg im Browser, z. B. `/apps/urlaub/` — vom Backend gesetzt. */
   pfad: string;
+  /** Die App meldet die Suchroute `GET suche` (J58): die Suche der Shell fragt sie. */
+  suche?: boolean;
 }
 
 export interface MeineApp {

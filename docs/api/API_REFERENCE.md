@@ -499,7 +499,7 @@ Bindestrich, höchstens 64 Zeichen, beginnend mit Buchstabe oder Ziffer.
 
 Freigegeben wird an jeden Benutzer, auch an einen Administrator: die Rolle sagt,
 wer verwaltet, nicht wer arbeitet. Alle drei Wege sind Admin-Wege. Was der
-Mitarbeiter selbst davon sieht, steht unter `GET /api/apps/meine`. Jede App dort trägt `symbol` (aus `app.json`, Kontrakt 8: Lucide-Name oder 1 bis 3 Großbuchstaben, sonst `null`), `abteilung` (aus `app.json`, Kontrakt 15, sonst `null`; der Store gruppiert danach), `seit` (wann die App aufs Gerät kam, daraus die Reihe „Neu“ im Store).
+Mitarbeiter selbst davon sieht, steht unter `GET /api/apps/meine`. Jede App dort trägt `symbol` (aus `app.json`, Kontrakt 8: Lucide-Name oder 1 bis 3 Großbuchstaben, sonst `null`), `abteilung` (aus `app.json`, Kontrakt 15, sonst `null`; der Store gruppiert danach), `seit` (wann die App aufs Gerät kam, daraus die Reihe „Neu“ im Store). Je Stand (`live`, `test`) steht `suche` (`true`, wenn die App im Feld `agent` die Route `GET suche` nennt, J58; Form der Antwort: `docs/features/APP-PAKET.md`, Abschnitt „Die Suchroute“).
 
 | Method | Endpoint                            | Description                                                                                                                                                         |
 | ------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -654,6 +654,7 @@ benannten Tester. Sie haben getrennte Pfade und getrennte Container.
 | ------ | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | GET    | `/api/apps`                                          | Alle Apps mit beiden Ständen und dem Zustand ihrer Container                                                    |
 | GET    | `/api/apps/meine`                                    | Die Apps, die dem Aufrufer freigegeben sind (auch für Mitarbeiter); mit Kennzeichen dazu das Entwickler-Cockpit |
+| GET    | `/api/werkstatt/suche?q=&limit=`                     | Meldungen durchsuchen (J58): `{ data: [{ titel, unterzeile, art, pfad }] }`, höchstens zehn; mit dem Recht in der Werkstatt alle, sonst die eigenen; `q` unter zwei Zeichen: leere Liste |
 | GET    | `/api/apps/reihenfolge`                              | Meine Reihenfolge der Apps in der Aktivitätsleiste, Liste von `<kennung>:<stand>` (M5)                          |
 | PUT    | `/api/apps/reihenfolge`                              | Reihenfolge setzen, Body `{ reihenfolge: ["<kennung>:<stand>", …] }`, höchstens 200, ohne Doppelte (M5)         |
 | GET    | `/api/apps/:id`                                      | Eine App im Einzelnen: Manifest, Versionen, Modelle, Flows                                                      |

@@ -447,7 +447,11 @@ describe('Der Fingerabdruck des Kontraktes', () => {
     // danach, ohne das Feld steht eine App unter „Weitere“. Ein Kit, das nur
     // bis 14 zaehlt, meldet „Geraet ist neuer“; die Kit-Seite ist eine
     // Folgekarte fuer ara-kit.
-    expect(abdruck).toBe('d815d204233e4019b56d107438cf2698767bca742053e02b397a74286214a3f9');
+    // 29.11.2026 (J58, M7, suche-ueber-app-inhalte): ein Satz in den Manifest-
+    // Regeln beschreibt die Suchroute (`GET suche` im Feld `agent`, Antwort
+    // `{ data: [{ titel, unterzeile, art, pfad }] }`). Kein neues Feld, die
+    // Zahl bleibt bei 15: nur Beschreibung, das Schema ist unveraendert.
+    expect(abdruck).toBe('04dd3ab5ba84bea580143539e39cddb0293c2407e473bde349501cd653928525');
   });
 
   /**

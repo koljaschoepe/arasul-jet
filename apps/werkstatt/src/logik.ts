@@ -100,3 +100,13 @@ export function ansichtAusAdresse(hash: string, recht = true): Ansicht {
   const wort = hash.replace(/^#/, '').split('?')[0];
   return wort === 'apps' || wort === 'live' ? wort : 'eingang';
 }
+
+/**
+ * Die Meldung, bei der die Werkstatt aufgehen soll (Treffer der Suche des
+ * Geräts, J58): `?meldung=<nummer>` in der Adresse der App. Keine Nummer, eine
+ * falsche oder eine, die es nicht gibt, öffnet nichts.
+ */
+export function meldungAusAdresse(suche: string): number | null {
+  const n = Number(new URLSearchParams(suche).get('meldung'));
+  return Number.isInteger(n) && n > 0 ? n : null;
+}

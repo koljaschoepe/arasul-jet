@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Blatt, Button, Datenliste, Kopf, Meldung as Hinweis, type Spalte } from '@marken';
 import { Bildschirmfoto, StandAbzeichen, appName } from './Eingang';
-import { anzahl, istOffen, zeit } from './logik';
+import { anzahl, istOffen, meldungAusAdresse, zeit } from './logik';
 import { fest, fliesstext, leise, spalte } from './stil';
 import { STAENDE, type Meldung } from './typen';
 
@@ -118,7 +118,9 @@ export function EigeneMeldungen({
   fehler: string | null;
   werkzeuge?: ReactNode;
 }) {
-  const [offenId, setOffenId] = useState<number | null>(null);
+  const [offenId, setOffenId] = useState<number | null>(() =>
+    meldungAusAdresse(window.location.search)
+  );
   const offen = useMemo(() => meldungen.filter(istOffen).length, [meldungen]);
   const gewaehlt = meldungen.find(m => m.id === offenId) ?? null;
   // Die zuletzt offene Meldung bleibt im Blatt, während es zugeht.

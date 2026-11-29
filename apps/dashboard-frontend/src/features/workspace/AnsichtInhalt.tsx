@@ -94,6 +94,7 @@ export function AnsichtWeiche({ ansicht }: { ansicht: Ansicht }) {
           appId={ansicht.appId}
           stand={ansicht.stand ?? 'live'}
           vorgang={ansicht.vorgang}
+          ziel={ansicht.ziel}
         />
       ) : (
         <div className="p-ui-4">
@@ -149,6 +150,7 @@ interface LebendeApp {
   appId: string;
   stand: AppStand;
   vorgang?: number;
+  ziel?: string;
   /** Wann sie in den Stapel kam: die Reihenfolge im DOM (siehe `AppStapel`). */
   seit: number;
 }
@@ -172,10 +174,16 @@ function useLebendeApps(ansicht: Ansicht): LebendeApp[] {
     const neu = { appId: ansicht.appId, stand: ansicht.stand ?? 'live' };
     const alt = liste.find(a => appSchluessel(a) === appSchluessel(neu));
     const vorgang = ansicht.vorgang ?? alt?.vorgang;
-    if (!alt || liste[0] !== alt || alt.vorgang !== vorgang) {
+    const ziel = ansicht.ziel ?? alt?.ziel;
+    if (!alt || liste[0] !== alt || alt.vorgang !== vorgang || alt.ziel !== ziel) {
       setListe(
         [
-          { ...neu, ...(vorgang ? { vorgang } : {}), seit: alt?.seit ?? ++zaehler.current },
+          {
+            ...neu,
+            ...(vorgang ? { vorgang } : {}),
+            ...(ziel ? { ziel } : {}),
+            seit: alt?.seit ?? ++zaehler.current,
+          },
           ...liste.filter(a => appSchluessel(a) !== appSchluessel(neu)),
         ].slice(0, APPS_IM_HINTERGRUND + 1)
       );
@@ -216,7 +224,7 @@ function AppStapel({ apps, aktiv }: { apps: LebendeApp[]; aktiv: string | null }
             data-sichtbar={offen}
           >
             <ComponentErrorBoundary componentName={`App ${a.appId}`}>
-              <AppRahmen appId={a.appId} stand={a.stand} vorgang={a.vorgang} />
+              <AppRahmen appId={a.appId} stand={a.stand} vorgang={a.vorgang} ziel={a.ziel} />
             </ComponentErrorBoundary>
           </div>
         );
