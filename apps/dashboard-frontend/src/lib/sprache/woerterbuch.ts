@@ -32,7 +32,8 @@ const WOERTER_KERN: Record<string, string> = {
   Mitarbeiter: 'Employee',
   'Guten Tag': 'Hello',
   'Alles erledigt': 'All done',
-  'Alles erledigt, keine Freigabe wartet auf Sie.': 'All done, no approval is waiting for you.',
+  'Alles erledigt, keine Freigabe wartet auf Sie.':
+    'All done, nothing is waiting for your approval.',
   'Ihre Apps': 'Your apps',
   'Für Sie': 'For you',
   'Eine Freigabe erteilen': 'Approve something',
@@ -223,7 +224,7 @@ const WOERTER_KERN: Record<string, string> = {
   Betriebsleiterin: 'Operations manager',
   'Liegt bei Ihnen.': 'Waiting for you.',
   'Was bei Ihnen liegt, steht direkt darunter bei „Für Sie“.':
-    'Waiting for you? See “For you” below.',
+    'Your items are listed below under “For you”.',
   'Ihr Name und Ihre Adresse auf diesem Gerät.': 'Your name and address on this server.',
   'Die Telefonnummer des Servicetechnikers direkt in der Zeile wäre praktisch.':
     'The service technician’s phone number right in the row would be handy.',

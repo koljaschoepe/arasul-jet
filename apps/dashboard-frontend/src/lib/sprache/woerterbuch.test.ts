@@ -71,7 +71,7 @@ describe('Wörterbuch', () => {
 
   it('übersetzt eingesetzte Werte mit Muster (Stand mit Datum)', () => {
     expect(uebersetzeText('Die Fassung davor (Stand 02.10.2026) lässt sich wieder holen.')).toBe(
-      'The previous version (version of 02/10/2026) can be restored.'
+      'The previous version (02/10/2026) can be restored.'
     );
   });
 });
