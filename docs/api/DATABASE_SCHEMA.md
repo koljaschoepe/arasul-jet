@@ -122,6 +122,7 @@
 | `passwort_vom_admin`              | boolean                  | ⛔       | `false`                                   |
 | `theme`                           | character varying        | ⛔       | `'system'::character varying`             |
 | `transparenz_reduziert`           | boolean                  | ⛔       | `false` (Migration 216, M7)               |
+| `sprache`                         | character varying(2)     | ✅       | — (`de`/`en`, Migration 219, J62)         |
 | `vorname`, `nachname`, `funktion` | character varying(100)   | ✅       | — (Migration 193, M5)                     |
 | `kuerzel`                         | character varying(8)     | ✅       | —                                         |
 | `bild_typ`, `bild_daten`          | varchar(20), bytea       | ✅       | — (`image/png\|jpeg\|webp`, ≤ 512 KB)     |

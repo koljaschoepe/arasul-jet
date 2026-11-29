@@ -44,7 +44,8 @@
     "knip": "knip --no-config-hints",
     "marken": "vite build --config ../../packages/marken/vite.config.mjs",
     "marken:laufzeit": "vite build --config ../../packages/marken/laufzeit.config.mjs",
-    "demo:bauen": "node demo/bauen.mjs"
+    "demo:bauen": "node demo/bauen.mjs",
+    "sprache:pruefen": "vitest run src/__tests__/uebersetzungen.test.ts"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.1",

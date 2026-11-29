@@ -60,7 +60,7 @@ const fehler = (status: number, code: string, message: string): Antwort => ({
   json: { error: { code, message }, timestamp: jetzt() },
 });
 
-function profil(z: DemoZustand, sprache: Sprache) {
+function profil(z: DemoZustand, _sprache: Sprache) {
   return {
     id: ICH.id,
     username: ICH.username,
@@ -70,7 +70,7 @@ function profil(z: DemoZustand, sprache: Sprache) {
     theme: z.theme,
     vorname: ICH.vorname,
     nachname: ICH.nachname,
-    funktion: ICH.funktion[sprache],
+    funktion: ICH.funktion.de,
     kuerzel: ICH.kuerzel,
     hatBild: false,
     entwickler: true,
@@ -92,8 +92,8 @@ const STORE: Record<string, { abteilung: string; tage: number }> = {
 function meineApps(z: DemoZustand, sprache: Sprache) {
   const apps = z.apps.map(a => ({
     id: a.id,
-    name: a.name[sprache],
-    beschreibung: a.beschreibung[sprache],
+    name: a.name.de,
+    beschreibung: a.beschreibung.de,
     symbol: a.symbol,
     abteilung: STORE[a.id]?.abteilung ?? null,
     seit: new Date(Date.now() - (STORE[a.id]?.tage ?? 365) * 86_400_000).toISOString(),
@@ -122,26 +122,24 @@ function meineApps(z: DemoZustand, sprache: Sprache) {
   ];
 }
 
-function meldungAussen(z: DemoZustand, m: DemoZustand['meldungen'][number], sprache: Sprache) {
+function meldungAussen(z: DemoZustand, m: DemoZustand['meldungen'][number], _sprache: Sprache) {
   const { bild, ...rest } = m;
   return {
     ...rest,
     app_name:
-      m.app_id === WERKSTATT
-        ? 'Werkstatt'
-        : (z.apps.find(a => a.id === m.app_id)?.name[sprache] ?? null),
+      m.app_id === WERKSTATT ? 'Werkstatt' : (z.apps.find(a => a.id === m.app_id)?.name.de ?? null),
     hat_bild: Boolean(bild),
   };
 }
 
 /** `GET /api/werkstatt/apps`, Form aus `services/app/werkstatt.js`. */
-function werkstattApps(z: DemoZustand, sprache: Sprache) {
+function werkstattApps(z: DemoZustand, _sprache: Sprache) {
   return z.apps.map(a => {
     const meldungen = z.meldungen.filter(m => m.app_id === a.id);
     const schaltung = [...z.schaltungen].reverse().find(s => s.app_id === a.id) ?? null;
     return {
       id: a.id,
-      name: a.name[sprache],
+      name: a.name.de,
       symbol: a.symbol,
       mitgeliefert: false,
       live: { ...a.live, vorige_version: a.vorige_version },
@@ -697,7 +695,7 @@ function freigabeAnfragen(z: DemoZustand, sprache: Sprache) {
         einreicher: name(einreicher),
         ohne_einreicher: false,
         benannt: false,
-        app_name: demoApp.name[sprache],
+        app_name: demoApp.name.de,
         entscheider: null,
         kreis: [ICH.username],
         stufe: null,
@@ -847,6 +845,10 @@ export function antworte(
   }
 
   if (methode === 'PUT' && pfad === '/api/darstellung') {
+    // J62: die Sprache wählt die Seite im Browser (localStorage); hier wird nur bestätigt.
+    if (koerper.sprache === 'de' || koerper.sprache === 'en') {
+      return [ok({ theme: z.theme, sprache: koerper.sprache }), z];
+    }
     const theme = koerper.theme;
     if (theme !== 'light' && theme !== 'dark' && theme !== 'system') {
       return [fehler(400, 'VALIDATION_ERROR', 'Theme ist light, dark oder system.'), z];

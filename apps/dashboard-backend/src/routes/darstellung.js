@@ -57,10 +57,16 @@ router.put(
     const result = await db.query(
       `UPDATE admin_users
           SET theme = COALESCE($2, theme),
-              transparenz_reduziert = COALESCE($3, transparenz_reduziert)
+              transparenz_reduziert = COALESCE($3, transparenz_reduziert),
+              sprache = COALESCE($4, sprache)
         WHERE id = $1
-        RETURNING theme, transparenz_reduziert`,
-      [req.user.id, req.body.theme ?? null, req.body.transparenz_reduziert ?? null]
+        RETURNING theme, transparenz_reduziert, sprache`,
+      [
+        req.user.id,
+        req.body.theme ?? null,
+        req.body.transparenz_reduziert ?? null,
+        req.body.sprache ?? null,
+      ]
     );
     invalidateUserCache(req.user.id);
     res.json({ data: result.rows[0], timestamp: new Date().toISOString() });

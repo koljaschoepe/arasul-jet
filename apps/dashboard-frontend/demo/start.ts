@@ -15,7 +15,7 @@
 import { kapselSetzen, spracheLesen, anDienst } from './kapsel';
 import { wegSetzen, wegBeginnen } from './fuehrung';
 import { uebersichtSetzen } from './uebersicht';
-import { uebersetzen } from './uebersetzung';
+import { uebersetzen } from '../src/lib/sprache/uebersetzen';
 
 async function dienstBereit(): Promise<void> {
   if (!('serviceWorker' in navigator)) {

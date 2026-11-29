@@ -671,7 +671,7 @@ function heuteListe(d: Daten): Punkt[] {
     aus.push({
       app: 'wartungsplan',
       e,
-      text: `${m.id} ${m.name[sprache]}: ${txt(e.felder.aufgabe, sprache)}`,
+      text: `${m.id} ${m.name.de}: ${txt(e.felder.aufgabe, sprache)}`,
       neben:
         n < 0
           ? t(`seit ${-n} Tagen überfällig`, `overdue by ${-n} days`)
@@ -688,7 +688,7 @@ function heuteListe(d: Daten): Punkt[] {
     aus.push({
       app: 'wareneingang',
       e,
-      text: `${lieferant(Number(e.felder.lieferant)).name}: ${a ? a.name[sprache] : ''}`,
+      text: `${lieferant(Number(e.felder.lieferant)).name}: ${a ? a.name.de : ''}`,
       neben: `${tage(e.felder.erwartet) <= 0 ? t('heute erwartet', 'expected today') : t('morgen erwartet', 'expected tomorrow')} · ${e.felder.menge} ${a ? a.einheit[sprache] : ''}${e.felder.auftrag ? ` · ${e.felder.auftrag}` : ''}`,
       rang: tage(e.felder.erwartet),
     });

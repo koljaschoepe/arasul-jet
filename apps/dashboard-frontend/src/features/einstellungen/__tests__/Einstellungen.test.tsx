@@ -224,11 +224,16 @@ describe('Einstellungen, persönlich', () => {
     }
   );
 
-  it('Erscheinungsbild: Hell und Dunkel; wer „light" trägt, sieht Hell', async () => {
+  it('Erscheinungsbild: Hell und Dunkel, dazu Deutsch und English; wer „light" trägt, sieht Hell', async () => {
     zeige('erscheinungsbild');
     await screen.findByRole('heading', { level: 1, name: 'Erscheinungsbild' });
     const radios = screen.getAllByRole('radio');
-    expect(radios.map(r => r.getAttribute('id'))).toEqual(['theme-light', 'theme-dark']);
+    expect(radios.map(r => r.getAttribute('id'))).toEqual([
+      'theme-light',
+      'theme-dark',
+      'sprache-de',
+      'sprache-en',
+    ]);
     expect(screen.getByRole('radio', { name: /Hell/ })).toBeChecked();
   });
 

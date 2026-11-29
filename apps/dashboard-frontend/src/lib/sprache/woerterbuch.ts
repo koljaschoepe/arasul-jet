@@ -11,7 +11,9 @@
  * Änderungstexte sind deutsch angelegt, wie sie am Gerät eines deutschen
  * Mittelständlers stünden.
  */
-export const WOERTER: Record<string, string> = {
+import { WOERTER_SHELL } from './woerterbuch.shell';
+
+const WOERTER_KERN: Record<string, string> = {
   // Shell: Leiste, Startseite, Statuszeile
   Aktivitätsleiste: 'Activity bar',
   Startseite: 'Home',
@@ -209,9 +211,6 @@ export const WOERTER: Record<string, string> = {
     'Not available in the demo. On a real Arasul server this works.',
 
   // Die Daten der Firma (J54): Apps, Abteilungen, Meldungen, Fassungen
-  Angebote: 'Quotes',
-  '(Test) Angebote': '(Test) Quotes',
-  'Angebote (Test)': 'Quotes (test)',
   Wareneingang: 'Goods receipt',
   Wartungsplan: 'Maintenance plan',
   Prüfprotokolle: 'Inspection reports',
@@ -263,6 +262,9 @@ export const WOERTER: Record<string, string> = {
   'Messwert je Prüfung.': 'Measurement per inspection.',
   'Resturlaub steht über dem Formular.': 'Remaining leave is shown above the form.',
 };
+
+/** Der Kern (Demo-Weg, Muster) gewinnt über die Ergänzung der Shell. */
+export const WOERTER: Record<string, string> = { ...WOERTER_SHELL, ...WOERTER_KERN };
 
 const TAGE: Record<string, string> = {
   Montag: 'Monday',

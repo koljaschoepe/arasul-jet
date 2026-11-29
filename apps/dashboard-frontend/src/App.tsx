@@ -18,6 +18,7 @@ import { ToastProvider, useToast } from './contexts/ToastContext';
 
 import { useApi } from './hooks/useApi';
 import { useTheme } from './hooks/useTheme';
+import { useSprache } from './lib/sprache/useSprache';
 import { useGeraetMarke } from './hooks/useGeraetMarke';
 import { lazyNachladen } from './utils/lazyNachladen';
 import './index.css';
@@ -117,6 +118,8 @@ function AppContent(): React.JSX.Element | null {
   // die Vorgabe (hell); sobald die Sitzungsprobe geantwortet hat, steht der
   // Wert des Menschen da, und zwar bevor die Shell zum ersten Mal malt.
   useTheme();
+  // Die Sprache des Menschen: stimmt sie nicht mit der geladenen überein, lädt die Seite neu (J62).
+  useSprache();
 
   // P2.5.1: prevent the browser from navigating to a file when the user drops
   // it outside of a designated drop zone. Without this, a stray drop on the

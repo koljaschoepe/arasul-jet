@@ -945,9 +945,7 @@ function pruefprotokolle(jetzt: number): Eintrag[] {
     // Werkstatt, dann die Schicht, zuletzt die Abnahme vor Ort (Prüfer J55).
     const k = (jeAuftrag.get(auftrag.nr) ?? 0) + 1;
     jeAuftrag.set(auftrag.nr, k);
-    const [pruefart, pruefartText] = PRUEFARTEN.find(
-      ([art]) => art === (FOLGE[k - 1] ?? 'sicht')
-    )!;
+    const [pruefart, pruefartText] = PRUEFARTEN.find(([art]) => art === (FOLGE[k - 1] ?? 'sicht'))!;
     const ergebnis = r.z() < 0.12 ? 'nio' : r.z() < 0.12 ? 'auflage' : 'io';
     let stand: string;
     if (abstand > -2) stand = 'offen';
@@ -1220,9 +1218,10 @@ export function anfangsBestand(jetzt = Date.now()): Bestand {
 }
 
 /** Ein Text der Daten in der Sprache des Besuchers. */
-export function txt(w: Wert | undefined, sprache: 'de' | 'en'): string {
+export function txt(w: Wert | undefined, _sprache: 'de' | 'en'): string {
   if (w === null || w === undefined) return '';
-  if (typeof w === 'object') return w[sprache];
+  // Musterdaten bleiben deutsch (J62).
+  if (typeof w === 'object') return w.de;
   return String(w);
 }
 

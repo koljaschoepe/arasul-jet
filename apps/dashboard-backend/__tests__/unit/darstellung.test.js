@@ -69,7 +69,7 @@ describe('PUT /api/darstellung', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ theme: 'dark' });
     // Geschrieben wird auf die Nummer aus der SITZUNG, nicht aus der Anfrage.
-    expect(db.query.mock.calls[0][1]).toEqual(['7', 'dark', null]);
+    expect(db.query.mock.calls[0][1]).toEqual(['7', 'dark', null, null]);
   });
 
   /**
@@ -82,6 +82,17 @@ describe('PUT /api/darstellung', () => {
     db.query.mockResolvedValue({ rows: [{ theme: 'dark' }] });
     await request(app()).put('/api/darstellung').send({ theme: 'dark' });
     expect(mockCacheGeraeumt).toHaveBeenCalledWith('7');
+  });
+
+  it('setzt die Sprache (J62) und weist eine unbekannte ab', async () => {
+    db.query.mockResolvedValue({ rows: [{ theme: 'light', sprache: 'en' }] });
+    const res = await request(app()).put('/api/darstellung').send({ sprache: 'en' });
+    expect(res.status).toBe(200);
+    expect(db.query.mock.calls[0][1]).toEqual(['7', null, null, 'en']);
+    db.query.mockClear();
+    const schlecht = await request(app()).put('/api/darstellung').send({ sprache: 'fr' });
+    expect(schlecht.status).toBe(400);
+    expect(db.query).not.toHaveBeenCalled();
   });
 
   it('raeumt nichts, wenn gar nicht geschrieben wurde', async () => {
@@ -141,7 +152,7 @@ describe('PUT /api/darstellung', () => {
       .send({ transparenz_reduziert: true });
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ theme: 'system', transparenz_reduziert: true });
-    expect(db.query.mock.calls[0][1]).toEqual(['7', null, true]);
+    expect(db.query.mock.calls[0][1]).toEqual(['7', null, true, null]);
     expect(mockCacheGeraeumt).toHaveBeenCalledWith('7');
   });
 
@@ -156,7 +167,7 @@ describe('PUT /api/darstellung', () => {
     db.query.mockResolvedValue({ rows: [{ theme: 'dark' }] });
     const res = await request(app()).put('/api/darstellung').send({ theme: 'dark' });
     expect(res.status).toBe(200);
-    expect(db.query.mock.calls[0][1]).toEqual(['1', 'dark', null]);
+    expect(db.query.mock.calls[0][1]).toEqual(['1', 'dark', null, null]);
   });
 });
 
