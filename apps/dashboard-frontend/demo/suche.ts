@@ -93,7 +93,6 @@ function heu(app: AppKennung, e: Eintrag): string {
       if (a) teile.push(beide(a.gegenstand), kunde(a.kunde).name);
     }
   }
-  for (const s of e.verlauf) teile.push(beide(s.text));
   return glatt(teile.join(' '));
 }
 
@@ -111,9 +110,11 @@ function nachFach(app: AppKennung, z: DemoZustand, q: string, sprache: Sprache):
   for (const e of liste) {
     if (!heu(app, e).includes(q)) continue;
     const [titel, neben] = kopf(app, e);
+    // Wer über den Auftrag gefunden wird, sieht ihn in der Zeile (die Prüfung zeigt ihn schon).
+    const a = app === 'pruefprotokolle' ? undefined : auftrag(String(e.felder.auftrag ?? ''));
     treffer.push({
       titel: titel || e.nr,
-      unterzeile: `${e.nr} · ${neben} · ${standTextDe(app, e.stand)}`,
+      unterzeile: `${e.nr} · ${neben}${a ? ` · ${a.nr} ${de(a.gegenstand)}` : ''} · ${standTextDe(app, e.stand)}`,
       art,
       pfad: `/?eintrag=${e.id}`,
     });
