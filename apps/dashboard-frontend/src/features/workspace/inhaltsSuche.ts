@@ -19,8 +19,13 @@ import type { MeineApp } from '@/features/apps/meineApps';
 const MIN_ZEICHEN = 2;
 const ENTPRELLEN_MS = 200;
 const ABBRUCH_MS = 800;
-/** Höchstens so viele Treffer je App (der Vertrag sagt zehn, die App kann mehr schicken). */
+/** Der Vertrag: höchstens zehn Treffer je App, mehr nimmt die Shell nicht an. */
 const JE_APP = 10;
+/**
+ * Im Popup stehen je App höchstens vier: eine App mit vielen Treffern
+ * verdrängt sonst alle anderen und die Gruppen darunter.
+ */
+const ANZEIGE_JE_APP = 4;
 /** Höchstens so viele Treffer insgesamt im Popup. */
 const INSGESAMT = 20;
 
@@ -128,7 +133,9 @@ export function useInhaltsSuche(
         setErgebnis({
           q,
           // In der Reihenfolge der Apps, nicht der Ankunft: sonst springt die Liste.
-          treffer: ziele.flatMap(z => nach.get(`${z.appId}:${z.stand}`) ?? []).slice(0, INSGESAMT),
+          treffer: ziele
+            .flatMap(z => (nach.get(`${z.appId}:${z.stand}`) ?? []).slice(0, ANZEIGE_JE_APP))
+            .slice(0, INSGESAMT),
         });
       for (const ziel of ziele) {
         const einzeln = new AbortController();
