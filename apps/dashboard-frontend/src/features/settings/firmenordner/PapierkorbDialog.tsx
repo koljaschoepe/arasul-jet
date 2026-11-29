@@ -34,11 +34,6 @@ interface Props {
   onSchliessen: () => void;
 }
 
-/** „1 Eintrag" oder „12 Einträge". */
-function eintraegeWort(n: number): string {
-  return n === 1 ? '1 Eintrag' : `${formatZahl(n)} Einträge`;
-}
-
 export function PapierkorbDialog({ fuer, onSchliessen }: Props) {
   const toast = useToast();
   const { data, isLoading, isError } = usePapierkorb(fuer ? fuer.id : null);
@@ -131,7 +126,9 @@ export function PapierkorbDialog({ fuer, onSchliessen }: Props) {
           ) : (
             <>
               <p className="text-sm text-foreground" data-testid="papierkorb-anzahl">
-                {eintraegeWort(liste.length)} im Papierkorb.
+                {liste.length === 1
+                  ? '1 Eintrag im Papierkorb.'
+                  : `${formatZahl(liste.length)} Einträge im Papierkorb.`}
               </p>
               <ul className="rounded-md border border-border">
                 {liste.map(e => (
@@ -160,7 +157,7 @@ export function PapierkorbDialog({ fuer, onSchliessen }: Props) {
                         {e.ort.includes('/')
                           ? `lag in ${e.ort.slice(0, e.ort.lastIndexOf('/'))} · `
                           : ''}
-                        gelöscht {formatDate(e.geloescht_am)}
+                        {`gelöscht ${formatDate(e.geloescht_am)}`}
                         {e.groesse !== null ? ` · ${formatBytes(e.groesse)}` : ''}
                       </span>
                     </span>
@@ -205,7 +202,11 @@ export function PapierkorbDialog({ fuer, onSchliessen }: Props) {
           tu('leeren', null, `Der Papierkorb von „${fuer?.name ?? weg}“ ist leer.`)
         }
         titel="Papierkorb leeren?"
-        frage={`${eintraegeWort(liste.length)} verschwinden endgültig vom Gerät. Zurück kommen sie nur aus einer Sicherung, die älter ist als jetzt.`}
+        frage={
+          liste.length === 1
+            ? '1 Eintrag verschwindet endgültig vom Gerät. Zurück kommt er nur aus einer Sicherung, die älter ist als jetzt.'
+            : `${formatZahl(liste.length)} Einträge verschwinden endgültig vom Gerät. Zurück kommen sie nur aus einer Sicherung, die älter ist als jetzt.`
+        }
         jaText="Endgültig leeren"
         art="gefahr"
         laeuft={handgriff.isPending}

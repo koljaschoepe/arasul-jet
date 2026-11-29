@@ -116,7 +116,7 @@ function Login({ onLoginSuccess, firmenname }: LoginProps) {
       title={titel}
       footer={
         <p className="text-xs text-muted-foreground">
-          {betriebenMit && <span className="mb-1 block">Betrieben mit {PLATFORM_NAME}</span>}
+          {betriebenMit && <span className="mb-1 block">{`Betrieben mit ${PLATFORM_NAME}`}</span>}
           Passwort vergessen? Anleitung auf{' '}
           <a
             href={PLATFORM_WEBSITE}

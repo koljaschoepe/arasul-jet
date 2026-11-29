@@ -372,24 +372,19 @@ export function Zurueckholen() {
   if (was === 'app') {
     dialogText = (
       <>
-        Die App „{zielName}“ wird mit ihren Daten und ihrem Programm auf den Stand von {wann}{' '}
-        zurückgeholt. Was seitdem in der App eingetragen wurde, ist danach nicht mehr da.
+        {`Die App „${zielName}“ wird mit ihren Daten und ihrem Programm auf den Stand von ${wann} zurückgeholt. Was seitdem in der App eingetragen wurde, ist danach nicht mehr da.`}
       </>
     );
   } else if (was === 'bereich') {
     dialogText = (
       <>
-        Die Dateien im Bereich „{zielName}“ werden auf den Stand von {wann} zurückgeholt. Dateien,
-        die seitdem dazukamen, werden entfernt; geänderte bekommen ihren Inhalt von damals. Andere
-        Bereiche bleiben, wie sie sind.
+        {`Die Dateien im Bereich „${zielName}“ werden auf den Stand von ${wann} zurückgeholt. Dateien, die seitdem dazukamen, werden entfernt; geänderte bekommen ihren Inhalt von damals. Andere Bereiche bleiben, wie sie sind.`}
       </>
     );
   } else {
     dialogText = (
       <>
-        Alle Daten dieses Geräts werden durch den Stand von {wann} ersetzt: Personen, Apps,
-        Freigaben und der Firmenordner. Danach werden die Apps neu aufgebaut. Das kann eine Stunde
-        dauern.
+        {`Alle Daten dieses Geräts werden durch den Stand von ${wann} ersetzt: Personen, Apps, Freigaben und der Firmenordner. Danach werden die Apps neu aufgebaut. Das kann eine Stunde dauern.`}
       </>
     );
   }

@@ -602,6 +602,8 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Exit-Code': 'Exit code',
   Farbschema: 'Colour scheme',
   Fassung: 'Version',
+  Livefassung: 'live version',
+  Testfassung: 'test version',
   'Fassung zurück': 'Version restore',
   Fassungen: 'Versions',
   Fehler: 'Error',

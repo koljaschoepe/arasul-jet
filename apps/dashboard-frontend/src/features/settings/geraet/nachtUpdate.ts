@@ -45,15 +45,15 @@ export interface NachtStand {
 
 export const NACHT_KEY = ['update', 'fassung', 'nachts'] as const;
 
-/** „In der Nacht zum 5. Oktober" — das Fenster beginnt am Abend davor, endet an diesem Tag. */
-function nachtZum(fenster: string): string {
+/** „5. Oktober“ für „In der Nacht zum 5. Oktober“: das Fenster beginnt am Abend davor, endet an diesem Tag. */
+function nachtTag(fenster: string): string {
   const [j = 0, m = 1, t = 1] = fenster.split('-').map(Number);
   const tag = new Intl.DateTimeFormat('de-DE', {
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(j, m - 1, t)));
-  return `In der Nacht zum ${tag}`;
+  return tag;
 }
 
 /** Ein Satz zum Ergebnis einer Nacht, für einen Menschen. */
@@ -62,21 +62,24 @@ export function nachtSatz(l: NachtLauf): string {
   if (l.trocken) {
     return l.grund ?? 'Der Ablauf wurde geprüft.';
   }
-  const nacht = nachtZum(l.fenster);
-  const grund = l.grund ? ` ${l.grund}` : '';
+  const nacht = nachtTag(l.fenster);
   switch (l.ergebnis) {
     case 'eingespielt':
-      return `${nacht} wurde auf ${l.nach ?? 'die neue Fassung'} aktualisiert.`;
+      return `In der Nacht zum ${nacht} wurde auf ${l.nach ?? 'die neue Fassung'} aktualisiert.`;
     case 'zurueckgefallen':
-      return `${nacht} ist die Aktualisierung auf ${l.nach ?? 'die neue Fassung'} misslungen. Das Gerät läuft wieder mit ${l.von ?? 'der vorigen Fassung'}.`;
+      return `In der Nacht zum ${nacht} ist die Aktualisierung auf ${l.nach ?? 'die neue Fassung'} misslungen. Das Gerät läuft wieder mit ${l.von ?? 'der vorigen Fassung'}.`;
     case 'fehlgeschlagen':
-      return `${nacht} ist die Aktualisierung fehlgeschlagen.${grund}`;
+      return l.grund
+        ? `In der Nacht zum ${nacht} ist die Aktualisierung fehlgeschlagen. ${l.grund}`
+        : `In der Nacht zum ${nacht} ist die Aktualisierung fehlgeschlagen.`;
     case 'uebersprungen':
-      return `${nacht} wurde nicht aktualisiert.${grund}`;
+      return l.grund
+        ? `In der Nacht zum ${nacht} wurde nicht aktualisiert. ${l.grund}`
+        : `In der Nacht zum ${nacht} wurde nicht aktualisiert.`;
     case 'nichts_zu_tun':
-      return `${nacht} gab es nichts einzuspielen.`;
+      return `In der Nacht zum ${nacht} gab es nichts einzuspielen.`;
     case 'laeuft':
-      return `${nacht} läuft die Aktualisierung.`;
+      return `In der Nacht zum ${nacht} läuft die Aktualisierung.`;
     case 'trockenlauf':
       return l.grund ?? 'Der Ablauf wurde geprüft.';
   }

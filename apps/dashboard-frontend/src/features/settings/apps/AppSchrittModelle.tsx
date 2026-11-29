@@ -71,16 +71,18 @@ function SchrittZeile({
         <span className="min-w-0 flex-[1_1_14rem]">
           <span className="block text-sm font-medium text-foreground">
             {s.name}
-            {s.rolle && <span className="ml-2 text-xs text-muted-foreground">Rolle {s.rolle}</span>}
+            {s.rolle && (
+              <span className="ml-2 text-xs text-muted-foreground">{`Rolle ${s.rolle}`}</span>
+            )}
           </span>
           <span
             className="block text-xs text-muted-foreground"
             data-testid={`schritt-original-${kennzeichen}`}
           >
-            Original: {s.original ?? 'keines genannt, es gilt das Modell des Flows'}
+            {`Original: ${s.original ?? 'keines genannt, es gilt das Modell des Flows'}`}
           </span>
           <span className="block text-xs text-muted-foreground">
-            Braucht: {braucht(s.faehigkeiten)}
+            {`Braucht: ${braucht(s.faehigkeiten)}`}
           </span>
         </span>
         <span className="text-xs text-muted-foreground">Läuft mit</span>
@@ -101,7 +103,7 @@ function SchrittZeile({
             {s.gilt === null && <SelectItem value={ZURUECK}>Modell des Flows</SelectItem>}
             {s.gilt !== null && !giltInListe && (
               <SelectItem value={s.gilt} disabled>
-                {name(s.gilt)} (erfüllt nicht alle Fähigkeiten)
+                {`${name(s.gilt)} (erfüllt nicht alle Fähigkeiten)`}
               </SelectItem>
             )}
             {s.moegliche.map(id => (

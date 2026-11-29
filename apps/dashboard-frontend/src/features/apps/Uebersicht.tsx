@@ -118,7 +118,7 @@ function ErsteSchritte() {
         <h2 id="erste-schritte" className="text-sm font-medium text-foreground">
           Erste Schritte
         </h2>
-        <span className="text-xs text-muted-foreground">{anzahl} von 4</span>
+        <span className="text-xs text-muted-foreground">{`${anzahl} von 4`}</span>
       </div>
       <div
         role="progressbar"

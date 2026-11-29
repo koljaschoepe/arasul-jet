@@ -81,10 +81,12 @@ export function OrdnerEntfernenDialog({
         <p className="text-sm text-foreground">
           Es fällt der Ordner samt allem, was darin liegt: auf dem Gerät und danach auf jedem
           Rechner, der ihn hatte. Zurück kommt er nur aus der Sicherung.
-          {fuer?.ebene === 1 &&
-            ' Ein Bereich mit Projekten darin geht nicht; räumen Sie ihn von unten.'}
-          {fuer?.art === 'wurzel' &&
-            ' Der Hauptordner fällt erst, wenn kein anderer Ordner mehr besteht.'}
+          <span>
+            {fuer?.ebene === 1 &&
+              ' Ein Bereich mit Projekten darin geht nicht; räumen Sie ihn von unten.'}
+            {fuer?.art === 'wurzel' &&
+              ' Der Hauptordner fällt erst, wenn kein anderer Ordner mehr besteht.'}
+          </span>
         </p>
         {fremde.length > 0 && (
           <div className="flex flex-col gap-1.5 text-sm" data-testid="ordner-wegwerfen-rechte">

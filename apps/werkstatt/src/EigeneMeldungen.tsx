@@ -89,7 +89,7 @@ function EigeneMeldungDialog({
           <div style={{ display: 'flex', gap: 'var(--ara-abstand-2)', alignItems: 'center' }}>
             <StandAbzeichen stand={meldung.stand_meldung} />
             {meldung.stand_geaendert_am && (
-              <span style={leise}>seit {zeit(meldung.stand_geaendert_am)}</span>
+              <span style={leise}>{`seit ${zeit(meldung.stand_geaendert_am)}`}</span>
             )}
           </div>
           <p style={fliesstext}>{STAND_SATZ[meldung.stand_meldung]}</p>

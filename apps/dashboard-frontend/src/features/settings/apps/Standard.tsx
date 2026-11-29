@@ -129,6 +129,11 @@ export function standardSatz(staende: {
   }
   const fehlt = paare.filter(([, s]) => standardArt(s?.standard) === 'fehlt').map(([n]) => n);
   if (fehlt.length === 0) return { gut: true, satz: 'Erfüllt den App-Standard.' };
-  const wer = fehlt.length === 2 ? 'Live- und Testfassung erfüllen' : `Die ${fehlt[0]} erfüllt`;
-  return { gut: false, satz: `${wer} den App-Standard nicht, siehe Fassungen.` };
+  return {
+    gut: false,
+    satz:
+      fehlt.length === 2
+        ? 'Live- und Testfassung erfüllen den App-Standard nicht, siehe Fassungen.'
+        : `Die ${fehlt[0]} erfüllt den App-Standard nicht, siehe Fassungen.`,
+  };
 }

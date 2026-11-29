@@ -432,7 +432,7 @@ export function Eingang({
       )}
       {!laedt && !fehler && meldungen.length > 0 && (
         <p style={leise} data-testid="werkstatt-zahl">
-          {anzahl(gefiltert.length, 'Meldung', 'Meldungen')} in diesem Filter
+          {`${anzahl(gefiltert.length, 'Meldung', 'Meldungen')} in diesem Filter`}
         </p>
       )}
       {(gewaehlt ?? letzte) && (

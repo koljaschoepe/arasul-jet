@@ -139,7 +139,7 @@ export function GrenzeDialog({ fuer, platz, platteFrei, onSchliessen }: Props) {
       >
         <p className="text-sm text-muted-foreground">
           Belegt sind {formatBytes(belegt)}
-          {platteFrei !== null && <>, auf dem Gerät frei {formatBytes(platteFrei)}</>}. Ein
+          {platteFrei !== null && <>{`, auf dem Gerät frei ${formatBytes(platteFrei)}`}</>}. Ein
           Abgleich, der mehr bringen würde, als die Grenze erlaubt, wird abgewiesen. Projekte teilen
           sich die Grenze ihres Bereichs.
         </p>

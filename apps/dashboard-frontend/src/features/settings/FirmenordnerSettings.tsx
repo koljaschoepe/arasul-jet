@@ -267,11 +267,9 @@ export function FirmenordnerSettings() {
                     ))}
                   </ul>
                   <span className="mt-1 block">
-                    Ein Abgleich, der mehr bringt, wird abgewiesen. Heben Sie die Grenze in der
-                    Spalte „Platz“ an
                     {eng.some(p => p.begrenzt_durch === 'platte')
-                      ? ' oder sprechen Sie mit Ihrem Betreuer über mehr Platz auf dem Gerät.'
-                      : '.'}
+                      ? 'Ein Abgleich, der mehr bringt, wird abgewiesen. Heben Sie die Grenze in der Spalte „Platz“ an oder sprechen Sie mit Ihrem Betreuer über mehr Platz auf dem Gerät.'
+                      : 'Ein Abgleich, der mehr bringt, wird abgewiesen. Heben Sie die Grenze in der Spalte „Platz“ an.'}
                   </span>
                 </AlertDescription>
               </Alert>
@@ -305,7 +303,7 @@ export function FirmenordnerSettings() {
                     Abgleich
                     {offen > 0 && (
                       <span className="text-sm font-normal text-muted-foreground">
-                        · {offen.toLocaleString('de-DE')} offen
+                        {`· ${offen.toLocaleString('de-DE')} offen`}
                       </span>
                     )}
                   </span>
@@ -315,7 +313,9 @@ export function FirmenordnerSettings() {
                     <p className="text-muted-foreground">
                       {offen === 0
                         ? 'Alles ist bei den Mitarbeitern angekommen.'
-                        : `${offen === 1 ? 'Eine Änderung' : `${offen.toLocaleString('de-DE')} Änderungen`} an Ordnern, Konten oder Rechten ${offen === 1 ? 'ist' : 'sind'} noch nicht im Firmenordner angekommen. Das passiert, wenn er kurz nicht erreichbar war.`}
+                        : offen === 1
+                          ? 'Eine Änderung an Ordnern, Konten oder Rechten ist noch nicht im Firmenordner angekommen. Das passiert, wenn er kurz nicht erreichbar war.'
+                          : `${offen.toLocaleString('de-DE')} Änderungen an Ordnern, Konten oder Rechten sind noch nicht im Firmenordner angekommen. Das passiert, wenn er kurz nicht erreichbar war.`}
                     </p>
                     {offen > 0 && (
                       <span>

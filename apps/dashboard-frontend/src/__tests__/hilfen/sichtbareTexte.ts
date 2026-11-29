@@ -78,9 +78,38 @@ export interface Fund {
   datei: string;
   zeile: number;
   text: string;
+  /** Bei zusammengesetzten Sätzen: Vorlage (ein Text) oder JSX (mehrere Textknoten). */
+  art?: 'vorlage' | 'jsx';
 }
 
 export function sichtbareTexte(pfad: string): Fund[] {
+  return lies(pfad).funde;
+}
+
+/**
+ * Sätze, die zur Laufzeit aus Stücken entstehen (Vorlage mit `${…}` oder Text
+ * und `{…}` im selben Element). `text` ist der Satz mit `7` für jeden Platz.
+ * Das Wörterbuch muss sie als Ganzes kennen (ein Muster), sonst steht im
+ * Englischen ein Satz aus Stücken in deutscher Wortfolge.
+ */
+export function zusammengesetzteSaetze(pfad: string): Fund[] {
+  return lies(pfad).gesetzt;
+}
+
+/** Der Text zwischen Markup, wie JSX ihn liest: Zeilen getrimmt, Umbrüche fallen weg. */
+function jsxText(roh: string): string {
+  const zeilen = roh.split(/\r\n|\n|\r/);
+  let aus = '';
+  zeilen.forEach((z, i) => {
+    let t = z.replace(/\t/g, ' ');
+    if (i !== 0) t = t.replace(/^ +/, '');
+    if (i !== zeilen.length - 1) t = t.replace(/ +$/, '');
+    if (t) aus += (aus && i !== 0 ? ' ' : '') + t;
+  });
+  return aus;
+}
+
+function lies(pfad: string): { funde: Fund[]; gesetzt: Fund[] } {
   const quelle = ts.createSourceFile(
     pfad,
     readFileSync(pfad, 'utf8'),
@@ -89,6 +118,7 @@ export function sichtbareTexte(pfad: string): Fund[] {
     pfad.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   );
   const funde: Fund[] = [];
+  const gesetzt: Fund[] = [];
   const zeile = (n: ts.Node) => quelle.getLineAndCharacterOfPosition(n.getStart()).line + 1;
 
   /** Wo steht diese Zeichenkette? `null` heißt: technisch, nicht prüfen. */
@@ -130,7 +160,56 @@ export function sichtbareTexte(pfad: string): Fund[] {
     return 'vielleicht';
   }
 
+  const hatWorte = (t: string) => /\p{L}{3}/u.test(t);
+
   function besuche(n: ts.Node) {
+    if (ts.isTemplateExpression(n) && ort(n) !== null) {
+      const stuecke = [n.head.text, ...n.templateSpans.map(s => s.literal.text)];
+      const roh = stuecke.join('§');
+      // Mindestens ein Stück mit einem Wort, und es liest ein Mensch.
+      if (
+        hatWorte(roh) &&
+        /\s/.test(roh.replace(/§/g, '').trim()) &&
+        !/^[a-z0-9\s:/_.#-]+$/.test(roh.replace(/§/g, ''))
+      ) {
+        const text = stuecke.join('7');
+        if (
+          !/(^|\s)[a-z-]+:[a-z]|(^|\s)(flex|grid|text|bg|border|px|py|gap|size|w|h|rounded)-/.test(
+            text
+          )
+        )
+          gesetzt.push({ datei: pfad, zeile: zeile(n), text, art: 'vorlage' });
+      }
+    }
+    if (ts.isJsxElement(n) || ts.isJsxFragment(n)) {
+      const kinder = n.children;
+      const ausdruecke = kinder.filter(ts.isJsxExpression);
+      const hatElement = kinder.some(k => ts.isJsxElement(k) || ts.isJsxSelfClosingElement(k));
+      // Ein Ausdruck mit Elementen darin (Symbol, Bedingung mit Markup) ist kein Satz.
+      const markup = ausdruecke.some(k => k.expression && /</.test(k.expression.getText(quelle)));
+      const textTeile = kinder.filter(ts.isJsxText).map(k => k.getText(quelle));
+      if (
+        ausdruecke.some(k => k.expression) &&
+        !hatElement &&
+        !markup &&
+        textTeile.some(hatWorte)
+      ) {
+        const text = kinder
+          .map(k => {
+            if (ts.isJsxText(k)) return jsxText(quelle.text.slice(k.pos, k.end));
+            const e = (k as ts.JsxExpression).expression;
+            return e && (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e))
+              ? e.text
+              : '¤';
+          })
+          .join('')
+          .replace(/¤/g, '7')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (text !== '7' && hatWorte(text))
+          gesetzt.push({ datei: pfad, zeile: zeile(n), text, art: 'jsx' });
+      }
+    }
     if (ts.isJsxText(n)) {
       const text = n.getText(quelle).replace(/\s+/g, ' ').trim();
       if (text) funde.push({ datei: pfad, zeile: zeile(n), text });
@@ -161,8 +240,11 @@ export function sichtbareTexte(pfad: string): Fund[] {
     ts.forEachChild(n, besuche);
   }
   besuche(quelle);
-  return funde;
+  return { funde, gesetzt };
 }
+
+export const ALLE_SAETZE = (): Fund[] =>
+  [...dateien(SRC), ...dateien(MARKEN), ...dateien(COCKPIT)].flatMap(zusammengesetzteSaetze);
 
 export const ALLE_TEXTE = (): Fund[] =>
   [...dateien(SRC), ...dateien(MARKEN), ...dateien(COCKPIT)].flatMap(sichtbareTexte);

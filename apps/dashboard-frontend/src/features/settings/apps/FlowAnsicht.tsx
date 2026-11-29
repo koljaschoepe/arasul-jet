@@ -44,7 +44,7 @@ export function ModellZeile({
             extern.endet_auf ? `, Schlüssel endet auf ${extern.endet_auf}` : ', ohne Schlüssel'
           }`}
         >
-          extern: {extern.anbieter}
+          {`extern: ${extern.anbieter}`}
         </span>
       )}
       {/* „Aus dem Paket" ist der Normalfall und bekommt kein Etikett. Ein
@@ -128,7 +128,7 @@ export function FlowAnsicht({
                       dem Umstellen nicht mehr, was das Paket wollte. */}
                     {flow.modell_ueberschrieben && flow.paket_modell && (
                       <span className="ml-2 text-xs text-muted-foreground">
-                        (Paket: {flow.paket_modell})
+                        {`(Paket: ${flow.paket_modell})`}
                       </span>
                     )}
                   </span>

@@ -58,7 +58,7 @@ function ModelleAnsicht() {
           Erklärung. */}
       {grund && budget?.lastSwitch && (
         <p className="mb-6 text-sm text-muted-foreground" data-testid="modelle-wechselgrund">
-          {modellAnzeigeName(budget.lastSwitch.model)} wurde {grund}.
+          {`${modellAnzeigeName(budget.lastSwitch.model)} wurde ${grund}.`}
         </p>
       )}
 

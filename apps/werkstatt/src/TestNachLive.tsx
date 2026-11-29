@@ -150,14 +150,14 @@ export function TestNachLive({
                   <p style={leise}>Zu dieser Fassung hat der Entwickler nichts geschrieben.</p>
                 )}
                 <p style={leise}>
-                  Eingespielt {zeit(app.test?.eingespielt_am)} ·{' '}
+                  {`Eingespielt ${zeit(app.test?.eingespielt_am)} ·`}{' '}
                   {anzahl(app.meldungen.umgesetzt, 'Meldung umgesetzt', 'Meldungen umgesetzt')} ·{' '}
                   {anzahl(app.meldungen.offen, 'offen', 'offen')}
                 </p>
                 {app.letzte_schaltung &&
                   app.letzte_schaltung.ergebnis !== 'live' &&
                   app.letzte_schaltung.satz && (
-                    <p style={leise}>Zuletzt: {app.letzte_schaltung.satz}</p>
+                    <p style={leise}>{`Zuletzt: ${app.letzte_schaltung.satz}`}</p>
                   )}
               </div>
             </Karte>

@@ -118,17 +118,13 @@ export function AppVerbindungen({ appId, flows }: { appId: string; flows: AppFlo
                     className="text-sm text-destructive"
                     data-testid={`verbindung-stoerung-${e.host}`}
                   >
-                    Die App erreicht {lesbarerName(e.host)} nicht, obwohl sie eingetragen ist (
-                    {stoerung.anzahl.toLocaleString('de-DE')}× abgewiesen, zuletzt{' '}
-                    {zeitpunkt(stoerung.zuletzt)}). Meist zeigt der Name auf eine Adresse im Haus;
-                    klären Sie die Adresse mit dem Entwickler der App.
+                    {`Die App erreicht ${lesbarerName(e.host)} nicht, obwohl sie eingetragen ist (${stoerung.anzahl.toLocaleString('de-DE')}× abgewiesen, zuletzt ${zeitpunkt(stoerung.zuletzt)}). Meist zeigt der Name auf eine Adresse im Haus; klären Sie die Adresse mit dem Entwickler der App.`}
                   </span>
                 )}
                 <Aufklappen titel="Adresse" kennzeichen={`verbindung-mehr-${e.host}`}>
                   <span className="pl-ui-2 font-mono text-xs text-foreground">{e.host}</span>
                   <span className="ml-2 text-xs text-muted-foreground">
-                    eingetragen in{' '}
-                    {e.staende.map(s => (s === 'live' ? 'Live' : 'Test')).join(' und ')}
+                    {`eingetragen in ${e.staende.map(s => (s === 'live' ? 'Live' : 'Test')).join(' und ')}`}
                   </span>
                 </Aufklappen>
               </li>
@@ -144,7 +140,7 @@ export function AppVerbindungen({ appId, flows }: { appId: string; flows: AppFlo
                 <Globe className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="font-medium text-foreground">{e.anbieter}</span>
                 <span className="text-xs text-muted-foreground">
-                  Modell für {e.flows.map(n => `„${n}“`).join(', ')}
+                  {`Modell für ${e.flows.map(n => `„${n}“`).join(', ')}`}
                 </span>
               </span>
               <Aufklappen
@@ -160,7 +156,11 @@ export function AppVerbindungen({ appId, flows }: { appId: string; flows: AppFlo
 
       {fremde.length > 0 && (
         <Aufklappen
-          titel={`Abgewiesen: ${fremde.length === 1 ? '1 Adresse' : `${fremde.length} Adressen`}, die die App nicht eingetragen hat`}
+          titel={
+            fremde.length === 1
+              ? 'Abgewiesen: 1 Adresse, die die App nicht eingetragen hat'
+              : `Abgewiesen: ${fremde.length} Adressen, die die App nicht eingetragen hat`
+          }
           kennzeichen="verbindungen-abgewiesen"
         >
           <ul className="flex flex-col gap-1 pl-ui-2" data-testid="verbindungen-abgewiesen-liste">
@@ -172,7 +172,7 @@ export function AppVerbindungen({ appId, flows }: { appId: string; flows: AppFlo
               >
                 <span className="font-mono text-xs text-foreground">{z.host}</span>
                 <span className="text-xs">
-                  {z.anzahl.toLocaleString('de-DE')}×, zuletzt {zeitpunkt(z.zuletzt)}
+                  {`${z.anzahl.toLocaleString('de-DE')}×, zuletzt ${zeitpunkt(z.zuletzt)}`}
                   {z.staende.length === 1 && z.staende[0] === 'test' ? ' (Test)' : ''}
                 </span>
               </li>
