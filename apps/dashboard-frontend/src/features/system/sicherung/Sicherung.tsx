@@ -160,7 +160,9 @@ export function Sicherung() {
           return;
         }
         const groesse = ergebnis.bericht?.total_size;
-        const text = `Sicherung fertig${groesse ? `, ${duGroesseLesbar(groesse)}` : ''}. Sie steht unten in der Liste.`;
+        const text = groesse
+          ? `Sicherung fertig, ${duGroesseLesbar(groesse)}. Sie steht unten in der Liste.`
+          : 'Sicherung fertig. Sie steht unten in der Liste.';
         setSicherungsMeldung({ gut: true, text });
         toast.success('Sicherung fertig');
       },
@@ -216,11 +218,9 @@ export function Sicherung() {
 
   const ausserhalbFussnote = [
     traeger?.angesteckt
-      ? `Datenträger „${traeger.name}“${
-          traeger.frei != null && traeger.gesamt != null
-            ? `, ${formatBytes(traeger.frei)} frei von ${formatBytes(traeger.gesamt)}`
-            : ''
-        }`
+      ? traeger.frei != null && traeger.gesamt != null
+        ? `Datenträger „${traeger.name}“, ${formatBytes(traeger.frei)} frei von ${formatBytes(traeger.gesamt)}`
+        : `Datenträger „${traeger.name}“`
       : 'Kein Datenträger angesteckt. Eine USB-SSD einfach einstecken, mehr ist nicht nötig.',
     ausserhalb?.vorhanden ? `Zuletzt kopiert: ${formatBytes(ausserhalb.bytes)}` : null,
     ausserhalb?.vorhanden
@@ -258,12 +258,9 @@ export function Sicherung() {
           )}
           {schluessel?.passt !== false && (schluessel?.aelterUnlesbar ?? 0) > 0 && (
             <p className="text-sm text-muted-foreground" data-testid="sicherung-schluessel-hinweis">
-              {formatZahl(schluessel?.aelterUnlesbar ?? 0)}{' '}
               {schluessel?.aelterUnlesbar === 1
-                ? 'ältere Sicherung ist'
-                : 'ältere Sicherungen sind'}{' '}
-              mit einem früheren Schlüssel verschlüsselt und nur mit dem Wiederherstellungscode
-              lesbar. Die neueste ist in Ordnung.
+                ? `${formatZahl(1)} ältere Sicherung ist mit einem früheren Schlüssel verschlüsselt und nur mit dem Wiederherstellungscode lesbar. Die neueste ist in Ordnung.`
+                : `${formatZahl(schluessel?.aelterUnlesbar ?? 0)} ältere Sicherungen sind mit einem früheren Schlüssel verschlüsselt und nur mit dem Wiederherstellungscode lesbar. Die neueste ist in Ordnung.`}
             </p>
           )}
           <Feldgruppe
@@ -303,9 +300,9 @@ export function Sicherung() {
                         letzte.verschluesselt ? ', verschlüsselt' : ''
                       }${
                         letzte.firmenordnerGeaendert?.anzahl
-                          ? `; ${formatZahl(letzte.firmenordnerGeaendert.anzahl)} ${
-                              letzte.firmenordnerGeaendert.anzahl === 1 ? 'Datei' : 'Dateien'
-                            } im Firmenordner während der Sicherung geändert`
+                          ? letzte.firmenordnerGeaendert.anzahl === 1
+                            ? `; ${formatZahl(1)} Datei im Firmenordner während der Sicherung geändert`
+                            : `; ${formatZahl(letzte.firmenordnerGeaendert.anzahl)} Dateien im Firmenordner während der Sicherung geändert`
                           : ''
                       }`
                     : 'Dieses Gerät hat noch nie gesichert.'
@@ -347,9 +344,9 @@ export function Sicherung() {
               >
                 <ShieldAlert className="size-4" />
                 <AlertDescription>
-                  Auf dem Datenträger {klartext === 1 ? 'liegt' : 'liegen'} {formatZahl(klartext)}{' '}
-                  {klartext === 1 ? 'Datei' : 'Dateien'} unverschlüsselt. Jeder, der den Datenträger
-                  in die Hand bekommt, kann sie lesen.
+                  {klartext === 1
+                    ? `Auf dem Datenträger liegt ${formatZahl(klartext)} Datei unverschlüsselt. Jeder, der den Datenträger in die Hand bekommt, kann sie lesen.`
+                    : `Auf dem Datenträger liegen ${formatZahl(klartext)} Dateien unverschlüsselt. Jeder, der den Datenträger in die Hand bekommt, kann sie lesen.`}
                 </AlertDescription>
               </Alert>
             )}
@@ -362,7 +359,7 @@ export function Sicherung() {
 
             {status?.laeuftGerade && !sichern.isPending && !test.isPending && (
               <p className="mt-4 text-sm text-muted-foreground" data-testid="sicherung-laeuft">
-                Auf dem Gerät läuft gerade: {status.laeuftGerade}. Solange geht nichts Zweites.
+                {`Auf dem Gerät läuft gerade: ${status.laeuftGerade}. Solange geht nichts Zweites.`}
               </p>
             )}
 
@@ -514,8 +511,7 @@ export function Sicherung() {
             </p>
             {status?.letzteWiederherstellung && (
               <p className="mt-2 text-sm text-muted-foreground">
-                Zuletzt wiederhergestellt: {formatDate(status.letzteWiederherstellung.zeitpunkt)} (
-                {status.letzteWiederherstellung.status}).
+                {`Zuletzt wiederhergestellt: ${formatDate(status.letzteWiederherstellung.zeitpunkt)} (${status.letzteWiederherstellung.status}).`}
               </p>
             )}
             {testMeldung && <MeldungsZeile meldung={testMeldung} testid="test-meldung" />}

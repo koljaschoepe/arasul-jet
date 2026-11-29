@@ -12,11 +12,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { relative, join } from 'node:path';
-import { ALLE_TEXTE, SRC } from './hilfen/sichtbareTexte';
+import { ALLE_SAETZE, ALLE_TEXTE, SRC } from './hilfen/sichtbareTexte';
 import { uebersetzeText } from '../lib/sprache/uebersetzen';
 import { WOERTER } from '../lib/sprache/woerterbuch';
 
 const WURZEL = join(SRC, '..', '..', '..');
+
+/** Zusammengesetzt, aber kein Satz für Menschen: Protokoll, Befehl, Stil, Einheit. */
+const TECHNISCH =
+  /^(Auth check|HTTP |translate\(|calc\(|ssh |Kontext 7k|Antwort sha256|7 aus der Ollama)/;
 
 describe('Übersetzungen', () => {
   it('jeder sichtbare Text der Quellen hat eine englische Fassung', () => {
@@ -30,6 +34,28 @@ describe('Übersetzungen', () => {
     const liste = [...fehlt].map(([t, o]) => `${o}  ${t.slice(0, 100)}`);
     if (process.env.UEBERSETZUNGEN_LISTE) console.log(liste.join('\n'));
     expect(liste, 'fehlende Übersetzungen (woerterbuch.shell.ts ergänzen)').toEqual([]);
+  });
+
+  it('jeder aus Stücken gesetzte Satz hat ein Muster für den ganzen Satz', () => {
+    const fehlt = new Map<string, string>();
+    for (const f of ALLE_SAETZE()) {
+      const t = f.text.replace(/\u00a0/g, ' ').trim();
+      if (TECHNISCH.test(t)) continue;
+      // Ein Muster muss den Satz als Ganzes fassen; ein Stück im Wörterbuch
+      // (`sperren?`) ergäbe im Englischen die deutsche Wortfolge.
+      if (
+        uebersetzeText(t) !== null ||
+        uebersetzeText(t.replace(/7/g, 'Beispiel')) !== null ||
+        // Die Werkstatt setzt „3 Meldungen sind“ aus einem Zähler ein (feste Muster).
+        uebersetzeText(t.replace(/7/g, '3 Meldungen sind')) !== null ||
+        uebersetzeText(t.replace(/7/g, '3 offene Meldungen')) !== null
+      )
+        continue;
+      if (!fehlt.has(t)) fehlt.set(t, `${relative(WURZEL, f.datei)}:${f.zeile} ${f.art}`);
+    }
+    const liste = [...fehlt].map(([t, o]) => `${o}  ${t.slice(0, 120)}`);
+    if (process.env.UEBERSETZUNGEN_LISTE) console.log(liste.join('\n'));
+    expect(liste, 'Sätze aus Stücken ohne Muster (MUSTER in woerterbuch.shell.ts)').toEqual([]);
   });
 
   it('das Englisch hat keine Gedankenstriche und keine Umlaute aus dem Deutschen', () => {

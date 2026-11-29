@@ -161,7 +161,7 @@ function PlatzKnopf({
           className="text-xs text-muted-foreground tabular-nums whitespace-nowrap"
           data-testid={`ordner-fassungen-${o.kennung}`}
         >
-          + {formatBytes(stand.revisionen.bytes)} frühere Fassungen
+          {`+ ${formatBytes(stand.revisionen.bytes)} frühere Fassungen`}
         </span>
       )}
     </Button>

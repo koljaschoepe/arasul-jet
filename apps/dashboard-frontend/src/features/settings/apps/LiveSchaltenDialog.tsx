@@ -83,9 +83,7 @@ export function LiveSchaltenDialog({
         </div>
         {mitDaten && (
           <p className="text-muted-foreground">
-            Vorher sichert Arasul die Daten der App. Startet die neue Fassung nicht, schaltet es
-            selbst auf {alt ?? 'den Stand davor'} und diese Daten zurück. Das dauert etwa zwei
-            Minuten.
+            {`Vorher sichert Arasul die Daten der App. Startet die neue Fassung nicht, schaltet es selbst auf ${alt ?? 'den Stand davor'} und diese Daten zurück. Das dauert etwa zwei Minuten.`}
           </p>
         )}
       </div>

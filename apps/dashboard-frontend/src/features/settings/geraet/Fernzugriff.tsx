@@ -336,7 +336,7 @@ function Technik({ status }: { status: TailscaleStatus | null }) {
       {status.peers.length > 0 && (
         <div>
           <p className="mb-1 text-xs text-muted-foreground">
-            Geräte im Tailnet ({status.peers.filter(p => p.online).length} erreichbar)
+            {`Geräte im Tailnet (${status.peers.filter(p => p.online).length} erreichbar)`}
           </p>
           <ul className="divide-y divide-border rounded-md border border-border text-sm">
             {status.peers.map(p => (

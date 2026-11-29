@@ -78,9 +78,11 @@ export function AppZustand({ app }: { app: AppDetail }) {
         </p>
       ))}
       <p className="text-xs text-muted-foreground" data-testid="app-zustand-zahlen">
-        {mitZugang.length === 1 ? '1 Person' : `${mitZugang.length} Personen`} mit Zugang
+        {mitZugang.length === 1 ? '1 Person mit Zugang' : `${mitZugang.length} Personen mit Zugang`}
         {testpersonen.length > 0 &&
-          `, davon ${testpersonen.length === 1 ? '1 Testperson' : `${testpersonen.length} Testpersonen`}`}
+          (testpersonen.length === 1
+            ? ', davon 1 Testperson'
+            : `, davon ${testpersonen.length} Testpersonen`)}
         {flows.length > 0 &&
           ` · ${aktiv} von ${flows.length} ${flows.length === 1 ? 'Flow' : 'Flows'} aktiv`}
       </p>

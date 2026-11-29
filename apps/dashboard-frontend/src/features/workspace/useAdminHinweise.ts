@@ -122,7 +122,9 @@ export function lizenzHinweis(l: LizenzInfo | undefined): Hinweis | null {
       text:
         l.daysRemaining <= 0
           ? 'Die Lizenz ist abgelaufen.'
-          : `Die Lizenz läuft in ${l.daysRemaining === 1 ? '1 Tag' : `${l.daysRemaining} Tagen`} ab.`,
+          : l.daysRemaining === 1
+            ? 'Die Lizenz läuft in 1 Tag ab.'
+            : `Die Lizenz läuft in ${l.daysRemaining} Tagen ab.`,
       ziel,
     };
   }

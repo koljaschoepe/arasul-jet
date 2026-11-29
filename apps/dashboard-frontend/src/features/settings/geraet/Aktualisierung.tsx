@@ -144,7 +144,7 @@ export function Aktualisierung() {
   const aktuell = stand.fassung.nummer;
   const hierLaeuft = (
     <p className="text-sm text-foreground" data-testid="fassung-hier">
-      Hier läuft Fassung {fassungLesbar(aktuell ?? stand.fassung.version)}.
+      {`Hier läuft Fassung ${fassungLesbar(aktuell ?? stand.fassung.version)}.`}
     </p>
   );
 
@@ -253,7 +253,7 @@ export function Aktualisierung() {
                 onClick={() => setVorhaben({ art: 'einspielen', fassung: neuer })}
                 data-testid="fassung-einspielen"
               >
-                Auf {fassungLesbar(neuer)} aktualisieren
+                {`Auf ${fassungLesbar(neuer)} aktualisieren`}
               </Button>
             </div>
           ) : (
@@ -277,7 +277,7 @@ export function Aktualisierung() {
           {stand.zurueckMoeglich && stand.vorige && (
             <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
               <p className="text-xs text-muted-foreground">
-                Die Fassung davor ({fassungLesbar(stand.vorige.fassung)}) lässt sich wieder holen.
+                {`Die Fassung davor (${fassungLesbar(stand.vorige.fassung)}) lässt sich wieder holen.`}
               </p>
               <Button
                 variant="outline"
@@ -381,11 +381,7 @@ function NachtsEinspielen() {
         <div className="space-y-1">
           <p className="text-sm font-medium text-foreground">Nachts selbst einspielen</p>
           <p className="text-sm text-muted-foreground">
-            Liegt eine neue Fassung bereit, spielt das Gerät sie zwischen {nachts.fenster.von} und{' '}
-            {nachts.fenster.bis} Uhr ein (Zeit des Geräts, {nachts.fenster.zeitzone}). Es sichert
-            vorher, und scheitert die Sicherung, ändert sich nichts. Wird die neue Fassung nicht
-            gesund, kehrt es von selbst zur vorigen zurück. In dieser Zeit ist das Gerät einige
-            Minuten nicht erreichbar.
+            {`Liegt eine neue Fassung bereit, spielt das Gerät sie zwischen ${nachts.fenster.von} und ${nachts.fenster.bis} Uhr ein (Zeit des Geräts, ${nachts.fenster.zeitzone}). Es sichert vorher, und scheitert die Sicherung, ändert sich nichts. Wird die neue Fassung nicht gesund, kehrt es von selbst zur vorigen zurück. In dieser Zeit ist das Gerät einige Minuten nicht erreichbar.`}
           </p>
         </div>
         <Switch

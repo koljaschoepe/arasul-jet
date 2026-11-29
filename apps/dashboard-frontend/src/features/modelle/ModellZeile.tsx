@@ -77,7 +77,7 @@ export function ModellZeile({ modell, busy, onStandard, onEntfernen }: ModellZei
           <span data-testid={`faehigkeiten-${modell.id}`}>
             {faehigkeitenText(modell.faehigkeiten)}
           </span>
-          <span data-testid={`warm-${modell.id}`}>warm: {modell.warm ? 'ja' : 'nein'}</span>
+          <span data-testid={`warm-${modell.id}`}>{modell.warm ? 'warm: ja' : 'warm: nein'}</span>
         </span>
         <span className="text-xs text-muted-foreground" data-testid={`flows-${modell.id}`}>
           {modell.flows.length > 0

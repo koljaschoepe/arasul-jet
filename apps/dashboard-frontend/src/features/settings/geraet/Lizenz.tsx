@@ -159,7 +159,7 @@ export function Lizenz() {
               <Alert data-testid="lizenz-nachfrist">
                 <AlertTitle>Die Lizenz ist abgelaufen</AlertTitle>
                 <AlertDescription>
-                  {data.warning}. Bis dahin gilt sie weiter; danach steht das Gerät auf Community.
+                  {`${data.warning}. Bis dahin gilt sie weiter; danach steht das Gerät auf Community.`}
                 </AlertDescription>
               </Alert>
             )}

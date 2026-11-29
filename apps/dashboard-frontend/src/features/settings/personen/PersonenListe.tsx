@@ -99,13 +99,13 @@ export function PersonenListe({
             </span>
             <span className="w-full truncate text-xs text-muted-foreground">{b.email || '—'}</span>
             <span className="w-full text-xs text-muted-foreground">
-              Zuletzt angemeldet: {b.last_login ? formatDate(b.last_login) : 'noch nie'}
+              {`Zuletzt angemeldet: ${b.last_login ? formatDate(b.last_login) : 'noch nie'}`}
             </span>
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              Verwaltung {verwaltung(b)}
+              <span>Verwaltung</span> {verwaltung(b)}
             </span>
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              Recht in der Werkstatt {entwickler(b)}
+              <span>Recht in der Werkstatt</span> {entwickler(b)}
             </span>
             <span className="text-xs">
               <Passwort b={b} />

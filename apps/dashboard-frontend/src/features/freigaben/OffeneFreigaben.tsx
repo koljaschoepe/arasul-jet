@@ -224,8 +224,9 @@ function Zustaendigkeit({
       )}
       {!f.liegt_bei && istAdmin && (
         <span data-testid={`freigabe-${f.id}-hinweis`}>
-          Keine Standardperson{stufe ? ` für die Stufe ${stufe}` : ''}: setzen unter Verwaltung,
-          Apps, {f.app_name || f.app_id}.
+          {stufe
+            ? `Keine Standardperson für die Stufe ${stufe}: setzen unter Verwaltung, Apps, ${f.app_name || f.app_id}.`
+            : `Keine Standardperson: setzen unter Verwaltung, Apps, ${f.app_name || f.app_id}.`}
         </span>
       )}
       {andere.length > 0 && (
@@ -300,9 +301,8 @@ function BeiAnderen() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-foreground">{f.titel}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {f.app_name || f.app_id}
-                    {stufe ? ` · Stufe ${stufe}` : ''} · liegt bei {f.liegt_bei} ·{' '}
-                    {wartetSeit(f.angefragt_am)}
+                    {`${f.app_name || f.app_id}${stufe ? ` · Stufe ${stufe}` : ''}`}
+                    {` · liegt bei ${f.liegt_bei} ·`} {wartetSeit(f.angefragt_am)}
                   </span>
                 </span>
                 <Button
@@ -466,13 +466,11 @@ export function OffeneFreigaben() {
     } else {
       toast.success(
         status === 'bestaetigt'
-          ? `„${e.titel}" freigegeben${
-              geaendert === 1
-                ? ', 1 Feld geändert'
-                : geaendert > 1
-                  ? `, ${geaendert} Felder geändert`
-                  : ''
-            }. Der Lauf läuft weiter.`
+          ? geaendert === 1
+            ? `„${e.titel}" freigegeben, 1 Feld geändert. Der Lauf läuft weiter.`
+            : geaendert > 1
+              ? `„${e.titel}" freigegeben, ${geaendert} Felder geändert. Der Lauf läuft weiter.`
+              : `„${e.titel}" freigegeben. Der Lauf läuft weiter.`
           : `„${e.titel}" abgelehnt. Der Lauf ist beendet.`
       );
     }

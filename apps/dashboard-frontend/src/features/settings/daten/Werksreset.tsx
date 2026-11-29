@@ -236,9 +236,9 @@ export function Werksreset() {
             <Alert variant="destructive">
               <AlertTriangle className="size-4" />
               <AlertDescription>
-                {vorschau.zeilenGesamt.toLocaleString('de-DE')} Zeilen in {betroffen.length}{' '}
-                Tabellen werden gelöscht
-                {vorschau.modelleLoeschen ? ' und alle Modelle' : ''}.
+                {vorschau.modelleLoeschen
+                  ? `${vorschau.zeilenGesamt.toLocaleString('de-DE')} Zeilen in ${betroffen.length} Tabellen werden gelöscht und alle Modelle.`
+                  : `${vorschau.zeilenGesamt.toLocaleString('de-DE')} Zeilen in ${betroffen.length} Tabellen werden gelöscht.`}
               </AlertDescription>
             </Alert>
 
@@ -301,11 +301,11 @@ export function Werksreset() {
                 {offen.length > 0 && <AlertTriangle className="size-4" />}
                 <AlertDescription>
                   <p>
-                    Werksreset{' '}
-                    {bericht.stufe === 'inhalte' ? 'Inhalte zurücksetzen' : 'Auslieferungszustand'}{' '}
-                    abgeschlossen: {bericht.zeilenGesamt.toLocaleString('de-DE')} Zeilen in{' '}
-                    {Object.keys(bericht.tabellen).length} Tabellen,{' '}
-                    {formatZahl(bericht.dauerMs / 1000, 1)} Sekunden.
+                    {`Werksreset ${
+                      bericht.stufe === 'inhalte' ? 'Inhalte zurücksetzen' : 'Auslieferungszustand'
+                    } abgeschlossen: ${bericht.zeilenGesamt.toLocaleString('de-DE')} Zeilen in ${
+                      Object.keys(bericht.tabellen).length
+                    } Tabellen, ${formatZahl(bericht.dauerMs / 1000, 1)} Sekunden.`}
                     {offen.length === 0 &&
                       bericht.stufe === 'auslieferung' &&
                       ' Diese Sitzung wird gleich beendet, danach startet die Ersteinrichtung.'}
@@ -313,8 +313,7 @@ export function Werksreset() {
                   {offen.length > 0 && (
                     <>
                       <p className="mt-2 font-medium">
-                        {offen.length} Schritte sind nicht durchgelaufen. Die Datenbank ist trotzdem
-                        geleert, das lässt sich nicht zurücknehmen.
+                        {`${offen.length} Schritte sind nicht durchgelaufen. Die Datenbank ist trotzdem geleert, das lässt sich nicht zurücknehmen.`}
                       </p>
                       <ul className="mt-1 list-disc pl-5">
                         {offen.map(schritt => (

@@ -199,9 +199,9 @@ function PasswortWechseln({ onGewechselt, onAbmelden }: PasswortWechselnProps) {
             <p id="passwort-regeln" className="mt-1.5 text-xs text-muted-foreground">
               {neu.length === 0
                 ? anforderungen
-                  ? `Mindestens ${anforderungen.minLength} Zeichen${
-                      anforderungen.requireNumbers ? ', darunter eine Ziffer' : ''
-                    }.`
+                  ? anforderungen.requireNumbers
+                    ? `Mindestens ${anforderungen.minLength} Zeichen, darunter eine Ziffer.`
+                    : `Mindestens ${anforderungen.minLength} Zeichen.`
                   : 'Wählen Sie ein Passwort, das nur Sie kennen.'
                 : offen.length > 0
                   ? `Es fehlt noch: ${offen.join(', ')}.`

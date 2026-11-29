@@ -51,9 +51,9 @@ function loeschMeldung(name: string, summe: LoeschSumme | undefined): string {
   }
   if (eigene > 0) {
     teile.push(
-      `${eigene === 1 ? 'Ein eigener Schlüssel' : `${eigene} eigene Schlüssel`} der Person ${
-        eigene === 1 ? 'ist' : 'sind'
-      } mit gelöscht; wer damit Apps einspielte, braucht einen neuen`
+      eigene === 1
+        ? 'Ein eigener Schlüssel der Person ist mit gelöscht; wer damit Apps einspielte, braucht einen neuen'
+        : `${eigene} eigene Schlüssel der Person sind mit gelöscht; wer damit Apps einspielte, braucht einen neuen`
     );
   }
   return teile.length === 1 ? `${name} gelöscht` : `${teile.join('. ')}.`;

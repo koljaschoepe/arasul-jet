@@ -12,6 +12,7 @@
  * Mittelständlers stünden.
  */
 import { WOERTER_SHELL } from './woerterbuch.shell';
+import { saetzeAlsMuster } from './saetze';
 
 const WOERTER_KERN: Record<string, string> = {
   // Shell: Leiste, Startseite, Statuszeile
@@ -304,6 +305,7 @@ const name = (s: string) => WOERTER[s] ?? s;
 
 /** Sätze mit Zahlen oder Namen darin. Reihenfolge zählt: das erste Muster gewinnt. */
 export const MUSTER: Array<[RegExp, (...teile: string[]) => string]> = [
+  ...saetzeAlsMuster(name),
   [/^Guten Tag, (.+)$/, (_, n = '') => `Hello, ${name(n)}`],
   [/^Bereiche: (.+)$/, (_, n = '') => `Sections: ${name(n)}`],
   [/^Konto: (.+)$/, (_, n = '') => `Account: ${name(n)}`],

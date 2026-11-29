@@ -110,7 +110,7 @@ export function Unternehmen() {
               </p>
             ) : (
               <p className="text-sm text-muted-foreground" data-testid="unternehmen-name">
-                Kein Name hinterlegt. Die Anmeldeseite zeigt „{PLATFORM_NAME}“.
+                {`Kein Name hinterlegt. Die Anmeldeseite zeigt „${PLATFORM_NAME}“.`}
               </p>
             )}
           </div>
@@ -135,7 +135,7 @@ export function Unternehmen() {
                 onChange={e => setName(e.target.value)}
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                Steht über dem Anmeldeformular. Leer zeigt dort „{PLATFORM_NAME}“.
+                {`Steht über dem Anmeldeformular. Leer zeigt dort „${PLATFORM_NAME}“.`}
               </p>
             </div>
 
