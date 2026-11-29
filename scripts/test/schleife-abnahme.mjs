@@ -14,6 +14,15 @@
  *                     Stelle markieren, absenden. Für die Generalprobe und für
  *                     Bilder; in einer echten Abnahme meldet der Mensch selbst.
  *                     Gibt die Nummer der Meldung aus.
+ *   eingang <nr>      Der Entwickler in der Werkstatt: Eingang öffnen, die Meldung
+ *                     steht da (mit Foto und Stand), das Blatt zeigt Bild und
+ *                     Rahmen. Wer die Meldung noch nicht umgesetzt hat, findet sie
+ *                     unter „Offen“, sonst unter „Alle“; beides wird versucht.
+ *   live              Der Entwickler in der Werkstatt, Test nach Live: die App
+ *                     wartet mit dem Änderungstext, „Live schalten“ mit Rückfrage,
+ *                     der Satz „… ist live. Es läuft jetzt Fassung …“ erscheint.
+ *                     Schaltet wirklich; nur gegen eine Probe-App. ARASUL_NEU
+ *                     nennt die Fassung, die danach live stehen muss.
  *   nachher <nr>      Nach dem Lauf: die Meldung gehört zur App, hat Bild und
  *                     Stelle, steht auf „umgesetzt“; die App wurde nach der
  *                     Meldung live geschaltet, Test und Live sind gleich, die
@@ -34,6 +43,9 @@
  *   ARASUL_URL          Adresse des Geräts, Vorgabe https://100.121.244.80
  *   ARASUL_SCHLUESSEL   Schlüssel mit feedback:agent (der des Kits), dann wird
  *                       auch die Sicht des Kits geprüft. Ohne: übersprungen.
+ *   ARASUL_MOTOR        claude | codex: mit welchem Agenten der Lauf ging (ins Ergebnis).
+ *   ARASUL_LAUFART      probe (Vorgabe) | echt: nur „echt“ zählt als Abnahmelauf.
+ *   ARASUL_NEU          nur bei live: Fassung, die danach live laufen muss.
  *   ARASUL_ERWARTET     nur bei nachher: Text, der live stehen muss.
  *   ARASUL_BILDER       Ordner für Bilder je Schritt (1440 px, hell).
  *   ARASUL_AUSBLENDEN   App-Kennungen, deren Kacheln und Einträge in der Leiste
@@ -71,13 +83,16 @@ const PASSWORT = process.env.ARASUL_PASSWORT || '';
 const APP = process.env.ARASUL_APP || '';
 const SCHLUESSEL = process.env.ARASUL_SCHLUESSEL || '';
 const ERWARTET = process.env.ARASUL_ERWARTET || '';
+const NEU = process.env.ARASUL_NEU || '';
+const MOTOR = process.env.ARASUL_MOTOR || '';
+const LAUFART = process.env.ARASUL_LAUFART || 'probe';
 const BILDER = process.env.ARASUL_BILDER || '';
 const AUSBLENDEN = (process.env.ARASUL_AUSBLENDEN ?? '').split(',').filter(Boolean);
 const ERGEBNIS = process.env.ARASUL_ERGEBNIS || '';
 
-if (!['vorher', 'melden', 'nachher'].includes(SCHRITT)) {
+if (!['vorher', 'melden', 'eingang', 'live', 'nachher'].includes(SCHRITT)) {
   console.log(
-    'Aufruf: node scripts/test/schleife-abnahme.mjs vorher | melden "<text>" | nachher <nr>'
+    'Aufruf: node scripts/test/schleife-abnahme.mjs vorher | melden "<text>" | eingang <nr> | live | nachher <nr>'
   );
   process.exit(1);
 }
@@ -93,8 +108,8 @@ if (SCHRITT === 'melden' && !ARG.trim()) {
   console.log('ROT    melden braucht den Text der Meldung als zweites Argument.');
   process.exit(1);
 }
-if (SCHRITT === 'nachher' && !/^\d+$/.test(ARG)) {
-  console.log('ROT    nachher braucht die Nummer der Meldung.');
+if (['nachher', 'eingang'].includes(SCHRITT) && !/^\d+$/.test(ARG)) {
+  console.log(`ROT    ${SCHRITT} braucht die Nummer der Meldung.`);
   process.exit(1);
 }
 if (BILDER) fs.mkdirSync(BILDER, { recursive: true });
@@ -125,7 +140,10 @@ async function ende() {
       art: 'schleife-abnahme',
       schritt: SCHRITT,
       app: APP,
-      meldung: SCHRITT === 'nachher' ? Number(ARG) : (gemeldet ?? null),
+      konto: BENUTZER,
+      motor: MOTOR || null,
+      laufart: LAUFART,
+      meldung: ['nachher', 'eingang'].includes(SCHRITT) ? Number(ARG) : (gemeldet ?? null),
       zeit: new Date().toISOString(),
       gruen: rot === 0,
       rot,
@@ -293,6 +311,124 @@ if (SCHRITT === 'melden') {
     console.log(`\nMeldung ${neu.id}`);
   }
   await seite.close();
+}
+
+// --- Werkstatt: Eingang und Test nach Live -------------------------------------
+const werkstattRahmen = seite => seite.frameLocator('[data-testid="app-rahmen-werkstatt"]');
+async function werkstattOeffnen(seite, ansicht) {
+  await seite.goto(`${URL}/workspace/app/werkstatt`);
+  const r = werkstattRahmen(seite);
+  const knopf = r.locator(`[data-testid="werkstatt-leiste-${ansicht}"]`).first();
+  const da = await knopf.waitFor({ timeout: 30000 }).then(
+    () => true,
+    () => false
+  );
+  if (da) await knopf.click();
+  return { r, da };
+}
+
+if (SCHRITT === 'eingang') {
+  const nr = Number(ARG);
+  const m = ((await daten(await api('GET', '/rueckmeldungen'))) ?? []).find(x => x.id === nr);
+  if (pruefe(`Meldung ${nr} steht am Gerät`, Boolean(m))) {
+    const seite = await ctx.newPage();
+    const { r, da } = await werkstattOeffnen(seite, 'eingang');
+    pruefe('Die Werkstatt öffnet, der Eingang lädt', da);
+    const zeile = r.getByText(m.text, { exact: false }).first();
+    let steht = await zeile.waitFor({ timeout: 15000 }).then(
+      () => true,
+      () => false
+    );
+    if (!steht) {
+      // Eine schon umgesetzte Meldung steht nicht unter „Offen“.
+      await r.locator('[data-testid="werkstatt-filter-stand"]').click();
+      await r.getByRole('option', { name: 'Alle', exact: true }).click();
+      steht = await zeile.waitFor({ timeout: 15000 }).then(
+        () => true,
+        () => false
+      );
+    }
+    pruefe('Die Meldung steht im Eingang', steht);
+    await bild(seite, '04-eingang');
+    if (steht) {
+      await zeile.click();
+      const blatt = r.locator('[data-testid="werkstatt-meldung"]');
+      pruefe(
+        'Ein Klick öffnet sie',
+        await blatt.waitFor({ timeout: 10000 }).then(
+          () => true,
+          () => false
+        )
+      );
+      const foto = r.locator('[data-testid="werkstatt-bild"]');
+      const bildDa = await foto
+        .first()
+        .waitFor({ timeout: 15000 })
+        .then(
+          () => true,
+          () => false
+        );
+      pruefe('mit Bildschirmfoto', bildDa && m.hat_bild === true);
+      pruefe('mit markierter Stelle', Boolean(m.markierung));
+      pruefe(
+        'Die Seite der Meldung steht im Blatt',
+        (await r.locator('[data-testid="werkstatt-seite"]').count()) === 1
+      );
+      await seite.waitForTimeout(800);
+      await bild(seite, '04-meldung');
+    }
+    hinweis(`Stand der Meldung: ${m.stand_meldung}`);
+    await seite.close();
+  }
+}
+
+if (SCHRITT === 'live') {
+  const vor = await appStand();
+  if (pruefe(`Die App ${APP} ist am Gerät`, Boolean(vor))) {
+    pruefe(
+      'Im Test steht etwas Neueres als live',
+      vor.test_neuer === true,
+      `test ${vor.test?.version}, live ${vor.live?.version}`
+    );
+    const seite = await ctx.newPage();
+    const { r, da } = await werkstattOeffnen(seite, 'live');
+    pruefe('Test nach Live öffnet', da);
+    const knopf = r.locator(`[data-testid="werkstatt-live-schalten-${APP}"]`);
+    const steht = await knopf.waitFor({ timeout: 20000 }).then(
+      () => true,
+      () => false
+    );
+    pruefe(`${APP} wartet auf „Live schalten“`, steht);
+    if (steht) {
+      const text =
+        (await r
+          .locator(`[data-testid="werkstatt-aenderung-${APP}"]`)
+          .textContent()
+          .catch(() => '')) ?? '';
+      pruefe('mit dem Änderungstext des Agenten', text.trim().length > 0, text.trim().slice(0, 80));
+      await bild(seite, '06-test-nach-live');
+      await knopf.click();
+      await seite.waitForTimeout(500);
+      await bild(seite, '06-rueckfrage');
+      await r.getByRole('button', { name: 'Live schalten' }).last().click();
+      const ausgang = r.locator('[data-testid="werkstatt-schalt-ausgang"]');
+      await ausgang.waitFor({ timeout: 10 * 60_000 }).catch(() => {});
+      const satz = ((await ausgang.textContent().catch(() => '')) ?? '').trim();
+      pruefe(
+        'Der Satz „… ist live“ steht da',
+        /live/i.test(satz) && satz.length > 0,
+        satz.slice(0, 90)
+      );
+      await bild(seite, '06-live-geschaltet');
+      const nach = await appStand();
+      pruefe(
+        NEU ? `Live läuft jetzt Fassung ${NEU}` : 'Live und Test sind dieselbe Fassung',
+        nach?.test_neuer === false && (!NEU || nach?.live?.version === NEU),
+        `live ${nach?.live?.version}`
+      );
+    }
+    await seite.close();
+  }
 }
 
 // --- nachher ------------------------------------------------------------------
