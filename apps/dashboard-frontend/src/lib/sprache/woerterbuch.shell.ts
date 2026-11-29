@@ -149,7 +149,7 @@ export const WOERTER_SHELL: Record<string, string> = {
     'Your partner builds apps and brings them to the device. Once one arrives, it appears here, first in test.',
   'Apps kommen vom Partner, der sie mit dem Ara-Kit gebaut und auf das Gerät gerollt hat. Sobald eine da ist, steht sie hier als Spalte.':
     'Apps come from the partner who built them with the Ara-Kit and rolled them onto the device. As soon as one is there, it appears here as a column.',
-  'Apps, Befehle, Konto suchen': 'Search apps, commands, account',
+  'Inhalte, Apps, Befehle, Konto suchen': 'Search content, apps, commands, account',
   Arasul: 'Arasul',
   'Arasul denkt nach': 'Arasul is thinking',
   'Arasul sichert zuerst die Daten von': 'Arasul first backs up the data of',

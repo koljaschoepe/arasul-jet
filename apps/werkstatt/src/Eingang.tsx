@@ -38,6 +38,7 @@ import {
   filtere,
   grundFehlt,
   istOffen,
+  meldungAusAdresse,
   zeit,
   FILTER_VORGABE,
   type EingangFilter,
@@ -341,7 +342,9 @@ export function Eingang({
   /** Werkzeuge, die jede Ansicht trägt (Neu laden), aus dem Rahmen der Werkstatt. */
   werkzeuge?: ReactNode;
 }) {
-  const [offenId, setOffenId] = useState<number | null>(null);
+  const [offenId, setOffenId] = useState<number | null>(() =>
+    meldungAusAdresse(window.location.search)
+  );
   const gefiltert = useMemo(() => filtere(meldungen, filter), [meldungen, filter]);
   const appWahl = useMemo(() => appsAusMeldungen(meldungen, apps), [meldungen, apps]);
   const offen = meldungen.filter(istOffen).length;

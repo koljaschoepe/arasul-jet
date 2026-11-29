@@ -171,6 +171,7 @@ const WOERTER_KERN: Record<string, string> = {
   seit: 'since',
 
   // Einstellungen
+  Inhalte: 'Content',
   Konto: 'Account',
   Darstellung: 'Display',
   Profil: 'Profile',

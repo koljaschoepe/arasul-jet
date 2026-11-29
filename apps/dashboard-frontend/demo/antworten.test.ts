@@ -269,3 +269,67 @@ describe('gespielte Antworten', () => {
     expect(new TextDecoder('latin1').decode(pdf.antwort.bytes)).toContain('Gemeinde Talgrund');
   });
 });
+
+describe('die Suchroute der Apps (J58)', () => {
+  type Treffer = { titel: string; unterzeile: string; art: string; pfad: string };
+  const suche = (appId: string, q: string, stand = '', limit = 10) =>
+    daten<{ data: Treffer[] }>(anfangsZustand(), {
+      ...frage('GET', `/apps/${appId}/${stand}api/suche`),
+      suche: new URLSearchParams({ q, limit: String(limit) }),
+    });
+
+  it('meldet die Route je Stand in der Liste der Apps', () => {
+    const { json } = daten<{
+      data: { live: { suche: boolean }; test: { suche: boolean } | null }[];
+    }>(anfangsZustand(), frage('GET', '/api/apps/meine'));
+    for (const a of json.data) expect(a.live.suche).toBe(true);
+  });
+
+  it('„Podest“ findet Datensätze, mit Pfad unter der App', () => {
+    const { json } = suche('pruefprotokolle', 'Podest');
+    expect(json.data.length).toBeGreaterThan(0);
+    // Der Grund des Treffers steht in der Zeile: Titel oder Auftrag davor.
+    for (const t of json.data) {
+      expect(t.titel + t.unterzeile).toMatch(/podest/i);
+      expect(t.pfad).toMatch(/^\/\?eintrag=\d+$/);
+    }
+    expect(json.data.length).toBeLessThanOrEqual(10);
+  });
+
+  it('eine Angebotsnummer findet genau das Angebot, zuerst', () => {
+    const z = anfangsZustand();
+    const nr = z.bestand.angebote[3]!.nr;
+    const { json } = suche('angebote', nr);
+    expect(json.data[0]!.unterzeile).toContain(nr);
+    expect(json.data[0]!.pfad).toBe(`/?eintrag=${z.bestand.angebote[3]!.id}`);
+  });
+
+  it('„Kerschner“ findet die Person in den Stammdaten und ihren Urlaub', () => {
+    const stamm = suche('stammdaten', 'Kerschner').json.data;
+    expect(stamm.some(t => t.art === 'Person' && t.pfad.startsWith('/?art=person&id='))).toBe(true);
+    expect(suche('urlaub', 'Kerschner').json.data.length).toBeGreaterThan(0);
+  });
+
+  it('Stammdaten finden Kunde und Auftrag, Umlaute zählen gleich', () => {
+    expect(suche('stammdaten', 'muehlbach').json.data[0]!.pfad).toMatch(/^\/\?art=kunde&id=\d+$/);
+    expect(suche('stammdaten', AUFTRAEGE[0]!.nr).json.data[0]!.pfad).toMatch(/art=auftrag/);
+  });
+
+  it('unter zwei Zeichen, ohne Treffer und in der Teststand-Adresse', () => {
+    expect(suche('angebote', 'a').json.data).toEqual([]);
+    expect(suche('angebote', 'zzzzqx').json.data).toEqual([]);
+    const test = suche('angebote', 'Treppe', 'test/');
+    expect(test.status).toBe(200);
+    expect(test.json.data.length).toBeGreaterThan(0);
+  });
+
+  it('der Werkstatt antwortet das Gerät, nicht die App', () => {
+    const z = anfangsZustand();
+    const m = z.meldungen[0]!;
+    const { json } = daten<{ data: Treffer[] }>(z, {
+      ...frage('GET', '/api/werkstatt/suche'),
+      suche: new URLSearchParams({ q: `#${m.id}` }),
+    });
+    expect(json.data[0]!.pfad).toBe(`/?meldung=${m.id}`);
+  });
+});

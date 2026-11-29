@@ -8,16 +8,19 @@ import { useMeineApps, zuLeiste, ordneLeiste, useAppReihenfolge } from '@/featur
 import { SETTINGS_SECTIONS } from '@/features/settings/sections';
 import { BEREICHE } from '@/features/einstellungen/bereiche';
 import { standFuerKlick } from './standFuerKlick';
+import { useInhaltsSuche } from './inhaltsSuche';
 
 /**
  * Die Popup-Suche (J60, `gestaltung.md`, Fassung vom 27.11.2026, „Kopf und
  * Popup“): Glas im oberen Drittel, geöffnet mit dem Icon in der Leiste, mit
  * Cmd+K, Strg+K und „/“. Sie ersetzt die Befehlspalette (J51).
  *
- * Vier Gruppen: Apps, Befehle, Konto, und die Verwaltung nur für Admins
- * (Personen, Rechte, neue Apps). Die Gruppe „Datensätze“ kommt mit der Karte
- * suche-ueber-app-inhalte (J58). Ausblenden ist hier keine Berechtigung: die
- * Verwaltung antwortet einem Mitarbeiter im Backend mit 403.
+ * Fünf Gruppen: Inhalte (Datensätze der Apps, J58), Apps, Befehle, Konto, und
+ * die Verwaltung nur für Admins (Personen, Rechte, neue Apps). „Inhalte“ füllt
+ * `inhaltsSuche.ts`: jede App mit Suchroute antwortet selbst, gefiltert nach
+ * Person und Rolle; eine App ohne Route erscheint nur als App. Ausblenden ist
+ * hier keine Berechtigung: die Verwaltung antwortet einem Mitarbeiter im
+ * Backend mit 403.
  */
 export function Suche({ onLogout }: { onLogout: () => Promise<void> | void }) {
   const { user } = useAuth();
@@ -32,6 +35,10 @@ export function Suche({ onLogout }: { onLogout: () => Promise<void> | void }) {
   const { reihenfolge } = useAppReihenfolge();
   const eintraege = ordneLeiste(zuLeiste(apps ?? []), reihenfolge);
   const [frage, setFrage] = useState('');
+  const ansicht = useWorkspaceStore(s => s.ansicht);
+  // Für die App, die gerade im Test offen ist, sucht die Shell auch dort.
+  const testOffen = ansicht.type === 'app' && ansicht.stand === 'test' ? ansicht.appId : null;
+  const { treffer, laedt: sucheLaeuft } = useInhaltsSuche(frage, apps ?? [], offen, testOffen);
 
   useEffect(() => {
     const taste = (ev: KeyboardEvent) => {
@@ -114,17 +121,53 @@ export function Suche({ onLogout }: { onLogout: () => Promise<void> | void }) {
     },
   ].filter(k => trifft(k.titel, k.unter ?? '', 'konto'));
   const verwaltung = istAdmin ? SETTINGS_SECTIONS.filter(b => trifft(b.label, 'verwaltung')) : [];
-  const leer = !apps_.length && !befehle.length && !konto.length && !verwaltung.length;
+  const leer =
+    !treffer.length &&
+    !sucheLaeuft &&
+    !apps_.length &&
+    !befehle.length &&
+    !konto.length &&
+    !verwaltung.length;
 
   return (
     <Popup
       offen={offen}
       onSchliessen={() => setzePalette(false)}
       titel="Suche"
-      suche={{ wert: frage, onAendern: setFrage, platzhalter: 'Apps, Befehle, Konto suchen' }}
+      suche={{
+        wert: frage,
+        onAendern: setFrage,
+        platzhalter: 'Inhalte, Apps, Befehle, Konto suchen',
+      }}
       leer={leer}
       kennzeichen="suche-popup"
     >
+      {treffer.length > 0 && (
+        <PopupGruppe titel="Inhalte">
+          {treffer.map(t => {
+            const symbol = eintraege.find(e => e.id === t.appId)?.symbol ?? null;
+            return (
+              <PopupEintrag
+                key={t.schluessel}
+                bild={<AppSymbol symbol={symbol} klasse="size-4" />}
+                titel={t.titel}
+                unterzeile={[t.appName + (t.stand === 'test' ? ' (Test)' : ''), t.unterzeile]
+                  .filter(Boolean)
+                  .join(' · ')}
+                onWaehlen={() =>
+                  geh({
+                    type: 'app',
+                    appId: t.appId,
+                    stand: t.stand,
+                    title: t.appName,
+                    ziel: t.pfad,
+                  })
+                }
+              />
+            );
+          })}
+        </PopupGruppe>
+      )}
       {apps_.length > 0 && (
         <PopupGruppe titel="Apps">
           {apps_.map(e => (

@@ -178,7 +178,9 @@ async function fuerNutzer(benutzerId) {
       beschreibung: m.beschreibung ?? BEKANNT[appId].beschreibung,
       symbol: m.symbol ?? BEKANNT[appId].symbol,
       mitgeliefert: true,
-      live: { version: m.version, pfad: `/apps/${appId}/`, api: null },
+      // `suche: true`: die Meldungen durchsucht das Geraet selbst (`GET
+      // /api/werkstatt/suche`), die App hat kein Backend, das antworten koennte.
+      live: { version: m.version, pfad: `/apps/${appId}/`, api: null, suche: true },
       test: null,
     });
   }

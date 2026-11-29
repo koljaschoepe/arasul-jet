@@ -318,7 +318,9 @@ function FachApp({ def }: { def: AppDef }) {
       .catch(() => setFassung(null));
     void laden().then(eintraege => {
       // Aus „Für Sie" auf der Startseite oder aus den Stammdaten: die App öffnet beim Vorgang.
-      const vorgang = Number(new URLSearchParams(window.location.search).get('freigabe'));
+      // Dazu ein Treffer der Suche (`?eintrag=<id>`, J58): derselbe Weg zur Einzelansicht.
+      const abfrage = new URLSearchParams(window.location.search);
+      const vorgang = Number(abfrage.get('freigabe') ?? abfrage.get('eintrag'));
       if (vorgang && eintraege.some(e => e.id === vorgang)) setGewaehlt(vorgang);
       const auftrag = auftragLesen(def.id);
       if (auftrag) setFormular({ e: null, vorbelegt: auftrag.felder });

@@ -218,6 +218,7 @@ describe('Was ein Ausweis oeffnet -- und was nicht', () => {
       version: '0.3.0',
       pfad: '/apps/belege/',
       api: '/apps/belege/api/',
+      suche: false,
     });
   });
 

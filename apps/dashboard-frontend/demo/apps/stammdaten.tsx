@@ -374,8 +374,14 @@ function StammApp() {
     setDaten(d);
   }, []);
 
-  const auftragAusfuehren = useCallback(() => {
-    const a = stammAuftragLesen();
+  const auftragAusfuehren = useCallback((ersterAufruf = false) => {
+    // Ein Treffer der Suche (`?art=kunde&id=3`, J58) oder der Auftrag aus dem Speicher.
+    const abfrage = new URLSearchParams(window.location.search);
+    const ausAdresse =
+      ersterAufruf && abfrage.get('art') && abfrage.get('id')
+        ? { art: abfrage.get('art')!, id: abfrage.get('id')! }
+        : null;
+    const a = ausAdresse ?? stammAuftragLesen();
     const art = a ? AUS_ART[a.art] : undefined;
     if (a && art) {
       setReiter(art);
@@ -384,9 +390,9 @@ function StammApp() {
   }, []);
 
   useEffect(() => {
-    void laden().then(auftragAusfuehren);
+    void laden().then(() => auftragAusfuehren(true));
     const beiSpeicher = (ev: StorageEvent) => {
-      if (ev.key === STAMM_AUFTRAG && ev.newValue) auftragAusfuehren();
+      if (ev.key === STAMM_AUFTRAG && ev.newValue) auftragAusfuehren(false);
       if (ev.key === 'arasul-demo-neu') void laden();
     };
     window.addEventListener('storage', beiSpeicher);

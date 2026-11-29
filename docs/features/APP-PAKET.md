@@ -474,6 +474,61 @@ unverändert aus. **Wirkung auf bestehende Apps:** `belege` 0.3.0 liest
 `?freigabe=` nicht und trägt das Feld nicht; ihre Freigaben gehen ab diesem
 Stand in Arasul auf.
 
+## Die Suchroute: Datensätze in der Suche des Geräts (J58, M7, 29.11.2026)
+
+Die Suche im Kopf der Shell findet nicht nur Apps, Befehle und Konto, sondern
+auch Datensätze der Apps, in der Gruppe „Inhalte“. Dafür nennt eine App eine
+Route, und sonst nichts: **kein neues Manifestfeld, keine neue
+Kontraktfassung** (die Zahl bleibt 15, nur ein Satz in `app_json.regeln`).
+
+**Die Route melden.** Ein Eintrag im Feld `agent` von `app.json`:
+
+```json
+{
+  "agent": [
+    {
+      "method": "GET",
+      "path": "suche",
+      "purpose": "Datensätze der App suchen",
+      "params": [
+        { "name": "q", "type": "string", "required": true },
+        { "name": "limit", "type": "integer", "required": false }
+      ],
+      "writes": false
+    }
+  ]
+}
+```
+
+**Die Antwort.** `GET /apps/<id>/api/suche?q=<text>&limit=<n>` (Teststand:
+`/apps/<id>/test/api/suche`) antwortet
+
+```json
+{ "data": [{ "titel": "Angebot Treppe Sudhaus", "unterzeile": "AN-26-087 · Hallmann", "art": "Angebot", "pfad": "/?nr=17" }] }
+```
+
+- Höchstens zehn Treffer. Ein `q` unter zwei Zeichen (nach dem Kürzen) ergibt
+  eine leere Liste, kein Fehler.
+- `pfad` beginnt mit `/` und gilt unter der Adresse der App; das Gerät setzt ihn
+  hinter `/apps/<id>/` und öffnet die App dort. Kein `//`, kein Backslash, kein
+  `..`, höchstens 300 Zeichen: sonst wirft die Shell den Treffer weg.
+- **Die App filtert nach `X-Arasul-User` und `X-Arasul-Role` genau wie in ihren
+  Listen.** Wer einen Datensatz nicht sehen darf, findet ihn nicht. Das Gerät
+  prüft das nicht nach, es gibt nur weiter.
+
+**Was das Gerät tut.** `GET /api/apps/meine` nennt je Stand `suche: true`, wenn
+das Manifest die Route nennt (`false` sonst; ohne Backend immer `false`). Das
+Frontend fragt die Apps mit Route parallel selbst, ohne Proxy (gleiche
+Herkunft, Forward-Auth): entprellt, nach etwa 800 ms Abbruch je App, eine
+langsame oder fehlerhafte App stört die übrigen nicht. Gesucht wird im
+Livestand; für die App, die gerade im Test offen ist, zusätzlich in ihrem
+Teststand, die Treffer tragen „(Test)“. Eine App ohne Route erscheint nur als
+App.
+
+**Die Werkstatt** hat kein Backend; ihre Meldungen durchsucht das Gerät selbst
+(`GET /api/werkstatt/suche`, mit dem Recht in der Werkstatt alle, sonst die
+eigenen) und öffnet sie über `?meldung=<nummer>`.
+
 ## Die Bibliothek zur Laufzeit: Kontrakt 9 (M5, 03.10.2026)
 
 Eine App **kann** die Bibliothek vom Gerät laden, statt sie als Kopie ins

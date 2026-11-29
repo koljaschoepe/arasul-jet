@@ -26,6 +26,7 @@ import {
   type Wert,
 } from './bestand';
 import { dateiErzeugen } from './dokumente';
+import { sucheApp } from './suche';
 import { ICH, FIRMA, type DemoApp, type DemoZustand, type Sprache } from './daten';
 import { kunde, name, person, stammUebernehmen, type Text } from './firma';
 
@@ -98,9 +99,19 @@ function meineApps(z: DemoZustand, sprache: Sprache) {
     abteilung: STORE[a.id]?.abteilung ?? null,
     seit: new Date(Date.now() - (STORE[a.id]?.tage ?? 365) * 86_400_000).toISOString(),
     zeigt_freigaben: a.id !== 'stammdaten' && Boolean(FREIGABE_STAND[a.id]),
-    live: { version: a.live.version, pfad: `/apps/${a.id}/`, api: `/apps/${a.id}/api/` },
+    live: {
+      version: a.live.version,
+      pfad: `/apps/${a.id}/`,
+      api: `/apps/${a.id}/api/`,
+      suche: true,
+    },
     test: a.test
-      ? { version: a.test.version, pfad: `/apps/${a.id}/test/`, api: `/apps/${a.id}/test/api/` }
+      ? {
+          version: a.test.version,
+          pfad: `/apps/${a.id}/test/`,
+          api: `/apps/${a.id}/test/api/`,
+          suche: true,
+        }
       : null,
   }));
   return [
@@ -116,7 +127,7 @@ function meineApps(z: DemoZustand, sprache: Sprache) {
       abteilung: null,
       seit: new Date(Date.now() - 400 * 86_400_000).toISOString(),
       mitgeliefert: true,
-      live: { version: '2.0.0', pfad: `/apps/${WERKSTATT}/`, api: null },
+      live: { version: '2.0.0', pfad: `/apps/${WERKSTATT}/`, api: null, suche: true },
       test: null,
     },
   ];
@@ -130,6 +141,29 @@ function meldungAussen(z: DemoZustand, m: DemoZustand['meldungen'][number], _spr
       m.app_id === WERKSTATT ? 'Werkstatt' : (z.apps.find(a => a.id === m.app_id)?.name.de ?? null),
     hat_bild: Boolean(bild),
   };
+}
+
+/** `GET /api/werkstatt/suche` (J58): die Meldungen dieses Besuchs, Form wie die Suchroute einer App. */
+function sucheMeldungen(z: DemoZustand, roh: string, limit: number) {
+  const q = roh.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const nr = /^#?(\d{1,12})$/.exec(q)?.[1];
+  return [...z.meldungen]
+    .sort((x, y) => y.erstellt_am.localeCompare(x.erstellt_am))
+    .filter(
+      m =>
+        m.text.toLowerCase().includes(q) ||
+        m.seite.toLowerCase().includes(q) ||
+        m.app_id.toLowerCase().includes(q) ||
+        (nr !== undefined && String(m.id) === nr)
+    )
+    .slice(0, Math.min(Math.max(limit || 10, 1), 10))
+    .map(m => ({
+      titel: m.text.length > 80 ? `${m.text.slice(0, 79)}…` : m.text,
+      unterzeile: `#${m.id} · ${z.apps.find(x => x.id === m.app_id)?.name.de ?? m.app_id} · ${m.stand_meldung}`,
+      art: 'Meldung',
+      pfad: `/?meldung=${m.id}`,
+    }));
 }
 
 /** `GET /api/werkstatt/apps`, Form aus `services/app/werkstatt.js`. */
@@ -750,6 +784,14 @@ export function antworte(
       const fassung = appApi[2] ? (app.test ?? app.live) : app.live;
       return [ok({ app: app.id, stand: appApi[2] ? 'test' : 'live', version: fassung.version }), z];
     }
+    if (appApi[3] === 'suche' && a.methode === 'GET') {
+      return [
+        ok(
+          sucheApp(z, app.id, a.suche.get('q') ?? '', Number(a.suche.get('limit') ?? 10), sprache)
+        ),
+        z,
+      ];
+    }
     if (app.id === 'stammdaten') return stammApi(a, z, appApi[3]!);
     return fachApp(a, z, app.id, appApi[3]!, sprache);
   }
@@ -804,6 +846,11 @@ export function antworte(
         ];
       case '/api/werkstatt/apps':
         return [ok(werkstattApps(z, sprache)), z];
+      case '/api/werkstatt/suche':
+        return [
+          ok(sucheMeldungen(z, a.suche.get('q') ?? '', Number(a.suche.get('limit') ?? 10))),
+          z,
+        ];
     }
     const bild = pfad.match(/^\/api\/rueckmeldungen\/(\d+)\/bild$/);
     if (bild) {
