@@ -12,7 +12,7 @@ Stand 29.11.2026. Bezug: Karte suche-ueber-app-inhalte, PR #996 bis #999.
 
 ## Messungen am Orin (probe-admin, 29.11.2026)
 
-- `GET /api/apps/meine`: `abschluss`, `belege`, `probe-faktum-belege`, `probe-cockpit-1120` melden `suche: false` und erscheinen nur als App; `werkstatt` meldet `true`; die neue Probe-App `probe-suche` meldet `true`.
+- `GET /api/apps/meine`: `abschluss`, `belege`, eine ältere Probe-App, `probe-cockpit-1120` melden `suche: false` und erscheinen nur als App; `werkstatt` meldet `true`; die neue Probe-App `probe-suche` meldet `true`.
 - Werkstatt-Meldungen sind auffindbar (`/api/werkstatt/suche?q=er` liefert Meldungen 7, 6, 4).
 - `probe-suche` (aus der Kit-Vorlage 0.91.0, Suchroute inklusive): „Podest“ findet den Vorgang in der Gruppe „Inhalte“, ein Klick lädt `/apps/probe-suche/?nr=1` und öffnet den Vorgang. 18 von 18 Browserprüfungen grün (1920, 1440 und 390 px, hell und dunkel): `bilder: light|dark-<breite>-1-suche.png`, `-2-datensatz.png`.
 - Fremde Rechte: die App filtert nach `X-Arasul-User` und `X-Arasul-Role` (Sache der App und des Kits); das Gerät reicht nur weiter. Für die Werkstatt prüft `werkstatt.test.js`, dass ohne das Recht nur die eigenen Meldungen gebunden werden. **Nicht am Orin gemessen:** ein zweites Konto ohne Recht, denn Konten werden dort nicht angelegt.
@@ -23,11 +23,11 @@ Stand 29.11.2026. Bezug: Karte suche-ueber-app-inhalte, PR #996 bis #999.
 
 ## Bildprüfung durch den zweiten Prüfer (nur Bilder und Abschnitt)
 
-| Runde | Urteil | Befunde |
-|---|---|---|
-| 1 | nicht bestanden | nicht nach App gegliedert; Liste überladen; Unterzeile verliert Status und Nummer; Dubletten nicht unterscheidbar; Treffergrund nicht erkennbar |
-| 2 | nicht bestanden | Gliederung, Status, Dubletten behoben; Treffergrund am Handy noch abgeschnitten |
-| 3 | **bestanden** | blockierend und wichtig keine |
+| Runde | Urteil          | Befunde                                                                                                                                         |
+| ----- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | nicht bestanden | nicht nach App gegliedert; Liste überladen; Unterzeile verliert Status und Nummer; Dubletten nicht unterscheidbar; Treffergrund nicht erkennbar |
+| 2     | nicht bestanden | Gliederung, Status, Dubletten behoben; Treffergrund am Handy noch abgeschnitten                                                                 |
+| 3     | **bestanden**   | blockierend und wichtig keine                                                                                                                   |
 
 Behoben: Gruppen „Inhalte · <App>“, höchstens drei Treffer je App, Nummer und Stand vorn, Fundstelle direkt dahinter, unsichtbare Treffer über den Verlauf entfernt.
 
@@ -35,7 +35,7 @@ Behoben: Gruppen „Inhalte · <App>“, höchstens drei Treffer je App, Nummer 
 
 ## Abweichungen und Fallen
 
-- **Probe-Apps nicht „nachgezogen“.** Die Quellen von `probe-cockpit-1120` und `probe-faktum-belege` liegen auf keinem Rechner, den diese Sitzung erreicht. Stattdessen eine neue Probe-App `probe-suche` aus der Vorlage (Suchroute eingebaut), über den Weg von `beispielapp-probe.sh` mit `nachweis-stempeln.mjs` eingespielt, Test und Live, `probe-admin` freigegeben. Sie bleibt stehen; entfernen mit `DELETE /api/v1/external/apps/probe-suche?bestaetigung=probe-suche&dateien=true`. Die Belege-App ist nicht angefasst.
+- **Probe-Apps nicht „nachgezogen“.** Die Quellen von `probe-cockpit-1120` und eine ältere Probe-App liegen auf keinem Rechner, den diese Sitzung erreicht. Stattdessen eine neue Probe-App `probe-suche` aus der Vorlage (Suchroute eingebaut), über den Weg von `beispielapp-probe.sh` mit `nachweis-stempeln.mjs` eingespielt, Test und Live, `probe-admin` freigegeben. Sie bleibt stehen; entfernen mit `DELETE /api/v1/external/apps/probe-suche?bestaetigung=probe-suche&dateien=true`. Die Belege-App ist nicht angefasst.
 - **Kit-Weg nicht gegangen:** `--deploy` lehnt die App ab, weil der Nachweis den Interview-Schritt verlangt; ein echter Plan wäre für eine Wegwerf-App unverhältnismäßig.
 - **Kit aus GitHub geklont** (der Überordner ist für Worker nur lesbar). Wegwerf-Schlüssel widerrufen, Passwort aus dem Schlüsselbund entfernt.
 - **Vercel:** `npm run demo:bauen` löscht `dist-demo/.vercel`. Ohne neues `vercel link` legt `vercel deploy` ein neues Projekt `dist-demo` an (einmal passiert, sofort wieder entfernt, `arasul-demo` unberührt). Reihenfolge: bauen, dann `vercel link --yes --project arasul-demo --scope arasuls-projects`, dann deployen.
