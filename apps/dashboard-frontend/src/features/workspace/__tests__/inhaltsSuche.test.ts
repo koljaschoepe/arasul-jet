@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sucheWeg, suchZiele, zuTreffern } from '../inhaltsSuche';
+import { gruppiereInhalte, sucheWeg, suchZiele, zuTreffern } from '../inhaltsSuche';
 import type { MeineApp } from '@/features/apps/meineApps';
 
 const app = (id: string, live: boolean, test = false): MeineApp => ({
@@ -50,5 +50,28 @@ describe('zuTreffern', () => {
     expect(zuTreffern(ziel, { data: viele })).toHaveLength(10);
     expect(zuTreffern(ziel, null)).toEqual([]);
     expect(zuTreffern(ziel, { data: 'x' })).toEqual([]);
+  });
+});
+
+describe('gruppiereInhalte', () => {
+  const t = (appId: string, stand: 'live' | 'test', i: number) => ({
+    schluessel: `${appId}:${stand}:${i}`,
+    appId,
+    appName: appId.toUpperCase(),
+    stand,
+    titel: `T${i}`,
+    pfad: '/',
+  });
+  it('eine Gruppe je App und Stand, die App in der Überschrift', () => {
+    const g = gruppiereInhalte(
+      [t('a', 'live', 0), t('a', 'live', 1), t('b', 'live', 2), t('a', 'test', 3)],
+      [
+        { id: 'a', symbol: 'file' },
+        { id: 'b', symbol: null },
+      ]
+    );
+    expect(g.map(x => x.titel)).toEqual(['Inhalte · A', 'Inhalte · B', 'Inhalte · A (Test)']);
+    expect(g[0]!.treffer).toHaveLength(2);
+    expect(g[0]!.symbol).toBe('file');
   });
 });

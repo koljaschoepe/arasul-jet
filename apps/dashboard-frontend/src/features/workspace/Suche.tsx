@@ -8,7 +8,7 @@ import { useMeineApps, zuLeiste, ordneLeiste, useAppReihenfolge } from '@/featur
 import { SETTINGS_SECTIONS } from '@/features/settings/sections';
 import { BEREICHE } from '@/features/einstellungen/bereiche';
 import { standFuerKlick } from './standFuerKlick';
-import { useInhaltsSuche } from './inhaltsSuche';
+import { gruppiereInhalte, useInhaltsSuche } from './inhaltsSuche';
 
 /**
  * Die Popup-Suche (J60, `gestaltung.md`, Fassung vom 27.11.2026, „Kopf und
@@ -101,6 +101,8 @@ export function Suche({ onLogout }: { onLogout: () => Promise<void> | void }) {
     return befehle;
   })();
 
+  // „Inhalte“ je App eine Gruppe (Klickentwurf 7: Datensätze nach App gruppiert).
+  const inhalte = gruppiereInhalte(treffer, eintraege);
   const apps_ = eintraege.filter(e => trifft(e.name, e.id));
   const befehle = alleBefehle.filter(b => trifft(b.titel));
   const konto = [
@@ -142,32 +144,27 @@ export function Suche({ onLogout }: { onLogout: () => Promise<void> | void }) {
       leer={leer}
       kennzeichen="suche-popup"
     >
-      {treffer.length > 0 && (
-        <PopupGruppe titel="Inhalte">
-          {treffer.map(t => {
-            const symbol = eintraege.find(e => e.id === t.appId)?.symbol ?? null;
-            return (
-              <PopupEintrag
-                key={t.schluessel}
-                bild={<AppSymbol symbol={symbol} klasse="size-4" />}
-                titel={t.titel}
-                unterzeile={[t.appName + (t.stand === 'test' ? ' (Test)' : ''), t.unterzeile]
-                  .filter(Boolean)
-                  .join(' · ')}
-                onWaehlen={() =>
-                  geh({
-                    type: 'app',
-                    appId: t.appId,
-                    stand: t.stand,
-                    title: t.appName,
-                    ziel: t.pfad,
-                  })
-                }
-              />
-            );
-          })}
+      {inhalte.map(g => (
+        <PopupGruppe key={g.schluessel} titel={g.titel}>
+          {g.treffer.map(t => (
+            <PopupEintrag
+              key={t.schluessel}
+              bild={<AppSymbol symbol={g.symbol} klasse="size-4" />}
+              titel={t.titel}
+              unterzeile={t.unterzeile}
+              onWaehlen={() =>
+                geh({
+                  type: 'app',
+                  appId: t.appId,
+                  stand: t.stand,
+                  title: t.appName,
+                  ziel: t.pfad,
+                })
+              }
+            />
+          ))}
         </PopupGruppe>
-      )}
+      ))}
       {apps_.length > 0 && (
         <PopupGruppe titel="Apps">
           {apps_.map(e => (

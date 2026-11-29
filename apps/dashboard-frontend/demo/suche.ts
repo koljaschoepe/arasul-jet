@@ -110,11 +110,15 @@ function nachFach(app: AppKennung, z: DemoZustand, q: string, sprache: Sprache):
   for (const e of liste) {
     if (!heu(app, e).includes(q)) continue;
     const [titel, neben] = kopf(app, e);
-    // Wer über den Auftrag gefunden wird, sieht ihn in der Zeile (die Prüfung zeigt ihn schon).
+    // Nummer und Stand stehen vorn (sie unterscheiden gleiche Titel und sind das,
+    // was man sucht), dann die Stücke der Zeile: das mit dem Suchwort zuerst,
+    // damit der Grund des Treffers auch am Handy sichtbar bleibt.
     const a = app === 'pruefprotokolle' ? undefined : auftrag(String(e.felder.auftrag ?? ''));
+    const stuecke = [neben, a ? `${a.nr} ${de(a.gegenstand)}` : ''].filter(Boolean);
+    stuecke.sort((x, y) => Number(glatt(y).includes(q)) - Number(glatt(x).includes(q)));
     treffer.push({
       titel: titel || e.nr,
-      unterzeile: `${e.nr} · ${neben}${a ? ` · ${a.nr} ${de(a.gegenstand)}` : ''} · ${standTextDe(app, e.stand)}`,
+      unterzeile: [e.nr, standTextDe(app, e.stand), ...stuecke].join(' · '),
       art,
       pfad: `/?eintrag=${e.id}`,
     });
