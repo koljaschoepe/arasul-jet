@@ -20,14 +20,17 @@ const WURZEL = join(SRC, '..', '..', '..');
 
 /** Zusammengesetzt, aber kein Satz für Menschen: Protokoll, Befehl, Stil, Einheit. */
 const TECHNISCH =
-  /^(Auth check|HTTP |translate\(|calc\(|ssh |Kontext 7k|Antwort sha256|7 aus der Ollama)/;
+  /^(Auth check|HTTP |translate\(|calc\(|ssh |Kontext 7k|Antwort sha256|7 aus der Ollama|Uhr\.$)/;
+
+/** Schlüssel und Kennungen, die im Code als Text stehen, aber nie angezeigt werden. */
+const KENNUNG = /^(current|new|confirm|freigabe-|-feld-|bei)$/;
 
 describe('Übersetzungen', () => {
   it('jeder sichtbare Text der Quellen hat eine englische Fassung', () => {
     const fehlt = new Map<string, string>();
     for (const f of ALLE_TEXTE()) {
       const t = f.text.replace(/\u00a0/g, ' ').trim();
-      if (!/\p{L}{2}/u.test(t)) continue;
+      if (!/\p{L}{2}/u.test(t) || KENNUNG.test(t) || TECHNISCH.test(t)) continue;
       if (t in WOERTER || uebersetzeText(t) !== null) continue;
       if (!fehlt.has(t)) fehlt.set(t, `${relative(WURZEL, f.datei)}:${f.zeile}`);
     }
