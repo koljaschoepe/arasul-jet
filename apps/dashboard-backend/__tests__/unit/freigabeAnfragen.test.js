@@ -446,6 +446,52 @@ describe('der Kreis der Entscheider (J35)', () => {
     });
   });
 
+  /**
+   * Die Anfrage der Vorlage aus dem Kit 0.89.0 (Bibliothek 6), J47. Gemessen am
+   * Orin am 29.11.2026: eine frisch eingespielte App wies den ersten Start mit
+   * 400 ab. Nicht die Form der Anfrage war es, sondern der Zugang: eine App
+   * ohne Freigabe hat keinen Einreicher, und mit nur EINEM Konto hat die
+   * Freigabe niemanden, der entscheiden darf (wer einreicht, entscheidet nie).
+   */
+  describe('die Anfrage der Vorlage (Kit 0.89.0)', () => {
+    const rumpf = {
+      args: { vorgang: '2', von: 'anna' },
+      wait_for_result: false,
+      einreicher: 'anna',
+      titel: 'Vorgang 2 von anna',
+    };
+
+    it('hat eine Form, die das Schema annimmt', () => {
+      const { ExternalFlowRunBody } = require('../../src/schemas/externalApi');
+      expect(ExternalFlowRunBody.safeParse(rumpf).success).toBe(true);
+    });
+
+    it('wird angenommen, wenn der App zwei Konten freigegeben sind', async () => {
+      mitDb();
+      const { einreicherId, regel } = await freigabeAnfragen.pruefeRegel({
+        appId: 'vorlage',
+        einreicher: rumpf.einreicher,
+        freigabe: null,
+      });
+      expect(einreicherId).toBe(3);
+      expect(regel.ohne_einreicher).toBe(true);
+    });
+
+    it('wird mit einem Satz abgewiesen, wenn der App niemand freigegeben ist', async () => {
+      db.query.mockResolvedValue({ rows: [] });
+      await expect(
+        freigabeAnfragen.pruefeRegel({ appId: 'vorlage', einreicher: rumpf.einreicher })
+      ).rejects.toThrow(/kein aktives Konto, dem die App vorlage freigegeben ist/);
+    });
+
+    it('wird abgewiesen, wenn nur der Einreicher selbst Zugang hat', async () => {
+      db.query.mockResolvedValue({ rows: [mitglieder[0]] });
+      await expect(
+        freigabeAnfragen.pruefeRegel({ appId: 'vorlage', einreicher: rumpf.einreicher })
+      ).rejects.toThrow(/Kreis ist leer/);
+    });
+  });
+
   it('verlangt fuer „ohne Einreicher" einen Einreicher', async () => {
     mitDb();
     await expect(
