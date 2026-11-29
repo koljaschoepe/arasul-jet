@@ -54,28 +54,25 @@ const ART: Record<AppKennung, [string, string]> = {
 };
 
 /** Titel und Nebenzeile je App, wie die Liste der App sie zeigt (`titelVon`, `nebenVon`). */
-function kopf(app: AppKennung, e: Eintrag): [string, string] {
+function kopf(app: AppKennung, e: Eintrag): [string, string[]] {
   const f = e.felder;
   switch (app) {
     case 'angebote':
-      return [de(f.betreff), kunde(Number(f.kunde)).name];
+      return [de(f.betreff), [kunde(Number(f.kunde)).name]];
     case 'wareneingang': {
       const a = ARTIKEL.find(x => x.nr === f.artikel);
-      return [a ? de(a.name) : de(f.artikel), lieferant(Number(f.lieferant)).name];
+      return [a ? de(a.name) : de(f.artikel), [lieferant(Number(f.lieferant)).name]];
     }
     case 'wartungsplan': {
       const m = maschine(String(f.maschine));
-      return [de(f.aufgabe) || de(f.art), `${m.id} ${de(m.name)}`];
+      return [de(f.aufgabe) || de(f.art), [`${m.id} ${de(m.name)}`]];
     }
     case 'pruefprotokolle': {
       const a = auftrag(String(f.auftrag));
-      return [
-        de(f.bauteil),
-        a ? `${a.nr} · ${de(a.gegenstand)} · ${kunde(a.kunde).name}` : de(f.auftrag),
-      ];
+      return [de(f.bauteil), a ? [de(a.gegenstand), kunde(a.kunde).name, a.nr] : [de(f.auftrag)]];
     }
     case 'urlaub':
-      return [name(Number(f.person)), de(f.art)];
+      return [name(Number(f.person)), [de(f.art)]];
   }
 }
 
@@ -109,16 +106,17 @@ function nachFach(app: AppKennung, z: DemoZustand, q: string, sprache: Sprache):
   );
   for (const e of liste) {
     if (!heu(app, e).includes(q)) continue;
-    const [titel, neben] = kopf(app, e);
+    const [titel, stuecke] = kopf(app, e);
     // Nummer und Stand stehen vorn (sie unterscheiden gleiche Titel und sind das,
-    // was man sucht), dann die Stücke der Zeile: das mit dem Suchwort zuerst,
-    // damit der Grund des Treffers auch am Handy sichtbar bleibt.
+    // was man sucht), dann die Stücke der Zeile. Das Stück mit dem Suchwort
+    // kommt zuerst: so sieht man auch am Handy, warum der Treffer passt. Wer über
+    // seinen Auftrag gefunden wird (Wareneingang, Wartung), zeigt dessen Gegenstand.
     const a = app === 'pruefprotokolle' ? undefined : auftrag(String(e.felder.auftrag ?? ''));
-    const stuecke = [neben, a ? `${a.nr} ${de(a.gegenstand)}` : ''].filter(Boolean);
-    stuecke.sort((x, y) => Number(glatt(y).includes(q)) - Number(glatt(x).includes(q)));
+    const alle = a ? [...stuecke, de(a.gegenstand)] : stuecke;
+    alle.sort((x, y) => Number(glatt(y).includes(q)) - Number(glatt(x).includes(q)));
     treffer.push({
       titel: titel || e.nr,
-      unterzeile: [e.nr, standTextDe(app, e.stand), ...stuecke].join(' · '),
+      unterzeile: [e.nr, standTextDe(app, e.stand), ...alle].join(' · '),
       art,
       pfad: `/?eintrag=${e.id}`,
     });
