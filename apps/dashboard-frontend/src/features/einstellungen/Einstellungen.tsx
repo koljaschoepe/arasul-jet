@@ -11,7 +11,7 @@
  * „Abmelden" steht nicht hier, sondern im Konto unten in der Leiste, am Handy
  * unter „Mehr" (Karte glas-rahmen-und-leiste): eine Stelle je Funktion.
  */
-import { Laptop, Layers, LogOut, Moon, Palette, Sun } from '@marken/symbole';
+import { Laptop, Languages, Layers, LogOut, Moon, Palette, Sun } from '@marken/symbole';
 import { useState } from 'react';
 import {
   Blatt,
@@ -33,6 +33,8 @@ import { useToast } from '@/contexts/ToastContext';
 import { useApi } from '@/hooks/useApi';
 import useConfirm from '@/hooks/useConfirm';
 import { useTheme, type ThemeWahl } from '@/hooks/useTheme';
+import { useSprache } from '@/lib/sprache/useSprache';
+import type { Sprache } from '@/lib/sprache/sprache';
 import { formatDate } from '@/utils/formatting';
 import PasswordManagement from './PasswordManagement';
 import { ProfilFormular } from './ProfilFormular';
@@ -50,6 +52,11 @@ const THEME_WAHLEN: ReadonlyArray<{
   { wert: 'dark', label: 'Dunkel', satz: 'Dunkle Flächen, ruhig am Abend', icon: Moon },
 ];
 
+const SPRACH_WAHLEN: Array<{ wert: Sprache; label: string }> = [
+  { wert: 'de', label: 'Deutsch' },
+  { wert: 'en', label: 'English' },
+];
+
 /**
  * Erscheinungsbild (J51, Rest der dritten Karte: die Seite wirkte karg). Zwei
  * Gruppen wie in der Verwaltung: das Farbschema als zwei Karten zum Antippen,
@@ -57,11 +64,12 @@ const THEME_WAHLEN: ReadonlyArray<{
  */
 function Erscheinungsbild() {
   const { wahl, setTheme, transparenzReduziert, setTransparenzReduziert } = useTheme();
+  const { sprache, setSprache } = useSprache();
   return (
     <>
       <Kopf
         titel="Erscheinungsbild"
-        beschreibung="Hell oder dunkel, und wie viel Glas Sie sehen. Gilt für Sie auf jedem Rechner."
+        beschreibung="Hell oder dunkel, wie viel Glas Sie sehen und in welcher Sprache. Gilt für Sie auf jedem Rechner."
       />
       <div className="flex flex-col gap-6">
         <Feldgruppe
@@ -94,6 +102,36 @@ function Erscheinungsbild() {
                   <span className="text-xs font-normal text-muted-foreground">{satz}</span>
                 </span>
                 <RadioGroupItem value={wert} id={`theme-${wert}`} className="mt-0.5" />
+              </Label>
+            ))}
+          </RadioGroup>
+        </Feldgruppe>
+        {/* Sprache (J62): gespeichert am Menschen; ohne Wahl gilt die des Browsers. */}
+        <Feldgruppe
+          titel="Sprache"
+          symbol={<Languages />}
+          beschreibung="Die Oberfläche und die Apps im Rahmen. Ohne Wahl gilt die Sprache Ihres Browsers."
+        >
+          <RadioGroup
+            value={sprache}
+            onValueChange={wert => {
+              void setSprache(wert as Sprache).catch(() => {});
+            }}
+            aria-label="Sprache"
+            className="grid grid-cols-1 gap-2 sm:max-w-[600px] sm:grid-cols-2"
+            data-testid="sprache-wahl"
+          >
+            {SPRACH_WAHLEN.map(({ wert, label }) => (
+              <Label
+                key={wert}
+                htmlFor={`sprache-${wert}`}
+                lang={wert}
+                data-demo-nicht-uebersetzen
+                data-gewaehlt={sprache === wert}
+                className="flex cursor-pointer items-center gap-3 rounded-[12px] border border-border bg-card p-3 transition-colors duration-120 ease-out hover:bg-accent data-[gewaehlt=true]:border-primary data-[gewaehlt=true]:bg-primary/14 motion-reduce:transition-none dark:data-[gewaehlt=true]:bg-primary/28"
+              >
+                <span className="flex-1 text-sm font-medium text-foreground">{label}</span>
+                <RadioGroupItem value={wert} id={`sprache-${wert}`} />
               </Label>
             ))}
           </RadioGroup>

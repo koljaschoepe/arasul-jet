@@ -302,7 +302,7 @@ async function weg(browser, basis, sprache, breite) {
   if (sprache === 'en') {
     await kontext.addInitScript(() => {
       try {
-        localStorage.setItem('arasul-demo-sprache', 'en');
+        localStorage.setItem('arasul-sprache', 'en');
       } catch {
         /* ohne Speicher bleibt es deutsch */
       }

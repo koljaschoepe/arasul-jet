@@ -142,7 +142,7 @@ async function pruefe(klartext) {
                OR zuletzt_benutzt_am < NOW() - INTERVAL '${STEMPEL_ABSTAND}')
      )
      SELECT u.id, u.username, u.email, u.role, u.is_active,
-            u.passwort_vom_admin, u.theme, t.id AS ausweis_id
+            u.passwort_vom_admin, u.theme, u.sprache, t.id AS ausweis_id
        FROM treffer t
        JOIN public.admin_users u ON u.id = t.user_id`,
     [pruefsummeVon(klartext)]

@@ -1,13 +1,12 @@
 /**
- * Englisch für die Demo (J46, M7), ohne das Produkt anzufassen.
+ * Englisch für die Oberfläche (J46 in der Demo, J62 im Produkt).
  *
- * Das Frontend ist deutsch und hat keine Sprachschicht; eine einzubauen wäre
- * genau das Verbiegen, das die Demo nicht darf. Stattdessen ersetzt diese
- * Datei sichtbare Sätze im fertigen DOM nach einem Wörterbuch
- * (`woerterbuch.ts`), in der Shell und in jeder App im Rahmen gleicher
- * Herkunft (Werkstatt). Was das Wörterbuch nicht kennt, bleibt
- * deutsch; der Weg der Demo ist vollständig erfasst, `woerterbuch.test.ts`
- * misst die Liste.
+ * Die Quellen sind deutsch; diese Datei ersetzt sichtbare Sätze im fertigen
+ * DOM nach einem Wörterbuch (`woerterbuch.ts`), in der Shell und in jeder App
+ * im Rahmen gleicher Herkunft. So wird kein Text doppelt gepflegt, und eine
+ * App aus dem Kit bekommt die Sprache der Shell, ohne etwas zu tun. Was das
+ * Wörterbuch nicht kennt, bleibt deutsch; `__tests__/uebersetzungen.test.ts`
+ * findet jeden sichtbaren Satz der Quellen, der fehlt.
  *
  * Ein `MutationObserver` hält Schritt, wenn React einen Text neu schreibt:
  * er schreibt dann wieder Deutsch hinein, und der Beobachter übersetzt es

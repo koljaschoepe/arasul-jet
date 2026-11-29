@@ -312,7 +312,7 @@ beschreibe('Anmeldung, Profil und Personen gegen echtes Postgres', () => {
       theme: 'dark',
     });
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ theme: 'dark', transparenz_reduziert: false });
+    expect(res.body.data).toEqual({ theme: 'dark', transparenz_reduziert: false, sprache: null });
 
     const sitzung = await mitToken(request(app).get('/api/auth/session'), adminToken);
     expect(sitzung.body.user.theme).toBe('dark');
@@ -324,7 +324,7 @@ beschreibe('Anmeldung, Profil und Personen gegen echtes Postgres', () => {
       transparenz_reduziert: true,
     });
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ theme: 'dark', transparenz_reduziert: true });
+    expect(res.body.data).toEqual({ theme: 'dark', transparenz_reduziert: true, sprache: null });
 
     const sitzung = await mitToken(request(app).get('/api/auth/session'), adminToken);
     expect(sitzung.body.user.transparenzReduziert).toBe(true);

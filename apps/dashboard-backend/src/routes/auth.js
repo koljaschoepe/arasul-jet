@@ -69,7 +69,7 @@ router.post(
     // bekommt vom Administrator beides und soll sich nicht merken muessen,
     // welches davon das Anmelde-Merkmal ist.
     const result = await db.query(
-      `SELECT id, username, password_hash, email, role, is_active, passwort_vom_admin, theme, transparenz_reduziert,
+      `SELECT id, username, password_hash, email, role, is_active, passwort_vom_admin, theme, transparenz_reduziert, sprache,
               ${PROFIL_SPALTEN}
          FROM admin_users WHERE username = $1 OR email = $1`,
       [username]
@@ -188,6 +188,7 @@ router.post(
         theme: user.theme,
         // „Transparenz reduzieren“ (Migration 216): Glas wird deckend.
         transparenzReduziert: user.transparenz_reduziert === true,
+        sprache: user.sprache ?? null,
         ...profilVon(user),
       },
       timestamp: new Date().toISOString(),
@@ -286,6 +287,7 @@ router.post(
         // die Spalte nicht zurueckgibt.
         theme: 'system',
         transparenzReduziert: false,
+        sprache: null,
       },
       timestamp: new Date().toISOString(),
     });
@@ -441,6 +443,7 @@ router.get(
         passwortWechselNoetig: req.user.passwort_vom_admin === true,
         theme: req.user.theme,
         transparenzReduziert: req.user.transparenz_reduziert === true,
+        sprache: req.user.sprache ?? null,
         ...profilVon(req.user),
       },
       timestamp: new Date().toISOString(),
@@ -492,6 +495,7 @@ router.get(
             passwortWechselNoetig: req.user.passwort_vom_admin === true,
             theme: req.user.theme,
             transparenzReduziert: req.user.transparenz_reduziert === true,
+            sprache: req.user.sprache ?? null,
             ...profilVon(req.user),
           }
         : null,

@@ -16,16 +16,11 @@
  */
 import './kapsel.css';
 import type { Sprache } from './daten';
+import { spracheSpeicherSchreiben, spracheVonHier } from '../src/lib/sprache/sprache';
 
-const SPRACHE_SCHLUESSEL = 'arasul-demo-sprache';
-
-/** Deutsch ist Standard, egal was der Browser meldet (J54). */
+/** Die Sprache der Demo: Wahl in diesem Browser, sonst die des Browsers (J62). */
 export function spracheLesen(): Sprache {
-  try {
-    return window.localStorage.getItem(SPRACHE_SCHLUESSEL) === 'en' ? 'en' : 'de';
-  } catch {
-    return 'de';
-  }
+  return spracheVonHier();
 }
 
 /** Eine Nachricht an den Service Worker, mit Antwort. */
@@ -118,11 +113,7 @@ function sprachWahl(sprache: Sprache, t: (typeof TEXTE)[Sprache]): HTMLElement {
   for (const s of ['de', 'en'] as const) {
     const k = knopf(s.toUpperCase(), () => {
       if (s === sprache) return;
-      try {
-        window.localStorage.setItem(SPRACHE_SCHLUESSEL, s);
-      } catch {
-        /* dann gilt sie nur bis zum Neuladen nicht */
-      }
+      spracheSpeicherSchreiben(s);
       window.location.reload();
     });
     k.setAttribute('aria-pressed', String(s === sprache));

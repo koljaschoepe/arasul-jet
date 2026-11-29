@@ -12,20 +12,25 @@ import { stammUebernehmen, type Stamm, type Text } from '../firma';
 
 export type Sprache = 'de' | 'en';
 
-/** Deutsch ist Standard, egal was der Browser meldet (J54). */
+/** Wahl in diesem Browser (Einstellungen oder Kapsel), sonst die Sprache des Browsers (J62). */
 export const SPRACHE: Sprache = (() => {
   try {
-    return window.localStorage.getItem('arasul-demo-sprache') === 'en' ? 'en' : 'de';
+    const w = window.localStorage.getItem('arasul-sprache');
+    if (w === 'de' || w === 'en') return w;
   } catch {
-    return 'de';
+    /* ohne Speicher gilt der Browser */
   }
+  return (navigator.languages?.[0] ?? navigator.language ?? 'de').toLowerCase().startsWith('en')
+    ? 'en'
+    : 'de';
 })();
 document.documentElement.lang = SPRACHE;
 
 export const t = (de: string, en: string): string => (SPRACHE === 'en' ? en : de);
 export const tx = (w: Wert | Text | undefined): string => {
   if (w === null || w === undefined) return '';
-  if (typeof w === 'object') return w[SPRACHE];
+  // Musterdaten der Demo bleiben deutsch (J62), auch wenn die Oberfläche englisch ist.
+  if (typeof w === 'object') return w.de;
   return String(w);
 };
 
