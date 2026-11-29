@@ -26,7 +26,7 @@ pip3 install pytest pytest-timeout requests
 
 ```bash
 # From project root
-cd /Users/koljaschope/Documents/dev/claude
+cd /pfad/zum/repo
 
 # Ensure services are running
 docker-compose up -d
@@ -120,6 +120,6 @@ pytest tests/ --timeout=120
 
 Ensure you're running from project root:
 ```bash
-cd /Users/koljaschope/Documents/dev/claude
+cd /pfad/zum/repo
 pytest tests/
 ```

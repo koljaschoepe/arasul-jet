@@ -45,7 +45,7 @@ Schrift (behoben mit `document.fonts.ready`).
 
 - **Kontraktzahl bleibt 14.** Das Gerät liefert nur `/marken/6/` aus: eine App auf Bibliothek 5
   wird beim Ausrollen abgewiesen. Werkstatt, Demo-Apps und Proben sind umgezogen, die Kit-Vorlage
-  muss auf 6 (Kit-Auftrag). Ob daraus eine Kontraktzahl 15 wird, entscheidet Kolja.
+  muss auf 6 (Kit-Auftrag). Ob daraus eine Kontraktzahl 15 wird, entschied der Inhaber (27.11.2026: ja, Kontrakt 15).
 - Die App-Schale (Aktivitätsleiste, Kopf) der Demo und des Geräts ist noch die alte; sie baut
   J60 auf diesen Bausteinen. Neu sind in der Demo schon Grund, Karten und Blau.
 - Beim Ausliefern per `vercel deploy` entstand versehentlich einmal ein Vercel-Projekt

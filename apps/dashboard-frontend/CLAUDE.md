@@ -50,7 +50,7 @@ Path aliases (both in `tsconfig.json` and `vite.config.ts`):
   aus (alle drei Sätze, React, fertig übersetztes `marken.css`): `npm run
 build` baut sie nach der Shell mit `packages/marken/laufzeit.config.mjs` nach
   `dist/marken/`, `nginx.conf` setzt die Cache-Köpfe. Eine App mit
-  `"marken": "5"` lädt von dort (`docs/features/APPS.md`).
+  `"marken": "6"` lädt von dort (`docs/features/APPS.md`).
 
   Details, Versionsstand und wie die Bibliothek entstanden ist (Phasen
   H1 bis H7): [`packages/marken/README.md`](../../packages/marken/README.md),

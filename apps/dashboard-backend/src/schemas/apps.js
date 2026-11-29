@@ -196,9 +196,9 @@ const Flows = z
  *
  * ZWEI FORMEN seit Kontrakt 9 (M5, 03.10.2026):
  *
- *   "5.2.1"   drei Zahlen: die App traegt eine KOPIE dieser Fassung. Die
+ *   "6.0.0"   drei Zahlen: die App traegt eine KOPIE dieser Fassung. Die
  *             Verwaltung meldet sie, sobald das Geraet weiter ist.
- *   "5"       nur die Hauptzahl: die App laedt die Bibliothek ZUR LAUFZEIT
+ *   "6"       nur die Hauptzahl: die App laedt die Bibliothek ZUR LAUFZEIT
  *             vom Geraet (`/marken/6/`) und hat keine Kopie. Sie steht damit
  *             immer auf der Fassung des Geraets, solange die Hauptzahl
  *             dieselbe ist; die Verwaltung meldet nur eine fremde Hauptzahl.
@@ -209,7 +209,7 @@ const MarkenFassung = z
   .max(64, 'Fassung ist zu lang')
   .regex(
     /^(\d+|\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?)$/,
-    'Fassung des Designsystems: drei Zahlen mit Punkten (Kopie, z. B. 5.2.1) oder nur die Hauptzahl (zur Laufzeit, z. B. 5)'
+    'Fassung des Designsystems: drei Zahlen mit Punkten (Kopie, z. B. 6.0.0) oder nur die Hauptzahl (zur Laufzeit, z. B. 6)'
   );
 
 /**

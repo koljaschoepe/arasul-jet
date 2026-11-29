@@ -101,7 +101,12 @@ function Erscheinungsbild() {
                   <span className="text-sm font-medium text-foreground">{label}</span>
                   <span className="text-xs font-normal text-muted-foreground">{satz}</span>
                 </span>
-                <RadioGroupItem value={wert} id={`theme-${wert}`} className="mt-0.5" />
+                <RadioGroupItem
+                  value={wert}
+                  id={`theme-${wert}`}
+                  aria-label={label}
+                  className="mt-0.5"
+                />
               </Label>
             ))}
           </RadioGroup>
@@ -131,7 +136,7 @@ function Erscheinungsbild() {
                 className="flex cursor-pointer items-center gap-3 rounded-[12px] border border-border bg-card p-3 transition-colors duration-120 ease-out hover:bg-accent data-[gewaehlt=true]:border-primary data-[gewaehlt=true]:bg-primary/14 motion-reduce:transition-none dark:data-[gewaehlt=true]:bg-primary/28"
               >
                 <span className="flex-1 text-sm font-medium text-foreground">{label}</span>
-                <RadioGroupItem value={wert} id={`sprache-${wert}`} />
+                <RadioGroupItem value={wert} id={`sprache-${wert}`} aria-label={label} />
               </Label>
             ))}
           </RadioGroup>
@@ -147,6 +152,7 @@ function Erscheinungsbild() {
           <div className="flex items-center gap-3">
             <Switch
               id="transparenz-reduzieren"
+              aria-label="Transparenz reduzieren"
               checked={transparenzReduziert}
               onCheckedChange={wert => {
                 void setTransparenzReduziert(wert === true).catch(() => {});

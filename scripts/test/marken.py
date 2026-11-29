@@ -65,6 +65,9 @@ Was geprueft wird
    oeffentlich wie der Spiegel. Gefragt werden die Dateien, die git kennt;
    ausserhalb eines Checkouts alle unter der Wurzel. Person und Ueberordner
    bleiben bei Punkt 10: sie stehen zu Recht in `CLAUDE.md` und im Journal.
+12. Der Vorname des Inhabers steht nicht in `docs/features/` und `docs/ops/`
+   (dort: „der Inhaber“ oder „Entwickler“), und kein Pfad aus einem
+   Heimordner (`/Users/<name>/`) steht in irgendeiner Datei des Repos.
 
 Warum Punkt 5 (Phase H2, 29.08.2026)
 ------------------------------------
@@ -551,6 +554,12 @@ INTERN_UEBERALL = re.compile(r"\bF[a]ktum\b|\bKolja\b|Ueberordner|Überordner")
 # Der Kundenname, ohne Ansehen von Gross und Klein (Punkt 11). Die Klammer
 # haelt diese Zeile selbst aus dem eigenen Fund.
 KUNDE = re.compile(r"f[a]ktum", re.IGNORECASE)
+# Der Vorname des Inhabers in der Doku fuer Fremde (`docs/features/`,
+# `docs/ops/`): dort heisst er „der Inhaber“ oder „Entwickler“. Und ein
+# Pfad aus dem Heimordner eines Menschen, in jeder Datei des Repos. Die
+# Klammern halten diese Zeilen selbst aus dem eigenen Fund.
+VORNAME = re.compile(r"\bKol[j]a\b|\bKol[j]as\b")
+HEIMPFAD = re.compile(r"/Use[r]s/[a-z][a-z0-9._-]*/")
 # Ein Gedankenstrich als Trenner. Der Halbgeviertstrich zwischen zwei Ziffern
 # (`2024–2026`) ist ein Bereich und kein Trenner; ` -- ` mit Leerraum auf
 # beiden Seiten ist der Trenner in ASCII, `--primary` ist ein Token.
@@ -686,6 +695,37 @@ def kunde_pruefen(wurzel: Path) -> list[str]:
     return befunde
 
 
+def person_pruefen(wurzel: Path) -> list[str]:
+    """Punkt 12: kein Vorname in der Doku fuer Fremde, kein Heimpfad im Repo."""
+    try:
+        aus = subprocess.run(
+            ["git", "-C", str(wurzel), "ls-files", "-z"],
+            capture_output=True,
+            check=True,
+        ).stdout.decode("utf-8")
+        dateien = [wurzel / n for n in aus.split("\0") if n]
+    except (OSError, subprocess.CalledProcessError):
+        dateien = [
+            d
+            for d in wurzel.rglob("*")
+            if d.is_file() and not {"node_modules", ".git", "dist"} & set(d.parts)
+        ]
+    befunde: list[str] = []
+    for datei in sorted(dateien):
+        rel = datei.relative_to(wurzel).as_posix()
+        try:
+            text = datei.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        doku = rel.startswith(("docs/features/", "docs/ops/"))
+        for nr, zeile in enumerate(text.splitlines(), 1):
+            if doku and VORNAME.search(zeile):
+                befunde.append(f"{rel}:{nr} nennt den Vornamen -- 'der Inhaber' oder 'Entwickler'")
+            if HEIMPFAD.search(zeile):
+                befunde.append(f"{rel}:{nr} nennt einen Pfad aus einem Heimordner")
+    return befunde
+
+
 def beispielapp_pruefen(wurzel: Path, fassung: str | None) -> list[str]:
     """Punkt 8: das Manifest der Beispielapp nennt die Fassung, die sie bekommt.
 
@@ -810,6 +850,9 @@ def main() -> int:
     # 11. Der Kundenname steht nirgends im Repo.
     befunde.extend(kunde_pruefen(wurzel))
 
+    # 12. Kein Vorname in der Doku, kein Heimpfad im Repo.
+    befunde.extend(person_pruefen(wurzel))
+
     primitive = sorted((quelle / "primitive").glob("*.tsx"))
     muster = sorted((quelle / "muster").glob("*.tsx"))
     print("")
@@ -825,7 +868,7 @@ def main() -> int:
             print(f"  FAIL  {b}")
         print("\n  RESULT: FAILED")
         return 1
-    print("  PASS  Buendel, Fassung, Klassen, Grenzen, Rueckfaelle, Farben, Namen, Kontrast, Spiegel und Kundenname stimmen")
+    print("  PASS  Buendel, Fassung, Klassen, Grenzen, Rueckfaelle, Farben, Namen, Kontrast, Spiegel, Kundenname, Vorname und Heimpfade stimmen")
     print("\n  RESULT: PASSED")
     return 0
 

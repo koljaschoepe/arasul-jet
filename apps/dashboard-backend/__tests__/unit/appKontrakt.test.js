@@ -440,9 +440,9 @@ describe('Der Fingerabdruck des Kontraktes', () => {
     // des Abschnitts `marken` nennen sie so. Kein Weg, kein Feld, kein Bereich
     // aendert sich. Eine App, die `/marken/5/` laedt, findet dort nichts mehr
     // und meldet die Verwaltung; die Vorlage des Kits zieht nach. Die Zahl
-    // bleibt bei 14, die Entscheidung ueber eine 15 liegt bei Kolja.
+    // bleibt zunaechst bei 14.
     //
-    // 27.11.2026 (M7, J60, Entscheidung der Hauptsitzung im Auftrag Koljas):
+    // 27.11.2026 (M7, J60, Entscheidung der Hauptsitzung im Auftrag des Inhabers):
     // Kontrakt 15, `abteilung` im Manifest, freiwillig. Der Store gruppiert
     // danach, ohne das Feld steht eine App unter „Weitere“. Ein Kit, das nur
     // bis 14 zaehlt, meldet „Geraet ist neuer“; die Kit-Seite ist eine
@@ -451,7 +451,9 @@ describe('Der Fingerabdruck des Kontraktes', () => {
     // Regeln beschreibt die Suchroute (`GET suche` im Feld `agent`, Antwort
     // `{ data: [{ titel, unterzeile, art, pfad }] }`). Kein neues Feld, die
     // Zahl bleibt bei 15: nur Beschreibung, das Schema ist unveraendert.
-    expect(abdruck).toBe('04dd3ab5ba84bea580143539e39cddb0293c2407e473bde349501cd653928525');
+    // 29.11.2026 (J59, M7): die Beispiele fuer `marken` nennen Bibliothek 6
+    // (`"6"`, `6.0.0`) statt 5. Nur Beispieltext, kein Feld, kein Weg.
+    expect(abdruck).toBe('f163c670f0bebb38c40a7329eb04f26bef621cf9828ef03fc1e8cab7b7f77efd');
   });
 
   /**

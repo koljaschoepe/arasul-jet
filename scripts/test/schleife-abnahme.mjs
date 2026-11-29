@@ -33,7 +33,7 @@
  * Aufruf (das Passwort nur in der Umgebung dieses einen Befehls, nie in einer
  * Datei, nie das Konto admin):
  *
- *   ARASUL_PLAYWRIGHT=/Users/koljaschope/Code/arasul/arasul-jet \
+ *   ARASUL_PLAYWRIGHT=/pfad/zum/arasul-jet \
  *   ARASUL_BENUTZER=probe-admin \
  *   ARASUL_PASSWORT="$(geheim get 'Arasul Jet Dashboard, probe-admin (Orin)')" \
  *   ARASUL_APP=probe-cockpit-1120 \

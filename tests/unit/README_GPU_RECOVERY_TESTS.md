@@ -273,7 +273,7 @@ pip3 install pytest pytest-cov pytest-mock
 
 **Alle Tests:**
 ```bash
-cd /Users/koljaschope/Documents/dev/claude
+cd /pfad/zum/repo
 pytest tests/unit/test_gpu_recovery.py -v
 ```
 
@@ -472,11 +472,11 @@ TOTAL                                    408     65    84%
 **Lösung:**
 ```bash
 # Von Root ausführen
-cd /Users/koljaschope/Documents/dev/claude
+cd /pfad/zum/repo
 pytest tests/unit/test_gpu_recovery.py -v
 
 # Oder PYTHONPATH setzen
-export PYTHONPATH=/Users/koljaschope/Documents/dev/claude/services/self-healing-agent:$PYTHONPATH
+export PYTHONPATH=/pfad/zum/repo/services/self-healing-agent:$PYTHONPATH
 pytest tests/unit/test_gpu_recovery.py -v
 ```
 

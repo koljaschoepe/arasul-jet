@@ -6,11 +6,9 @@
  * Admin gibt sie frei (Verwaltung, Apps). Wer den Test sehen darf, sieht sie
  * hier schon und erkennt sie am Wort „Im Test“.
  *
- * OFFEN: woher die Abteilung kommt. Ein Feld `abteilung` in `app.json` wäre
- * Kontrakt 15 (der Fingerabdruck in `appKontrakt.test.js` hält das fest, die
- * Entscheidung liegt bei Kolja); bis dahin liefert `GET /api/apps/meine` keine,
- * und jede App steht unter „Weitere“. Die Ansicht liest `abteilung`, sobald
- * es sie gibt.
+ * Die Abteilung kommt aus dem freiwilligen Feld `abteilung` in `app.json`
+ * (Kontrakt 15, der Fingerabdruck in `appKontrakt.test.js` hält das fest).
+ * Eine App ohne das Feld steht unter „Weitere“.
  */
 import { useEffect, useMemo } from 'react';
 import { AppWindow } from '@marken/symbole';

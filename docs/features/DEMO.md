@@ -1,6 +1,6 @@
 # Demo ohne Gerät
 
-> Stand: 23.11.2026, J46, J51, J54 und J55 (M7). Das echte Frontend dieses Repos als
+> Stand: 29.11.2026, J46, J51, J54, J55, J58 und J62 (M7). Das echte Frontend dieses Repos als
 > statischer Bau mit gespielten Antworten statt Backend, kostenlos gehostet.
 > Einstieg für Fremde ohne Gerät, verlinkt von der Website.
 > Adresse: <https://arasul-demo.vercel.app> (Vercel-Projekt `arasul-demo`,
@@ -17,9 +17,19 @@ Werkstatt. Es gibt keinen Rollenwechsel und kein Band: was sie sieht, folgt
 aus ihren Rechten. Oben in der Leiste steht das Logo der Firma, auf der
 Startseite ihr Name.
 
-**Deutsch ist Standard**, egal was der Browser meldet; Englisch wählt man in
-der Kapsel, dann ist alles englisch (Shell und Werkstatt über das Wörterbuch,
-die Fach-Apps und Dateien selbst zweisprachig).
+**Die Sprache folgt dem Browser** (J62): Englisch nur, wenn die erste bekannte
+Browsersprache Englisch ist, sonst Deutsch. Wer in der Kapsel wählt, dem merkt
+es der Browser (`localStorage`), und diese Wahl geht vor. Dieselbe Sprachschicht
+wie am Gerät (`src/lib/sprache/`): die Quellen stehen deutsch im Code, Englisch
+kommt aus einem Wörterbuch über dem fertigen DOM; die Fach-Apps und Dateien der
+Demo sind selbst zweisprachig.
+
+**Die Suche** (J58) findet auch Datensätze der Apps: die Route
+`GET /apps/<id>/[test/]api/suche?q=&limit=` beantwortet `demo/suche.ts` aus dem
+Bestand dieses Besuchs, in der Form des Geräts (`{ data: [{ titel, unterzeile,
+art, pfad }] }`, höchstens zehn Treffer, unter zwei Zeichen leer). Gesucht wird
+ohne Rücksicht auf Groß und Klein und Umlaute, auch in den Namen, auf die ein
+Feld verweist.
 
 **Sieben Apps**, jede mit eigenem Symbol: Angebote (`file-text`),
 Wareneingang (`package-check`), Wartungsplan (`wrench`), Prüfprotokolle
@@ -112,7 +122,8 @@ kein Schalter in `src/`, kein Zweig im Code.
 | `kapsel.ts`, `kapsel.css`            | Die Demo-Zeile in der Kapsel und die Gestalt des Wegs; Farben nur aus Tokens                                                                                                                                                                                                                                      |
 | `uebersicht.tsx`, `uebersicht.css`   | Die Übersicht des Betriebs auf der Startseite                                                                                                                                                                                                                                                                     |
 | `fuehrung.ts`                        | Der geführte Weg                                                                                                                                                                                                                                                                                                  |
-| `uebersetzung.ts`, `woerterbuch.ts`  | Englisch ohne Sprachschicht im Produkt: ersetzt sichtbare Sätze im DOM nach Wörterbuch, in der Shell und in der Werkstatt                                                                                                                                                                                         |
+| `suche.ts`                           | Die Suchroute der Apps (J58): Treffer aus dem Bestand, dieselbe Form wie am Gerät                                                                                                                                                                                                                                 |
+| `../src/lib/sprache/`                | Die Sprachschicht des Produkts (J62), von der Demo mitbenutzt: `sprache.ts` (Wahl, Browser), `uebersetzen.ts` und `woerterbuch.ts` (Englisch über dem DOM, in Shell und Werkstatt)                                                                                                                                |
 | `apps/`                              | Die fünf Fach-Apps und die Stammdaten: `fachapp.tsx` (die gemeinsame Form mit Reitern, Auswahl, Einzelansicht), `auswertung.tsx`, `kalender.tsx`, `druck.tsx`, je App eine Beschreibung ihrer Fachlichkeit, `stammdaten.tsx`; gebaut wie eine App aus dem Kit (React und `@marken` zur Laufzeit von `/marken/6/`) |
 | `vite.config.ts`, `bauen.mjs`        | Der Bau nach `dist-demo/`; die Fach-Apps baut esbuild mit `/marken/6/` als außen                                                                                                                                                                                                                                  |
 | `abnahme.mjs`                        | Die Abnahme mit Playwright                                                                                                                                                                                                                                                                                        |
@@ -126,13 +137,13 @@ Werkstatt mit ihrem eigenen `fetch`.
 ```bash
 cd apps/dashboard-frontend
 npm run demo:bauen                       # nach dist-demo/, dist/ bleibt unberührt
-npx vitest run demo                      # Antworten und Wörterbuch
+npx vitest run demo src/lib/sprache      # Antworten, Suche und Wörterbuch
 ARASUL_PLAYWRIGHT=<Ordner mit node_modules/playwright> \
   node demo/abnahme.mjs [--bilder <ordner>] [--protokoll <datei>]
 ARASUL_DEMO_URL=https://arasul-demo.vercel.app node demo/abnahme.mjs   # gegen die Auslieferung
 ```
 
-Die Abnahme geht je Sprache bei 360, 390, 768 und 1440 px durch die
+Die Abnahme geht je Sprache (der Browser meldet `de-DE` oder `en-US`) bei 360, 390, 768 und 1440 px durch die
 Startseite, jede Fach-App (Übersicht, Auswertung mit mindestens drei Teilen,
 Kalender, Mehrfachauswahl, ein Eintrag angelegt, einer geändert, eine Datei
 und das PDF geöffnet), die Stammdaten (Kunde mit Vorgängen, zum Angebot und
@@ -156,7 +167,7 @@ auf `main`, der Frontend, Werkstatt oder Bibliothek ändert (oder von Hand mit
 `arasul-demo`. Danach fragt er die Adresse einmal ab. Dafür braucht das Repo
 das Geheimnis `VERCEL_TOKEN` (ein Token des Teams `arasuls-projects`, unter
 vercel.com › Account Settings › Tokens, im Repo unter Settings › Secrets ›
-Actions; setzen kann es nur Kolja). Fehlt es oder scheitert die
+Actions; setzen kann es nur der Inhaber). Fehlt es oder scheitert die
 Auslieferung, endet der Lauf **rot** mit der Meldung „Demo nicht
 ausgeliefert", nie grün: `auftrag.py befunde` zählt einen roten letzten Lauf
 wie einen roten Deploy. Die Verknüpfung zu `arasul-demo` bringt der Bau selbst

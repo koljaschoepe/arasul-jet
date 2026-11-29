@@ -196,7 +196,7 @@ pip install pytest requests psycopg2-binary
 
 **Alle Tests ausführen:**
 ```bash
-cd /Users/koljaschope/Documents/dev/claude
+cd /pfad/zum/repo
 pytest tests/integration/test_gpu_overload_recovery.py -v -s
 ```
 
