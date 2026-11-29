@@ -542,6 +542,15 @@ des Laufs und steht an Lauf und Anfrage (Migration 185); `GET
 und `entscheider`. Die Übersicht zeigt »eingereicht von …« und ein Zeichen
 »Vier Augen« oder »Benannt«. Der Kontrakt nennt beides unter `freigaben`.
 
+**Eine frisch eingespielte App startet noch keinen Lauf mit Einreicher** (J47,
+am 29.11.2026 am Orin gemessen, Vorlage aus dem Kit 0.89.0): ohne Freigabe in
+`app_members` ist der Einreicher kein Konto der App (`400`, »kein aktives Konto,
+dem die App … freigegeben ist«), und mit nur einem freigegebenen Konto ist der
+Kreis leer (`400`, »der Kreis ist leer«), weil der Einreicher nie selbst
+entscheidet. Es braucht mindestens zwei Konten mit Zugang. Die Anfrage der
+Vorlage ist in Ordnung (`freigabeAnfragen.test.js`); die Sätze des Geräts
+sollte die App dem Menschen zeigen, statt »das Gerät hat abgelehnt« zu sagen.
+
 Die Frist wählt der Lauf in dieser Reihenfolge: `frist_minuten` am Schritt,
 sonst die `frist_minuten` der benannten **Stufe** (`parameter.stufe`, Stufen
 im Flow-Kopf, Kontrakt 8), sonst `FLOW_FREIGABE_FRIST_MINUTEN` (Vorgabe 10080 =
