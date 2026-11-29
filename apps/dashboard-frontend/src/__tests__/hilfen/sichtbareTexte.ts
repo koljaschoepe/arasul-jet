@@ -126,6 +126,8 @@ function lies(pfad: string): { funde: Fund[]; gesetzt: Fund[] } {
     let p: ts.Node | undefined = n.parent;
     while (p) {
       if (ts.isImportDeclaration(p) || ts.isExportDeclaration(p)) return null;
+      // Zeichenkette als Kind (`{ok ? 'Anmelden' : 'Weiter'}`): ein Mensch liest sie.
+      if (ts.isJsxExpression(p) && !ts.isJsxAttribute(p.parent)) return 'sichtbar';
       if (ts.isJsxAttribute(p)) {
         const name = p.name.getText(quelle);
         if (TECHNISCH.has(name)) return null;
@@ -144,6 +146,8 @@ function lies(pfad: string): { funde: Fund[]; gesetzt: Fund[] } {
         )
           return null;
       }
+      // `['app', 'bereich'] as Was[]`: eine Liste von Schlüsseln, kein Text.
+      if (ts.isArrayLiteralExpression(p) && p.parent && ts.isAsExpression(p.parent)) return null;
       if (ts.isElementAccessExpression(p) || ts.isTypeNode(p)) return null;
       if (
         ts.isBinaryExpression(p) &&

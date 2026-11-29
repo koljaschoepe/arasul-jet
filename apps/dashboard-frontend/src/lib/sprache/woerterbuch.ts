@@ -13,6 +13,7 @@
  */
 import { WOERTER_SHELL } from './woerterbuch.shell';
 import { saetzeAlsMuster } from './saetze';
+import { WOERTER_EINZELN } from './saetze/woerter';
 
 const WOERTER_KERN: Record<string, string> = {
   // Shell: Leiste, Startseite, Statuszeile
@@ -261,7 +262,11 @@ const WOERTER_KERN: Record<string, string> = {
 };
 
 /** Der Kern (Demo-Weg, Muster) gewinnt über die Ergänzung der Shell. */
-export const WOERTER: Record<string, string> = { ...WOERTER_SHELL, ...WOERTER_KERN };
+export const WOERTER: Record<string, string> = {
+  ...WOERTER_SHELL,
+  ...WOERTER_EINZELN,
+  ...WOERTER_KERN,
+};
 
 const TAGE: Record<string, string> = {
   Montag: 'Monday',
