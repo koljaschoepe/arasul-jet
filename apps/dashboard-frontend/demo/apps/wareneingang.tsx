@@ -236,7 +236,7 @@ const def: AppDef = {
     return [
       {
         beschriftung: bisWerktag
-          ? t('Montag erwartet', 'Expected Monday')
+          ? t('Montag erwartet', 'Expected on Monday')
           : t('Heute erwartet', 'Expected today'),
         wert: String(heute.length),
         fussnote: t(

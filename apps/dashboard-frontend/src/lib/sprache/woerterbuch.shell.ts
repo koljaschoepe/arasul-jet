@@ -920,7 +920,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Prüft die Daten…': 'Verifying the data…',
   'Prüft …': 'Checking …',
   'Prüft, was eine Nacht vorher prüft. Es wird nichts eingespielt und nichts gesichert.':
-    'Checks what a night run checks beforehand. Nothing is installed and nothing is backed up.',
+    'Shows what a night run would look at first. Nothing is installed and nothing is backed up.',
   'Prüfung nach dem Neustart': 'Check after restart',
   Quelle: 'Source',
   'Rechner verbinden': 'Connect a computer',
