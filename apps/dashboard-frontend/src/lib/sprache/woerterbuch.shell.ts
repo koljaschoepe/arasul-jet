@@ -96,7 +96,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Abgelehnt von': 'Rejected by',
   'Abgeschlossen!': 'Done!',
   Abgleich: 'Sync',
-  'Ablauf prüfen': 'Check the process',
+  'Ablauf prüfen': 'Run a check',
   Ablehnen: 'Reject',
   'Ablehnen mit Grund': 'Reject with reason',
   'Achtung: Während dieser Dienst neu startet, ist diese Oberfläche kurz nicht erreichbar.':
@@ -176,7 +176,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Aus dem Paket': 'From the package',
   'Aus. Das Gerät ist nur im Firmennetz erreichbar.':
     'Off. The device is reachable only on the company network.',
-  'Aus. Das Gerät spielt nichts von selbst ein.': 'Off. The device installs nothing by itself.',
+  'Aus. Das Gerät spielt nichts von selbst ein.': 'Off. Nothing is installed automatically.',
   'Aus: der Agent bekommt Text, Seite und Person, das Bildschirmfoto bleibt am Gerät.':
     'Off: the agent receives text, page and person; the screenshot stays on the device.',
   'Auskunft herunterladen': 'Download report',
@@ -252,7 +252,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Das Gerät ist beim Umschalten einige Minuten nicht erreichbar. Diese Seite bitte offen lassen und das Gerät nicht ausschalten.':
     'The device is unreachable for a few minutes while switching. Please leave this page open and do not switch the device off.',
   'Das Gerät ist danach von unterwegs nicht mehr erreichbar. Im Firmennetz':
-    'After this the device is unreachable when you are away. On the company network',
+    'After this the device is unreachable when you are away. On the office network',
   'Das Gerät ist gerade nicht bereit.': 'The device is not ready right now.',
   'Das Gerät ist nicht vollständig zurückgekommen.': 'The device was not fully restored.',
   'Das Gerät kann das gerade nicht. Bitte versuchen Sie es gleich noch einmal.':
@@ -446,7 +446,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Die Modelle liegen noch auf der Platte.': 'The models are still on the disk.',
   'Die Navigation dieser Anwendung.': 'The navigation of this application.',
   'Die Oberfläche und die Apps im Rahmen. Ohne Wahl gilt die Sprache Ihres Browsers.':
-    "The interface and the apps in the frame. Without a choice, your browser's language applies.",
+    "The interface and the apps inside it. If you don't choose, your browser's language is used.",
   'Die Ordner der Firma auf dem Gerät, und wer darin liest oder schreibt.':
     "The company's folders on the device, and who reads or writes in them.",
   'Die Ordner ließen sich nicht laden.': 'The folders could not be loaded.',
@@ -513,7 +513,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   Dokument: 'Document',
   Dokumentanzeige: 'Document viewer',
   'Dunkel einschalten': 'Switch to dark',
-  'Dunkle Flächen, ruhig am Abend': 'Dark surfaces, calm in the evening',
+  'Dunkle Flächen, ruhig am Abend': 'Dark surfaces, easy on the eyes in the evening',
   'E-Mail': 'Email',
   'Ein Abgleich, der mehr bringt, wird abgewiesen. Heben Sie die Grenze in der Spalte „Platz“ an':
     'A sync that brings more is rejected. Raise the limit in the „Space“ column',
@@ -670,7 +670,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Hauptordner anlegen': 'Create main folder',
   'Hell einschalten': 'Switch to light',
   'Hell oder dunkel, wie viel Glas Sie sehen und in welcher Sprache. Gilt für Sie auf jedem Rechner.':
-    'Light or dark, how much glass you see and in which language. Applies to you on every computer.',
+    'Light or dark, how much glass you see and in which language. Applies on every computer you sign in on.',
   'Helle Flächen, dunkle Schrift': 'Light surfaces, dark text',
   'Herunterladen abbrechen': 'Cancel download',
   'Herunterladen beginnt…': 'Download starting…',
@@ -692,7 +692,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Ihre Apps und was auf Sie wartet.': 'Your apps and what is waiting for you.',
   'Im Baum einen Ordner aufklappen und je Mitarbeiter wählen: keine, lesen oder schreiben.':
     'Expand a folder in the tree and choose per employee: none, read or write.',
-  'Im Firmennetz': 'On the company network',
+  'Im Firmennetz': 'On the office network',
   'Im Test': 'In test',
   'Im Test läuft kein Zeitplan, nur live.': 'No schedule runs in test, only live.',
   'In der Liste suchen …': 'Search the list …',
@@ -765,7 +765,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Legt an …': 'Creating …',
   'Legt an…': 'Creates…',
   'Leiste, Menüs und Meldungen sind leicht durchscheinend. Reduziert werden sie deckend und ruhiger.':
-    'The bar, menus and messages are slightly translucent. Reduced, they become opaque and calmer.',
+    'The bar, menus and messages are slightly translucent. With reduced transparency they are solid and calmer.',
   'Letzte 7 Tage': 'Last 7 days',
   'Letzte Sicherung': 'Last backup',
   'Letzte Stunde': 'Last hour',
@@ -1053,7 +1053,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Unbekannter Fehler': 'Unknown error',
   'Ungeprüft ist eine Sicherung eine Vermutung.': 'Unverified, a backup is only a guess.',
   Unternehmen: 'Company',
-  Unterwegs: 'On the move',
+  Unterwegs: 'Away from the office',
   'Verbindung zum Server verloren. Das Herunterladen läuft möglicherweise im Hintergrund weiter.':
     'Connection to the server lost. The download may still be running in the background.',
   Verbindungen: 'Connections',
@@ -1437,7 +1437,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'vor dem Zurückholen des Bereichs „': 'before restoring the area “',
   'vor dem Zurückholen des ganzen Geräts': 'before restoring the whole device',
   'vor einem Zurückholen': 'before a restore',
-  'vorige Ebene': 'previous level',
+  'vorige Ebene': 'Back',
   'wartet auf Freigabe': 'waiting for approval',
   'wartet auf Live.': 'is waiting to go live.',
   'wartet seit': 'waiting for',

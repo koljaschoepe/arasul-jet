@@ -260,7 +260,7 @@ function Oben() {
           <Kennzahl
             beschriftung={
               bisWerktag
-                ? t('Lieferungen Montag', 'Deliveries Monday')
+                ? t('Lieferungen Montag', 'Deliveries on Monday')
                 : t('Lieferungen heute', 'Deliveries today')
             }
             wert={String(heuteErwartet.length)}
@@ -321,7 +321,7 @@ function Oben() {
           <Kennzahl
             beschriftung={t('Meldungen', 'Feedback')}
             wert={String(meldungen.length)}
-            fussnote={t('Rückmeldungen zu den Apps, offen', 'on the apps, still open')}
+            fussnote={t('zu den Apps, offen', 'on the apps, still open')}
           />
         </Kachel>
       </div>
