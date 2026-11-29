@@ -18,7 +18,7 @@ aus ihren Rechten. Oben in der Leiste steht das Logo der Firma, auf der
 Startseite ihr Name.
 
 **Die Sprache folgt dem Browser** (J62): Englisch nur, wenn die erste bekannte
-Browsersprache Englisch ist, sonst Deutsch. Wer in der Kapsel wählt, dem merkt
+Browsersprache Englisch ist, sonst Deutsch. Die Suche findet Apps, Befehle und Konto über die Namen beider Sprachen (`lib/sprache/suchtext.ts`: „Quotes“ wie „Angebote“, „settings“ wie „Einstellungen“). Verlauf, Stände und Abteilungen der Beispieldaten stehen im Englischen englisch; Namen von Firmen und Personen bleiben. Das Terminal ist in der Demo ausgeblendet (`entwickler: false` im Profil). Der Wächter `npm run sprache:pruefen` hält die Bildschirmleser-Texte (Kopfleiste, Hauptnavigation, Suche schließen, Aktionen). Wer in der Kapsel wählt, dem merkt
 es der Browser (`localStorage`), und diese Wahl geht vor. Dieselbe Sprachschicht
 wie am Gerät (`src/lib/sprache/`): die Quellen stehen deutsch im Code, Englisch
 kommt aus einem Wörterbuch über dem fertigen DOM; die Fach-Apps und Dateien der

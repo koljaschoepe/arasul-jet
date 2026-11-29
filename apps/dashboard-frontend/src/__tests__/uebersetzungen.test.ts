@@ -15,6 +15,7 @@ import { relative, join } from 'node:path';
 import { ALLE_SAETZE, ALLE_TEXTE, SRC } from './hilfen/sichtbareTexte';
 import { uebersetzeText } from '../lib/sprache/uebersetzen';
 import { WOERTER } from '../lib/sprache/woerterbuch';
+import { suchtext } from '../lib/sprache/suchtext';
 
 const WURZEL = join(SRC, '..', '..', '..');
 
@@ -66,5 +67,29 @@ describe('Übersetzungen', () => {
       .filter(([, en]) => /[–—]/.test(en))
       .map(([de]) => de);
     expect(befunde).toEqual([]);
+  });
+
+  it('Bildschirmleser-Texte, Stände, Abteilungen und Schlüssel der Bibliothek und Demo sind übersetzt', () => {
+    const erwartet: Record<string, string> = {
+      Kopfleiste: 'Top bar',
+      Hauptnavigation: 'Main navigation',
+      Suchen: 'Search',
+      'Suche schließen': 'Close search',
+      'Aktionen: Quotes': 'Actions: Quotes',
+      Stammdaten: 'Master data',
+      Vertrieb: 'Sales',
+      Einkauf: 'Purchasing',
+      Produktion: 'Production',
+      Aktionen: 'Actions',
+    };
+    for (const [de, en] of Object.entries(erwartet)) expect(uebersetzeText(de), de).toBe(en);
+  });
+
+  it('die Suche kennt Deutsch und Englisch', () => {
+    expect(suchtext('Angebote')).toContain('quotes');
+    expect(suchtext('Einstellungen')).toContain('settings');
+    expect(suchtext('Dunkel einschalten')).toContain('dark');
+    expect(suchtext('Abmelden')).toContain('sign out');
+    expect(suchtext('Angebote')).toContain('angebote');
   });
 });

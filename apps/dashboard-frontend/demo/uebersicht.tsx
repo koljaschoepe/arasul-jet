@@ -370,7 +370,7 @@ const KURZ: Record<AppKennung, [string, string]> = {
   urlaub: ['Urlaub', 'Leave'],
 };
 
-/** Was in einer App offen ist, und was davon dringt (bei Ihnen oder überfällig). */
+/** Was in einer App offen ist, und was davon drängt (bei Ihnen oder überfällig). */
 function offenJeApp(d: Daten) {
   const offen: Record<AppKennung, (e: Eintrag) => boolean> = {
     angebote: e => angebotOffen(e, heute()),
@@ -524,7 +524,7 @@ function Mitte({ d }: { d: Daten }) {
         <h2 id="demo-offen">{t('Offen je App', 'Open per app')}</h2>
         <p className="demo-leise demo-satz">
           {t(
-            'Was gerade offen ist, und was davon dringt: bei Ihnen zur Freigabe, überfällig oder kurz vor Ablauf.',
+            'Was gerade offen ist, und was davon drängt: bei Ihnen zur Freigabe, überfällig oder kurz vor Ablauf.',
             'What is open right now, and what is pressing: waiting for your approval, overdue or about to expire.'
           )}
         </p>
@@ -704,7 +704,11 @@ function heuteListe(d: Daten): Punkt[] {
       neben:
         n < 0
           ? t('abgelaufen, nachfassen', 'expired, follow up')
-          : t(`gültig noch ${n} Tage, nachfassen`, `valid ${n} more days, follow up`),
+          : n === 0
+            ? t('läuft heute ab, nachfassen', 'expires today, follow up')
+            : n === 1
+              ? t('läuft morgen ab, nachfassen', 'expires tomorrow, follow up')
+              : t(`gültig noch ${n} Tage, nachfassen`, `valid ${n} more days, follow up`),
       wichtig: n < 0,
       rang: n,
     });

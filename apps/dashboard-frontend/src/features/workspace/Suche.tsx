@@ -8,6 +8,7 @@ import { useMeineApps, zuLeiste, ordneLeiste, useAppReihenfolge } from '@/featur
 import { SETTINGS_SECTIONS } from '@/features/settings/sections';
 import { BEREICHE } from '@/features/einstellungen/bereiche';
 import { standFuerKlick } from './standFuerKlick';
+import { suchtext } from '@/lib/sprache/suchtext';
 import { gruppiereInhalte, useInhaltsSuche } from './inhaltsSuche';
 
 /**
@@ -62,7 +63,7 @@ export function Suche({ onLogout }: { onLogout: () => Promise<void> | void }) {
 
   const trifft = (...worte: string[]) => {
     const f = frage.trim().toLowerCase();
-    return !f || worte.join(' ').toLowerCase().includes(f);
+    return !f || suchtext(...worte).includes(f);
   };
 
   const alleBefehle = (() => {
@@ -121,8 +122,8 @@ export function Suche({ onLogout }: { onLogout: () => Promise<void> | void }) {
         void onLogout();
       },
     },
-  ].filter(k => trifft(k.titel, k.unter ?? '', 'konto'));
-  const verwaltung = istAdmin ? SETTINGS_SECTIONS.filter(b => trifft(b.label, 'verwaltung')) : [];
+  ].filter(k => trifft(k.titel, k.unter ?? '', 'Konto'));
+  const verwaltung = istAdmin ? SETTINGS_SECTIONS.filter(b => trifft(b.label, 'Verwaltung')) : [];
   const leer =
     !treffer.length &&
     !sucheLaeuft &&
