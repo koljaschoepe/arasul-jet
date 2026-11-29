@@ -179,6 +179,19 @@ writeFileSync(
   ) + '\n'
 );
 
+// Die Verknüpfung zu `arasul-demo` kommt mit dem Bau: ohne sie legt
+// `vercel deploy` in `dist-demo/` still ein Fremdprojekt `dist-demo` an
+// (dreimal passiert). IDs sind keine Geheimnisse.
+mkdirSync(path.join(ziel, '.vercel'), { recursive: true });
+writeFileSync(
+  path.join(ziel, '.vercel', 'project.json'),
+  JSON.stringify({
+    projectId: 'prj_RAyF3ag51Trbskt0udzO79u0Ylln',
+    orgId: 'team_yPTWEB2NeJKTTWBTrz3JxxR1',
+    projectName: 'arasul-demo',
+  }) + '\n'
+);
+
 if (!existsSync(path.join(ziel, 'marken/6/marken.js'))) {
   throw new Error('Die Bibliothek fehlt in dist-demo/marken/6/.');
 }

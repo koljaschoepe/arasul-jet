@@ -156,8 +156,11 @@ auf `main`, der Frontend, Werkstatt oder Bibliothek ändert (oder von Hand mit
 `arasul-demo`. Danach fragt er die Adresse einmal ab. Dafür braucht das Repo
 das Geheimnis `VERCEL_TOKEN` (ein Token des Teams `arasuls-projects`, unter
 vercel.com › Account Settings › Tokens, im Repo unter Settings › Secrets ›
-Actions). Fehlt es, baut der Lauf, meldet „ohne Token nicht ausgeliefert"
-und bleibt grün.
+Actions; setzen kann es nur Kolja). Fehlt es oder scheitert die
+Auslieferung, endet der Lauf **rot** mit der Meldung „Demo nicht
+ausgeliefert", nie grün: `auftrag.py befunde` zählt einen roten letzten Lauf
+wie einen roten Deploy. Die Verknüpfung zu `arasul-demo` bringt der Bau selbst
+mit (`dist-demo/.vercel/project.json`), ein `vercel link` ist nicht nötig.
 
 **Von Hand**, solange das Geheimnis fehlt:
 
@@ -165,15 +168,13 @@ und bleibt grün.
 cd apps/dashboard-frontend
 npm run demo:bauen
 cd dist-demo
-vercel link --yes --project arasul-demo --scope arasuls-projects
 vercel deploy --prod --yes --scope arasuls-projects
 ```
 
 `dist-demo/vercel.json` bringt die Umschreibung von `/workspace/…` auf
 `index.html` und eine CSP mit, die nur die eigene Herkunft erlaubt. Der Bau
-legt kein Geheimnis ab; `vercel link` schreibt `.vercel/` und `.env.local`
-nach `dist-demo/`, beides ist ignoriert, wird nicht hochgeladen und beim
-nächsten Bau gelöscht.
+legt kein Geheimnis ab; `.vercel/` ist ignoriert und wird nicht hochgeladen; der Bau schreibt es neu.
+In der Ausgabe von `deploy` muss `Aliased https://arasul-demo.vercel.app` stehen.
 
 **Das Gerät bleibt unberührt.** `demo/` und `dist-demo/` stehen in
 `.dockerignore`; das Abbild des Frontends baut weiter aus `index.html` nach
