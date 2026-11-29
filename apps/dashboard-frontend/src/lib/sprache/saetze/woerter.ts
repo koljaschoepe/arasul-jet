@@ -1,6 +1,8 @@
 /** Einzelne Wörter und Satzenden, die in Bedingungen und Vorlagen stehen (J62, M7). */
 export const WOERTER_EINZELN: Record<string, string> = {
   zuletzt: 'last',
+  unbegrenzt: 'unlimited',
+  Angebote: 'Quotes',
   Arbeit: 'Work',
   Betrieb: 'Operations',
   'frei.': 'free.',

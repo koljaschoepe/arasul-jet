@@ -284,8 +284,8 @@ async function weg(browser, basis, sprache, breite) {
       width: breite,
       height: breite < 600 ? (breite < 380 ? 640 : 844) : breite < 1000 ? 1024 : 900,
     },
-    // Ein englischer Browser: die Demo bleibt trotzdem deutsch, bis man wählt.
-    locale: 'en-US',
+    // Die Vorgabe kommt aus dem Browser (J62): ein englischer zeigt Englisch.
+    locale: sprache === 'en' ? 'en-US' : 'de-DE',
     hasTouch: breite < 900,
     serviceWorkers: 'allow',
     acceptDownloads: true,
@@ -299,15 +299,6 @@ async function weg(browser, basis, sprache, breite) {
     if (u.protocol.startsWith('http') && u.origin !== herkunft)
       rot(`fremde Herkunft: ${u.origin} (${r.url()})`);
   });
-  if (sprache === 'en') {
-    await kontext.addInitScript(() => {
-      try {
-        localStorage.setItem('arasul-sprache', 'en');
-      } catch {
-        /* ohne Speicher bleibt es deutsch */
-      }
-    });
-  }
   const seite = await kontext.newPage();
   const wo = `${sprache} ${breite}`;
   seite.on('console', m => {

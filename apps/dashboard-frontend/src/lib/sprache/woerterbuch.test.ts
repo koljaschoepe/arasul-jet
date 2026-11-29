@@ -20,7 +20,7 @@ describe('Wörterbuch', () => {
     expect(uebersetzeText('wartet seit 13 Stunden')).toBe('waiting for 13 hours');
     expect(uebersetzeText('Freitag, 20. November 2026')).toBe('Friday, 20 November 2026');
     expect(uebersetzeText('1\u00a0Meldung umgesetzt')).toBe('1 feedback item done');
-    expect(uebersetzeText('Angebote live schalten?')).toBe('Switch Angebote live?');
+    expect(uebersetzeText('Angebote live schalten?')).toBe('Switch Quotes live?');
     expect(uebersetzeText('Es läuft jetzt Fassung 1.5.0.')).toBe('Version 1.5.0 is now running.');
     expect(
       uebersetzeText(

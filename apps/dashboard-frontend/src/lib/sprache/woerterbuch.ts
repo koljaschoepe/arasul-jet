@@ -38,7 +38,7 @@ const WOERTER_KERN: Record<string, string> = {
   'Eine Freigabe erteilen': 'Approve something',
   'Rückmeldung geben': 'Give feedback',
   'Eine App öffnen': 'Open an app',
-  'Den Store ansehen': 'Look at the store',
+  'Den Store ansehen': 'Browse the store',
   'Noch nichts geöffnet. Im Store finden Sie Ihre Apps.':
     'Nothing opened yet. Find your apps in the store.',
   'Keine Freigabe liegt bei Ihnen.': 'No approval is waiting for you.',
@@ -174,7 +174,7 @@ const WOERTER_KERN: Record<string, string> = {
   Darstellung: 'Display',
   Profil: 'Profile',
   Passwort: 'Password',
-  'Angemeldete Rechner': 'Signed-in computers',
+  'Angemeldete Rechner': 'Signed-in devices',
   Erscheinungsbild: 'Appearance',
   System: 'System',
   Hell: 'Light',
