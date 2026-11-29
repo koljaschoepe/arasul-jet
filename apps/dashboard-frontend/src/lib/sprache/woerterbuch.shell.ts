@@ -15,6 +15,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   '" liegt jetzt bei Ihnen.': '" is now with you.',
   '(Ordner)': '(folder)',
   '(Test)': '(test)',
+  'Inhalte ·': 'Content ·',
   '(ein Konto anlegen, falls es keines gibt)': '(create an account if you do not have one)',
   '(erfüllt nicht alle Fähigkeiten)': '(does not meet all capabilities)',
   '(erledigt)': '(done)',

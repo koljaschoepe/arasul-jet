@@ -323,6 +323,11 @@ export const MUSTER: Array<[RegExp, (...teile: string[]) => string]> = [
   [/^Bereiche: (.+)$/, (_, n = '') => `Sections: ${name(n)}`],
   [/^Konto: (.+)$/, (_, n = '') => `Account: ${name(n)}`],
   [/^\(Test\) (.+)$/, (_, n = '') => `(Test) ${name(n)}`],
+  // Überschrift einer Gruppe der Suche: die App steht dahinter, im Test mit Zusatz (J58).
+  [
+    /^Inhalte · (.+?)( \(Test\))?$/,
+    (_, n = '', t = '') => `Content · ${name(n)}${t ? ' (test)' : ''}`,
+  ],
   [/^Startseite, (\d+) offen$/, (_, n) => `Home, ${n} open`],
   [/^Für Sie, (\d+) offen$/, (_, n) => `For you, ${n} open`],
   [/^(.+): erledigt$/, (_, t = '') => `${WOERTER[t] ?? t}: done`],

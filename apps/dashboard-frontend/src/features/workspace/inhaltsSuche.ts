@@ -22,10 +22,10 @@ const ABBRUCH_MS = 800;
 /** Der Vertrag: höchstens zehn Treffer je App, mehr nimmt die Shell nicht an. */
 const JE_APP = 10;
 /**
- * Im Popup stehen je App höchstens vier: eine App mit vielen Treffern
+ * Im Popup stehen je App höchstens drei: eine App mit vielen Treffern
  * verdrängt sonst alle anderen und die Gruppen darunter.
  */
-const ANZEIGE_JE_APP = 4;
+const ANZEIGE_JE_APP = 3;
 /** Höchstens so viele Treffer insgesamt im Popup. */
 const INSGESAMT = 20;
 
@@ -171,4 +171,39 @@ export function useInhaltsSuche(
   }, [q, aktiv, zielSchluessel, api]);
 
   return { treffer: ergebnis.q === q ? ergebnis.treffer : [], laedt };
+}
+
+/** Eine Gruppe im Popup: die Treffer einer App in einem Stand. */
+export interface InhaltsGruppe {
+  schluessel: string;
+  titel: string;
+  symbol: string | null;
+  treffer: InhaltsTreffer[];
+}
+
+/**
+ * Die Treffer je App und Stand zu Gruppen „Inhalte · <App>“, in der Reihenfolge
+ * der Antworten. Die App steht in der Überschrift und nicht in jeder Zeile:
+ * so bleibt die Unterzeile für Nummer, Stand und den Grund des Treffers.
+ */
+export function gruppiereInhalte(
+  treffer: InhaltsTreffer[],
+  apps: { id: string; symbol: string | null }[]
+): InhaltsGruppe[] {
+  const gruppen: InhaltsGruppe[] = [];
+  for (const t of treffer) {
+    const schluessel = `${t.appId}:${t.stand}`;
+    let g = gruppen.find(x => x.schluessel === schluessel);
+    if (!g) {
+      g = {
+        schluessel,
+        titel: `Inhalte · ${t.appName}${t.stand === 'test' ? ' (Test)' : ''}`,
+        symbol: apps.find(a => a.id === t.appId)?.symbol ?? null,
+        treffer: [],
+      };
+      gruppen.push(g);
+    }
+    g.treffer.push(t);
+  }
+  return gruppen;
 }
