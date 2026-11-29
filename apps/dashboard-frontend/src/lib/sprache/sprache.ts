@@ -16,14 +16,14 @@
  */
 export type Sprache = 'de' | 'en';
 
-export const SPRACHE_SCHLUESSEL = 'arasul-sprache';
+const SPRACHE_SCHLUESSEL = 'arasul-sprache';
 
 export function istSprache(w: unknown): w is Sprache {
   return w === 'de' || w === 'en';
 }
 
 /** Die erste Browsersprache, die wir kennen; ohne Treffer Deutsch. */
-export function spracheAusBrowser(
+function spracheAusBrowser(
   sprachen: readonly string[] = typeof navigator === 'undefined'
     ? []
     : navigator.languages?.length
@@ -37,7 +37,7 @@ export function spracheAusBrowser(
   return 'de';
 }
 
-export function spracheSpeicherLesen(): Sprache | null {
+function spracheSpeicherLesen(): Sprache | null {
   try {
     const w = window.localStorage.getItem(SPRACHE_SCHLUESSEL);
     return istSprache(w) ? w : null;

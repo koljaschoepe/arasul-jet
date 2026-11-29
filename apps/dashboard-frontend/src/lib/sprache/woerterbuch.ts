@@ -252,10 +252,6 @@ const WOERTER_KERN: Record<string, string> = {
     'On the overview I would like the win rate per month.',
   'Eine App für Arbeitszeiten auf der Baustelle wäre der nächste Schritt.':
     'An app for working hours on site would be the next step.',
-  'Rabatt je Angebot, darunter die Summe nach Rabatt (Rückmeldung #101 umgesetzt).':
-    'Discount per quote, with the total after discount below (feedback #101 done).',
-  'Nacharbeit mit Frist und zuständiger Person (Rückmeldung #108).':
-    'Rework with deadline and responsible person (feedback #108).',
   'Angebote nach Kunde filtern.': 'Filter quotes by customer.',
   'Lagerort aus dem Artikel vorbelegt.': 'Storage location pre-filled from the item.',
   'Fällige Wartungen stehen oben.': 'Due maintenance is listed first.',
