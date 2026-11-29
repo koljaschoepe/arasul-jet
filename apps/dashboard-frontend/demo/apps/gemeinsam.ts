@@ -29,8 +29,7 @@ document.documentElement.lang = SPRACHE;
 export const t = (de: string, en: string): string => (SPRACHE === 'en' ? en : de);
 export const tx = (w: Wert | Text | undefined): string => {
   if (w === null || w === undefined) return '';
-  // Musterdaten der Demo bleiben deutsch (J62), auch wenn die Oberfläche englisch ist.
-  if (typeof w === 'object') return w.de;
+  if (typeof w === 'object') return SPRACHE === 'en' ? w.en : w.de;
   return String(w);
 };
 

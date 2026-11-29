@@ -1218,10 +1218,9 @@ export function anfangsBestand(jetzt = Date.now()): Bestand {
 }
 
 /** Ein Text der Daten in der Sprache des Besuchers. */
-export function txt(w: Wert | undefined, _sprache: 'de' | 'en'): string {
+export function txt(w: Wert | undefined, sprache: 'de' | 'en'): string {
   if (w === null || w === undefined) return '';
-  // Musterdaten bleiben deutsch (J62).
-  if (typeof w === 'object') return w.de;
+  if (typeof w === 'object') return sprache === 'en' ? w.en : w.de;
   return String(w);
 }
 

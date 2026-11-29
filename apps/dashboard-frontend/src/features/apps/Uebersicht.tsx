@@ -144,7 +144,7 @@ function ErsteSchritte() {
             />
             <button
               type="button"
-              className="text-left text-sm text-foreground"
+              className="min-h-11 flex-1 text-left text-sm text-foreground"
               onClick={() => {
                 if (sch.id === 'store') oeffne({ type: 'store' });
                 else if (sch.id === 'freigabe') document.getElementById('fuer-sie')?.focus();

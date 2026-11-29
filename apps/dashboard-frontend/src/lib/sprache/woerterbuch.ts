@@ -361,6 +361,7 @@ export const MUSTER: Array<[RegExp, (...teile: string[]) => string]> = [
     (_, t = '', d, m = '', j) => `${TAGE[t] ?? t}, ${d} ${MONATE[m] ?? m} ${j}`,
   ],
   [/^(\d+) Meldung(?:en)?$/, (_, n) => `${n} feedback item${n === '1' ? '' : 's'}`],
+  [/^Aktionen: (.+)$/, (_, n = '') => `Actions: ${name(n)}`],
   [/^(\d+) offen$/, (_, n) => `${n} open`],
   [
     /^(\d+) Meldung(?:en)? von Ihnen$/,

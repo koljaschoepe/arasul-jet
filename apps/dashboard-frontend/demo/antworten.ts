@@ -74,7 +74,8 @@ function profil(z: DemoZustand, _sprache: Sprache) {
     funktion: ICH.funktion.de,
     kuerzel: ICH.kuerzel,
     hatBild: false,
-    entwickler: true,
+    // Das Terminal gehört dem Gerät, nicht der Demo (J62): kein Eintrag in Leiste und Suche.
+    entwickler: false,
     anzeigeName: ICH.anzeigeName,
   };
 }
@@ -143,8 +144,16 @@ function meldungAussen(z: DemoZustand, m: DemoZustand['meldungen'][number], _spr
   };
 }
 
+const STAND_MELDUNG: Record<DemoZustand['meldungen'][number]['stand_meldung'], Text> = {
+  neu: { de: 'neu', en: 'new' },
+  angenommen: { de: 'angenommen', en: 'accepted' },
+  umgesetzt: { de: 'umgesetzt', en: 'implemented' },
+  abgelehnt: { de: 'abgelehnt', en: 'declined' },
+};
+const nameDer = (n: Text | undefined, sprache: Sprache) => (n ? n[sprache] : undefined);
+
 /** `GET /api/werkstatt/suche` (J58): die Meldungen dieses Besuchs, Form wie die Suchroute einer App. */
-function sucheMeldungen(z: DemoZustand, roh: string, limit: number) {
+function sucheMeldungen(z: DemoZustand, roh: string, limit: number, sprache: Sprache) {
   const q = roh.trim().toLowerCase();
   if (q.length < 2) return [];
   const nr = /^#?(\d{1,12})$/.exec(q)?.[1];
@@ -160,7 +169,7 @@ function sucheMeldungen(z: DemoZustand, roh: string, limit: number) {
     .slice(0, Math.min(Math.max(limit || 10, 1), 10))
     .map(m => ({
       titel: m.text.length > 80 ? `${m.text.slice(0, 79)}…` : m.text,
-      unterzeile: `#${m.id} · ${z.apps.find(x => x.id === m.app_id)?.name.de ?? m.app_id} · ${m.stand_meldung}`,
+      unterzeile: `#${m.id} · ${nameDer(z.apps.find(x => x.id === m.app_id)?.name, sprache) ?? m.app_id} · ${STAND_MELDUNG[m.stand_meldung][sprache]}`,
       art: 'Meldung',
       pfad: `/?meldung=${m.id}`,
     }));
@@ -848,7 +857,9 @@ export function antworte(
         return [ok(werkstattApps(z, sprache)), z];
       case '/api/werkstatt/suche':
         return [
-          ok(sucheMeldungen(z, a.suche.get('q') ?? '', Number(a.suche.get('limit') ?? 10))),
+          ok(
+            sucheMeldungen(z, a.suche.get('q') ?? '', Number(a.suche.get('limit') ?? 10), sprache)
+          ),
           z,
         ];
     }

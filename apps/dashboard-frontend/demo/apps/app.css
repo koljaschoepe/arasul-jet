@@ -6,6 +6,8 @@
 .fa-seite {
   box-sizing: border-box;
   max-width: 100rem;
+  /* Auf breiten Schirmen steht der Inhalt mittig (J62), nicht links am Rand. */
+  margin-inline: auto;
   /* Rechts endet der Inhalt dort, wo die Kapsel des Rahmens endet (8 px vom
      Rand der Ansicht): Tabellen und Flächen hörten sonst 16 px vor der
      rechten Kante der Kopfknöpfe auf (J55). */
@@ -986,4 +988,16 @@
 }
 .st-satz {
   margin: 0;
+}
+
+/* ── Trefferflächen am Handy (J62): mindestens 44 px, wo ein Finger zielt ── */
+@media (pointer: coarse), (max-width: 899px) {
+  .fa-reiter [data-slot='tabs-list'] {
+    height: auto;
+  }
+  .fa-reiter [data-slot='tabs-trigger'],
+  .fa-rangliste li > button,
+  .fa-filter button {
+    min-height: 44px;
+  }
 }

@@ -61,7 +61,7 @@ describe('gespielte Antworten', () => {
     expect(s.json.authenticated).toBe(true);
     expect(s.json.user.vorname).toBe('Miriam');
     expect(s.json.user.anzeigeName).not.toMatch(/Beispiel|Sample/);
-    expect(s.json.user.entwickler).toBe(true);
+    expect(s.json.user.entwickler).toBe(false);
     const marke = daten<{ firmenname: string; logo: string }>(
       z,
       frage('GET', '/api/auth/needs-setup')
