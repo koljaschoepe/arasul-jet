@@ -1,6 +1,8 @@
 # Die Schleife am Orin abnehmen: Meldung, Werkstatt, Kit, Test, Live
 
-> Stand 22.11.2026, Karte `schleife-generalprobe` (J47, M7). Quelle: der Vertrag
+> Stand 29.11.2026 (Kit 0.91.0, Kontrakt 15), Karte `schleife-abnahme-am-orin`
+> (J47, M7): Probelauf und Anleitung für die zwei echten Läufe stehen unten
+> unter „Kurzanleitung für die zwei echten Läufe“. Stand 22.11.2026, Karte `schleife-generalprobe` (J47, M7). Quelle: der Vertrag
 > der Verbesserungsschleife, `company/schleife.md` im Überordner, und die
 > Generalprobe am Orin am 22.11.2026 mit dem Probekonto an der Probe-App
 > „Probe Cockpit“. Für die zwei echten Läufe der Karte
@@ -210,8 +212,68 @@ Cockpit des Überordners gedacht; wo sie dort gelesen wird, entscheidet der
   live steht.
 - Ob Codex denselben Ablauf trägt: das ist der zweite echte Lauf.
 
-`melden "<text>"` geht Schritt 1 ohne Sie (für Proben und Bilder); in einer
-echten Abnahme melden Sie selbst.
+`melden "<text>"` geht Schritt 1 ohne Sie, `eingang <nr>` Schritt 2 und `live`
+Schritt 5 (für Proben und Bilder); in einer echten Abnahme melden und schalten
+Sie selbst.
+
+## Kurzanleitung für die zwei echten Läufe
+
+Zählt nur, wenn Sie in einer **eigenen App** einen **echten Wunsch** melden und
+ohne Nacharbeit bis live kommen. Zwei Läufe an zwei verschiedenen Tagen, zwei
+verschiedene Meldungen, einer mit Claude Code, einer mit Codex. Je Lauf etwa
+20 bis 30 Minuten, davon 2 bis 5 Minuten reine Arbeit des Agenten.
+
+1. **Vorher (3 Minuten).** Schritt 0 oben, mit Ihrem Konto (nicht `admin`,
+   sondern das Konto mit dem Recht in der Werkstatt) und `ARASUL_LAUFART=echt`.
+   Sie sehen „Alles grün (12).“ Ist die App noch auf einer älteren Bibliothek
+   als das Gerät, weist das Kit sie ab: `node .ara/tools/marken.mjs --sync`,
+   Fassung erhöhen, einmal bauen und live schalten, dann erst der Lauf.
+2. **Melden (2 Minuten).** In der App oben rechts das Icon, Wunsch schreiben,
+   Rahmen um die Stelle, „Absenden“. Sie sehen „Ihre Rückmeldung ist
+   angekommen.“
+3. **Werkstatt › Eingang (1 Minute).** Die Meldung steht oben, mit Foto und
+   Rahmen. Optional `node scripts/test/schleife-abnahme.mjs eingang <nr>`.
+4. **Agent (5 bis 15 Minuten, Sie sind im Gespräch).** Im Klon des Kits
+   `claude` bzw. beim zweiten Lauf `codex`, dann `/feedback <app>`. Sie
+   antworten auf seine Frage mit „umsetzen“. Sie sehen: „angenommen“, Plan,
+   Tests grün, „eingespielt … im Stand test“, „umgesetzt“. Die Testfassung
+   sehen Sie in der App oben rechts unter „Test“.
+5. **Live schalten (1 Minute).** Werkstatt › Test nach Live › „Live schalten“,
+   Rückfrage bestätigen. Sie sehen „… ist live. Es läuft jetzt Fassung …“.
+6. **Nachher (1 Minute).** Schritt 6 mit `ARASUL_ERWARTET` (ein Satz, der jetzt
+   live stehen muss), `ARASUL_LAUFART=echt` und `ARASUL_MOTOR=claude` oder
+   `codex`, `ARASUL_ERGEBNIS=<datei>.jsonl`. Sie sehen „Alles grün (14).“
+
+**Grün** heißt: `nachher` 14 von 14 **und** Sie haben nichts von Hand
+nachgebessert (kein zweiter Deploy, keine Änderung am Quelltext außerhalb des
+Agenten). Ist ein Schritt rot, wird daraus eine Karte; der Lauf zählt dann
+nicht.
+
+Das Skript führt auch die Werkstatt-Schritte aus, wenn Sie es nicht selbst
+klicken wollen (nur für Proben): `melden "<text>"`, `eingang <nr>`, `live`.
+
+## Der Probelauf vom 29.11.2026
+
+Stellvertreter statt Kolja: `probe-j36-a` (Mitarbeiter) meldet, `probe-admin`
+(Entwickler) arbeitet in der Werkstatt, App „Probe Cockpit“
+(`probe-cockpit-1120`, Fassung 3.2.0 → 3.2.1), Kit 0.91.0 im frischen Klon mit
+Schlüsselbund, Agent Claude Code (`claude -p`). Zählt nicht als einer der
+zwei echten Läufe. Ergebnis, Bilder und Zeilen für das Cockpit:
+[`docs/plans/audits/2026-11-29-schleife-abnahme/`](../plans/audits/2026-11-29-schleife-abnahme/README.md).
+
+Jeder rote Schritt des Probelaufs und die Karte dazu stehen im PR unter
+„Offen“.
+
+## Was das Cockpit des Überordners lesen kann
+
+`ARASUL_ERGEBNIS` hängt je Aufruf eine Zeile JSON an: `art`
+(`schleife-abnahme`), `schritt` (`vorher`, `melden`, `eingang`, `live`,
+`nachher`), `app`, `konto`, `motor` (`claude`, `codex` oder `null`),
+`laufart` (`probe` oder `echt`), `meldung`, `zeit`, `gruen`, `rot`,
+`pruefungen`. Ein Abnahmelauf ist die Zeile `nachher` mit `gruen: true` und
+`laufart: "echt"`. Die Kernzahl ist die Zahl solcher Zeilen mit verschiedener
+`meldung`, an verschiedenen Kalendertagen (`zeit`), davon mindestens eine mit
+`motor: "codex"`. Ziel: 2.
 
 ## Aufräumen nach einer Probe
 
