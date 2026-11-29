@@ -16,9 +16,9 @@ import type { MeineApp } from '@/features/apps/meineApps';
  * gerade im Test offene App zusätzlich ihr Teststand (Treffer tragen „Test“).
  */
 
-export const MIN_ZEICHEN = 2;
-export const ENTPRELLEN_MS = 200;
-export const ABBRUCH_MS = 800;
+const MIN_ZEICHEN = 2;
+const ENTPRELLEN_MS = 200;
+const ABBRUCH_MS = 800;
 /** Höchstens so viele Treffer je App (der Vertrag sagt zehn, die App kann mehr schicken). */
 const JE_APP = 10;
 /** Höchstens so viele Treffer insgesamt im Popup. */
