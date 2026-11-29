@@ -45,6 +45,7 @@ const SICHTBAR = new Set([
   'fussnote',
   'text',
   'satz',
+  'gruppe',
   'confirmText',
   'cancelText',
   'message',

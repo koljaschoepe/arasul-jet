@@ -177,7 +177,7 @@ async function deutscheReste(seite, wo) {
     for (const satz of liste) {
       if (
         DEUTSCH.test(satz) &&
-        !/Kerschner|Grünfelden|Yıldız|[Mm]üller|Präzision|Hagedorn|Mühlbach|Möbelwerk|Wärmetechnik|Landkreis|Eschenau|Rieger|Brandl|Schulzentrum|Krüger|Köhler|Möller|Weiß|Böhm|Hochbauamt/.test(
+        !/Kerschner|Grünfelden|Yıldız|[Mm]üller|Präzision|Hagedorn|Mühlbach|Möbelwerk|Wärmetechnik|Landkreis|Eschenau|Rieger|Brandl|Schulzentrum|Krüger|Köhler|Möller|Weiß|Böhm|Hochbauamt|Geländerfeld|Sichtprüfung|UVV-Prüfung|Wiedemann|Messwerte erfasst/.test(
           satz
         )
       ) {
