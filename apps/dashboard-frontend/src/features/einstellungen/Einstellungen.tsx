@@ -141,7 +141,7 @@ function Erscheinungsbild() {
         <Feldgruppe
           titel="Glas"
           symbol={<Layers />}
-          beschreibung="Leiste, Menüs und Meldungen sind leicht durchscheinend. Reduziert werden sie deckend und ruhiger."
+          beschreibung="Leiste, Menüs und Meldungen sind leicht durchscheinend. Mit reduzierter Transparenz sind sie deckend und ruhiger."
           className="border-b-0"
         >
           <div className="flex items-center gap-3">

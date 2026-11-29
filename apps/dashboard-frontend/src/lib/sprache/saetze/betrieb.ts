@@ -27,6 +27,10 @@ export const SAETZE_BETRIEB: Record<string, string> = {
 
   // Gerät
   'Hier läuft Fassung {}.': 'This device runs version {}.',
+  'Die Fassung davor (Stand {}.{}.{}) lässt sich wieder holen.':
+    'The previous version ({}.{}.{}) can be restored.',
+  'Die Fassung davor (Stand {}/{}/{}) lässt sich wieder holen.':
+    'The previous version ({}/{}/{}) can be restored.',
   'Zurück auf {}?': 'Go back to {}?',
   'Auf {} aktualisieren?': 'Update to {}?',
   'Auf {} aktualisieren': 'Update to {}',

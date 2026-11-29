@@ -24,7 +24,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   ') lässt sich wieder holen.': ') can be restored.',
   ') läuft nicht wieder': ') is not running again',
   '). Es sichert vorher, und scheitert die Sicherung, ändert sich nichts. Wird die neue Fassung nicht gesund, kehrt es von selbst zur vorigen zurück. In dieser Zeit ist das Gerät einige Minuten nicht erreichbar.':
-    '). It makes a backup first, and if the backup fails, nothing changes. If the new version does not become healthy, it returns to the previous one by itself. During this time the device is unreachable for a few minutes.',
+    '). It makes a backup first, and if the backup fails, nothing changes. If the new version fails its health check, it returns to the previous one by itself. During this time the device is unreachable for a few minutes.',
   '). Meist zeigt der Name auf eine Adresse im Haus; klären Sie die Adresse mit dem Entwickler der App.':
     "). The name usually points to an address in the building; clarify the address with the app's developer.",
   ', 1 Feld geändert': ', 1 field changed',
@@ -670,7 +670,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Hauptordner anlegen': 'Create main folder',
   'Hell einschalten': 'Switch to light',
   'Hell oder dunkel, wie viel Glas Sie sehen und in welcher Sprache. Gilt für Sie auf jedem Rechner.':
-    'Light or dark, how much glass you see and in which language. Applies on every computer you sign in on.',
+    'Light or dark, how much glass you see and in which language. Applies on every computer you sign in to.',
   'Helle Flächen, dunkle Schrift': 'Light surfaces, dark text',
   'Herunterladen abbrechen': 'Cancel download',
   'Herunterladen beginnt…': 'Download starting…',
@@ -764,7 +764,7 @@ export const WOERTER_SHELL: Record<string, string> = {
     'Create an area. Permissions on it apply to everything below; anyone who should see only one project gets it individually.',
   'Legt an …': 'Creating …',
   'Legt an…': 'Creates…',
-  'Leiste, Menüs und Meldungen sind leicht durchscheinend. Reduziert werden sie deckend und ruhiger.':
+  'Leiste, Menüs und Meldungen sind leicht durchscheinend. Mit reduzierter Transparenz sind sie deckend und ruhiger.':
     'The bar, menus and messages are slightly translucent. With reduced transparency they are solid and calmer.',
   'Letzte 7 Tage': 'Last 7 days',
   'Letzte Sicherung': 'Last backup',
