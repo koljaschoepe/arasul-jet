@@ -16,7 +16,7 @@
  */
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Segmente } from '@marken';
+import { IconKnopf, Segmente, useSchmalesFenster } from '@marken';
 import { useWorkspaceStore, type AppStand } from '@/stores/workspaceStore';
 
 interface KapselProps {
@@ -37,16 +37,31 @@ export function Kapsel({ appId, name, stand, staende, children }: KapselProps) {
       s.ansicht.type === 'app' && s.ansicht.appId === appId && (s.ansicht.stand ?? 'live') === stand
   );
   const umschalter = staende.includes('live') && staende.includes('test');
+  const schmal = useSchmalesFenster();
+  const wechsle = (s: AppStand) =>
+    s !== stand && oeffne({ type: 'app', appId, stand: s, title: name ?? undefined });
   const inhalt = (
     <div className="flex items-center gap-1" data-testid="rahmen-kapsel">
-      {umschalter && (
+      {/* Am Handy (Klickentwurf 8) ein Icon statt zwei Segmenten: es zeigt
+          die Fassung, die offen ist, und wechselt auf die andere. So bleibt
+          der Titel in der Leiste lesbar. */}
+      {umschalter && schmal && (
+        <IconKnopf
+          symbol={stand === 'test' ? 'test' : 'live'}
+          hinweis={
+            stand === 'test' ? 'Fassung: Test. Zu Live wechseln' : 'Fassung: Live. Zu Test wechseln'
+          }
+          art="flach"
+          aktiv={stand === 'test'}
+          kennzeichen="kapsel-fassung"
+          onKlick={() => wechsle(stand === 'test' ? 'live' : 'test')}
+        />
+      )}
+      {umschalter && !schmal && (
         <Segmente
           beschriftung="Fassung"
           wert={stand}
-          onWaehlen={s =>
-            s !== stand &&
-            oeffne({ type: 'app', appId, stand: s as AppStand, title: name ?? undefined })
-          }
+          onWaehlen={s => wechsle(s as AppStand)}
           eintraege={[
             { id: 'live', titel: 'Live', beschriftung: 'Live' },
             { id: 'test', titel: 'Test', beschriftung: 'Test' },

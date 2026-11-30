@@ -321,9 +321,18 @@ export interface WorkspaceState {
    */
   paletteOffen: boolean;
   setzePalette: (offen: boolean) => void;
-  /** Die Auswahl „Neu“ (Plus im Dock, J60): offen oder nicht. */
+  /** Die Auswahl „Neu“ (Plus im Dock, am Handy oben rechts, J60): offen oder nicht. */
   neuOffen: boolean;
   setzeNeu: (offen: boolean) => void;
+  /** Das Menü am Handy (Klickentwurf 8): alle Seiten und Apps als Blatt. */
+  menueOffen: boolean;
+  setzeMenue: (offen: boolean) => void;
+  /**
+   * Ein Anstoß an die Rückmeldung der Schale (Startseite, Store), aus dem
+   * Menü am Handy: jede neue Zahl öffnet das Formular.
+   */
+  rueckmeldungAnstoss: number;
+  stosseRueckmeldungAn: () => void;
   /**
    * Die Apps, die zuletzt offen waren, die jüngste zuerst, höchstens
    * `ZULETZT_MAX`. Nur im Speicher: „Zuletzt“ der Startseite und des Docks.
@@ -371,6 +380,10 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
   setzePalette: offen => set({ paletteOffen: offen }),
   neuOffen: false,
   setzeNeu: offen => set({ neuOffen: offen }),
+  menueOffen: false,
+  setzeMenue: offen => set({ menueOffen: offen }),
+  rueckmeldungAnstoss: 0,
+  stosseRueckmeldungAn: () => set(s => ({ rueckmeldungAnstoss: s.rueckmeldungAnstoss + 1 })),
   zuletzt: zuletztLesen(),
   leistenSlot: null,
   setzeLeistenSlot: el => set({ leistenSlot: el }),

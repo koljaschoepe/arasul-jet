@@ -369,12 +369,24 @@ src/
                      `paletteOffen` im Store. Springt zu Apps (Testfassung
                      als eigener Eintrag), Verwaltung [admin], Einstellungen
                      (`einstellungen/bereiche.tsx`). Glas über `CommandDialog`.
-                   • **Unter 900 px** schwebt statt der Aktivitätsleiste die
-                     Leiste unten als Glas (`LeisteUnten.tsx`): Start, vier
-                     Apps, „Mehr“ mit den übrigen Apps, Terminal,
-                     Verwaltung, Einstellungen und „Abmelden“. Ungewählt nur
-                     Symbole, der gewählte Eintrag mit Namen (nie
-                     abgeschnitten).
+                   • **Unter 900 px** (Klickentwurf 8, J60, 30.11.2026)
+                     gibt es kein Dock und keine Leiste unten. In der
+                     Glasleiste links auf Start und Store das Menü
+                     (`MenueBlatt.tsx`, Blatt von unten: Seiten mit Start,
+                     Für Sie samt Zahl, Store, Zuletzt, „Rückmeldung
+                     geben“, Einstellungen, Verwaltung [admin], Terminal
+                     [Entwickler]; darunter alle Apps mit Abteilung oder
+                     „Test“), auf Unterseiten der Zurück-Pfeil; rechts nach
+                     Rückmeldung und Suche das blaue Plus „Neu aus jeder
+                     App“ (`NeuAuswahl`). Live und Test sind dort ein Icon
+                     (`Kapsel.tsx`). Die Startseite zeigt am Handy keinen
+                     Knopf „Freigaben warten“. Eine App trägt ihren Titel
+                     selbst; die Leiste nennt ihn nicht noch einmal.
+                   • **Rückmeldung zur Schale** — auf jeder Ansicht ohne
+                     App steht das Rückmelde-Icon in der Glasleiste
+                     (`SchalenKopf`, `RueckmeldungKnopf` mit `flaeche`), mit
+                     der reservierten Kennung `arasul` und der Seite unter
+                     `/workspace` (`docs/features/RUECKMELDUNG.md`).
                    • **Flächenfarbe** — die Ansicht ist deckend
                      (`bg-background`), Verwaltung und Einstellungen stehen
                      darin durchsichtig; `--card` bleibt erhabenen Elementen

@@ -16,7 +16,7 @@
  * Absenden sieht der Mitarbeiter nur die Bestätigung, lesen kann die Meldung
  * nur, wer das Kennzeichen Entwickler trägt (schleife.md, Regel 2).
  */
-import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { MessageSquarePlus } from '@marken/symbole';
 import {
   Button,
@@ -29,7 +29,12 @@ import {
   TooltipTrigger,
 } from '@marken';
 import type { AppStand } from '@/stores/workspaceStore';
-import { bildMitMarkierung, fotoVomRahmen, type Markierung as Stelle } from './bildschirmfoto';
+import {
+  bildMitMarkierung,
+  fotoVomRahmen,
+  fotoVonFlaeche,
+  type Markierung as Stelle,
+} from './bildschirmfoto';
 import { Markierung } from './Markierung';
 import { useRueckmeldungSenden } from './useRueckmeldung';
 
@@ -37,7 +42,14 @@ interface Props {
   appId: string;
   stand: AppStand;
   /** Der Rahmen der App: aus ihm kommen Seite und Bildschirmfoto. */
-  rahmen: RefObject<HTMLIFrameElement | null>;
+  rahmen?: RefObject<HTMLIFrameElement | null>;
+  /**
+   * Ohne Rahmen (Startseite, Store, J60): die Fläche der Schale fürs Foto;
+   * die Seite ist dann die Adresse des Arbeitsbereichs, gemeldet zu Arasul.
+   */
+  flaeche?: () => HTMLElement | null;
+  /** Ändert sich die Zahl, öffnet das Formular (das Menü am Handy, J60). */
+  anstoss?: number;
 }
 
 /**
@@ -57,7 +69,7 @@ function seiteImRahmen(rahmen: HTMLIFrameElement | null, appId: string, rueckfal
   return rueckfall;
 }
 
-export function RueckmeldungKnopf({ appId, stand, rahmen }: Props) {
+export function RueckmeldungKnopf({ appId, stand, rahmen, flaeche, anstoss = 0 }: Props) {
   const [offen, setOffen] = useState(false);
   const [nimmtAuf, setNimmtAuf] = useState(false);
   const [text, setText] = useState('');
@@ -72,10 +84,16 @@ export function RueckmeldungKnopf({ appId, stand, rahmen }: Props) {
   const oeffnen = async () => {
     if (nimmtAuf) return;
     setNimmtAuf(true);
-    const element = rahmen.current;
-    const rueckfall = element?.getAttribute('src')?.split('?')[0] ?? `/apps/${appId}/`;
-    setSeite(seiteImRahmen(element, appId, rueckfall));
-    const bild = await fotoVomRahmen(element);
+    let bild: string | null;
+    if (rahmen) {
+      const element = rahmen.current;
+      const rueckfall = element?.getAttribute('src')?.split('?')[0] ?? `/apps/${appId}/`;
+      setSeite(seiteImRahmen(element, appId, rueckfall));
+      bild = await fotoVomRahmen(element);
+    } else {
+      setSeite(`${window.location.pathname}${window.location.search}`);
+      bild = await fotoVonFlaeche(flaeche?.() ?? null);
+    }
     setFoto(bild);
     setMitFoto(Boolean(bild));
     setStelle(null);
@@ -84,6 +102,14 @@ export function RueckmeldungKnopf({ appId, stand, rahmen }: Props) {
     setNimmtAuf(false);
     setOffen(true);
   };
+
+  // Ein Anstoß von außen (der Eintrag im Menü) öffnet wie ein Klick.
+  const letzterAnstoss = useRef(anstoss);
+  useEffect(() => {
+    if (anstoss === letzterAnstoss.current) return;
+    letzterAnstoss.current = anstoss;
+    void oeffnen();
+  }, [anstoss]);
 
   const schliessen = () => {
     setOffen(false);
@@ -133,7 +159,7 @@ export function RueckmeldungKnopf({ appId, stand, rahmen }: Props) {
             disabled={nimmtAuf}
             className="rounded-full text-muted-foreground hover:text-foreground"
             data-treffer-selbst=""
-            data-testid="rueckmeldung-knopf"
+            data-testid={rahmen ? 'rueckmeldung-knopf' : 'rueckmeldung-knopf-schale'}
           >
             <MessageSquarePlus className="size-4" />
           </Button>

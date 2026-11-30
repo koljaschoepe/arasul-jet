@@ -1,17 +1,7 @@
 import { Dock, DockEintrag } from '@marken';
 import { useOffeneFreigaben } from '@/hooks/useOffeneFreigaben';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
-
-/** Zu einer Stelle der Startseite springen, sobald sie steht. */
-function springeZu(id: string) {
-  const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  // Die Startseite baut sich erst auf, wenn die Ansicht gewechselt hat.
-  window.setTimeout(() => {
-    const ziel = document.getElementById(id);
-    ziel?.scrollIntoView?.({ behavior: ruhig ? 'auto' : 'smooth', block: 'start' });
-    ziel?.focus({ preventScroll: true });
-  }, 60);
-}
+import { springeZu } from './springeZu';
 
 /**
  * Das Dock der App (J60, `gestaltung.md`, Fassung vom 27.11.2026): Glaspille
@@ -19,6 +9,9 @@ function springeZu(id: string) {
  * Freigaben, die bei mir liegen, ohne Zahl keine Marke), Plus mittig, Store,
  * Zuletzt. Plus öffnet „Neu“ (`NeuAuswahl`). „Für Sie“ und „Zuletzt“ sind Stellen auf der Startseite, keine
  * eigenen Ansichten: sie öffnen sie und rollen dorthin.
+ *
+ * Nur am Rechner (Klickentwurf 8): unter 900 px gibt es kein Dock, das Menü
+ * oben links und das Plus oben rechts übernehmen (`SchalenKopf`).
  */
 export function SchalenDock() {
   const ansicht = useWorkspaceStore(s => s.ansicht);

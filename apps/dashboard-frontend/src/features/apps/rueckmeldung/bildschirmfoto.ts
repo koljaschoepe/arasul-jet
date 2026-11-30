@@ -72,6 +72,34 @@ export async function fotoVomRahmen(rahmen: HTMLIFrameElement | null): Promise<s
   }
 }
 
+/**
+ * Ein Bildschirmfoto einer Fläche der Schale (Startseite, Store, J60): der
+ * sichtbare Teil des Elements, ohne Rahmen. Dieselben Grenzen wie oben.
+ */
+export async function fotoVonFlaeche(flaeche: HTMLElement | null): Promise<string | null> {
+  if (!flaeche) return null;
+  const breite = flaeche.clientWidth;
+  const hoehe = flaeche.clientHeight;
+  if (breite === 0 || hoehe === 0) return null;
+  const hintergrund = getComputedStyle(document.body).backgroundColor;
+  const aufnahme = (async () => {
+    const { domToPng } = await import('modern-screenshot');
+    return domToPng(flaeche, {
+      width: breite,
+      height: hoehe,
+      scale: Math.min(window.devicePixelRatio || 1, HOECHSTENS_SKALA),
+      ...(hintergrund ? { backgroundColor: hintergrund } : {}),
+    });
+  })();
+  const zeit = new Promise<null>(fertig => setTimeout(() => fertig(null), GRENZE_MS));
+  try {
+    const bild = await Promise.race([aufnahme, zeit]);
+    return typeof bild === 'string' && bild.startsWith('data:image/png;base64,') ? bild : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Eine markierte Stelle, in Anteilen von Breite und Höhe des Bildes (0 bis 1). */
 export interface Markierung {
   x: number;
