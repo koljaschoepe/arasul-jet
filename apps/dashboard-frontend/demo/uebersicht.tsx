@@ -93,19 +93,31 @@ const wann = (iso: string) => {
 let daten: Daten | null = null;
 const hoerer = new Set<() => void>();
 
+/** Welche Apps die angemeldete Sicht sieht (`/api/apps/meine`): nur deren Zahlen gehören auf die Startseite. */
+let sichtbar: Set<string> = new Set();
+const darf = (app: string) => sichtbar.has(app);
+
 async function laden(): Promise<void> {
-  const apps: AppKennung[] = [
+  const alle: AppKennung[] = [
     'angebote',
     'wareneingang',
     'wartungsplan',
     'pruefprotokolle',
     'urlaub',
   ];
+  const frei = await fetch('/api/apps/meine')
+    .then(r => r.json() as Promise<{ data: { id: string }[] }>)
+    .then(j => new Set(j.data.map(a => a.id)))
+    .catch(() => new Set<string>());
+  sichtbar = frei;
   // Kunden, Lieferanten, Maschinen im Stand der Stammdaten (J55).
-  await fetch('/apps/stammdaten/api/stamm')
-    .then(r => r.json() as Promise<{ data: Stamm }>)
-    .then(j => stammUebernehmen(j.data))
-    .catch(() => undefined);
+  if (darf('stammdaten')) {
+    await fetch('/apps/stammdaten/api/stamm')
+      .then(r => r.json() as Promise<{ data: Stamm }>)
+      .then(j => stammUebernehmen(j.data))
+      .catch(() => undefined);
+  }
+  const apps = alle.filter(darf);
   const [listen, meldungen] = await Promise.all([
     Promise.all(
       apps.map(a =>
@@ -114,11 +126,15 @@ async function laden(): Promise<void> {
           .then(j => j.data.eintraege)
       )
     ),
-    fetch('/api/rueckmeldungen')
-      .then(r => r.json() as Promise<{ data: { stand_meldung: string }[] }>)
-      .then(j => j.data),
+    darf('werkstatt')
+      ? fetch('/api/rueckmeldungen')
+          .then(r => r.json() as Promise<{ data: { stand_meldung: string }[] }>)
+          .then(j => j.data)
+      : Promise.resolve([] as { stand_meldung: string }[]),
   ]);
+  // Was die Sicht nicht sieht, bleibt leer: keine Zahl, kein Eintrag aus einer fremden App.
   const neu = { meldungen } as Daten;
+  for (const a of alle) neu[a] = [];
   apps.forEach((a, i) => {
     neu[a] = listen[i]!;
   });
@@ -211,13 +227,15 @@ function Oben() {
     month: 'long',
     year: 'numeric',
   });
-  const schnell: [AppKennung, string][] = [
-    ['angebote', t('Angebot anlegen', 'New quote')],
-    ['wareneingang', t('Lieferung erfassen', 'Record delivery')],
-    ['wartungsplan', t('Wartung eintragen', 'Add maintenance')],
-    ['pruefprotokolle', t('Prüfung erfassen', 'Record inspection')],
-    ['urlaub', t('Urlaub beantragen', 'Request leave')],
-  ];
+  const schnell = (
+    [
+      ['angebote', t('Angebot anlegen', 'New quote')],
+      ['wareneingang', t('Lieferung erfassen', 'Record delivery')],
+      ['wartungsplan', t('Wartung eintragen', 'Add maintenance')],
+      ['pruefprotokolle', t('Prüfung erfassen', 'Record inspection')],
+      ['urlaub', t('Urlaub beantragen', 'Request leave')],
+    ] as [AppKennung, string][]
+  ).filter(([app]) => darf(app));
 
   let kacheln: ReactNode = <div className="demo-kacheln-platz" />;
   if (d) {
@@ -244,86 +262,98 @@ function Oben() {
     );
     kacheln = (
       <div className="demo-kacheln">
-        <Kachel app="angebote">
-          <Kennzahl
-            beschriftung={t('Offene Angebote', 'Open quotes')}
-            wert={euro(offen.reduce((s, e) => s + Number(e.felder.betrag), 0))}
-            fussnote={t(`${offen.length} Angebote, netto`, `${offen.length} quotes, net`)}
-            verlauf={proMonat(
-              d.angebote,
-              e => String(e.felder.datum),
-              e => Number(e.felder.betrag)
-            )}
-          />
-        </Kachel>
-        <Kachel app="wareneingang">
-          <Kennzahl
-            beschriftung={
-              bisWerktag
-                ? t('Lieferungen Montag', 'Deliveries on Monday')
-                : t('Lieferungen heute', 'Deliveries today')
-            }
-            wert={String(heuteErwartet.length)}
-            fussnote={t(
-              `${schonDa.length} da, ${heuteErwartet.length - schonDa.length} erwartet`,
-              `${schonDa.length} in, ${heuteErwartet.length - schonDa.length} expected`
-            )}
-            verlauf={proWoche(d.wareneingang, e =>
-              e.felder.eingang ? String(e.felder.eingang) : null
-            )}
-          />
-        </Kachel>
-        <Kachel app="wartungsplan">
-          <Kennzahl
-            beschriftung={t('Wartungen fällig', 'Maintenance due')}
-            wert={String(faellig.length)}
-            fussnote={
-              ueberfaellig.length
-                ? t(`${ueberfaellig.length} überfällig`, `${ueberfaellig.length} overdue`)
-                : t('in den nächsten 7 Tagen', 'in the next 7 days')
-            }
-            verlauf={proMonat(
-              d.wartungsplan,
-              e => (e.felder.erledigt_am ? String(e.felder.erledigt_am) : null),
-              () => 1
-            )}
-          />
-        </Kachel>
-        <Kachel app="pruefprotokolle">
-          <Kennzahl
-            beschriftung={t('Prüfprotokolle', 'Inspections')}
-            wert={String(pruefFreigabe.length)}
-            fussnote={t(
-              `zur Freigabe, ${nacharbeit.length} in Nacharbeit`,
-              `to approve, ${nacharbeit.length} in rework`
-            )}
-            verlauf={proMonat(
-              d.pruefprotokolle,
-              e => String(e.felder.datum),
-              () => 1
-            )}
-          />
-        </Kachel>
-        <Kachel app="urlaub">
-          <Kennzahl
-            beschriftung={t('Heute abwesend', 'Away today')}
-            wert={String(weg.length)}
-            fussnote={t(
-              `${urlaubOffen.length} Anträge offen`,
-              `${urlaubOffen.length} requests open`
-            )}
-            verlauf={proWoche(d.urlaub, e =>
-              e.stand === 'genehmigt' ? String(e.felder.von) : null
-            )}
-          />
-        </Kachel>
-        <Kachel app="werkstatt">
-          <Kennzahl
-            beschriftung={t('Meldungen', 'Feedback')}
-            wert={String(meldungen.length)}
-            fussnote={t('zu den Apps, offen', 'on the apps, still open')}
-          />
-        </Kachel>
+        {darf('angebote') && (
+          <Kachel app="angebote">
+            <Kennzahl
+              beschriftung={t('Offene Angebote', 'Open quotes')}
+              wert={euro(offen.reduce((s, e) => s + Number(e.felder.betrag), 0))}
+              fussnote={t(`${offen.length} Angebote, netto`, `${offen.length} quotes, net`)}
+              verlauf={proMonat(
+                d.angebote,
+                e => String(e.felder.datum),
+                e => Number(e.felder.betrag)
+              )}
+            />
+          </Kachel>
+        )}
+        {darf('wareneingang') && (
+          <Kachel app="wareneingang">
+            <Kennzahl
+              beschriftung={
+                bisWerktag
+                  ? t('Lieferungen Montag', 'Deliveries on Monday')
+                  : t('Lieferungen heute', 'Deliveries today')
+              }
+              wert={String(heuteErwartet.length)}
+              fussnote={t(
+                `${schonDa.length} da, ${heuteErwartet.length - schonDa.length} erwartet`,
+                `${schonDa.length} in, ${heuteErwartet.length - schonDa.length} expected`
+              )}
+              verlauf={proWoche(d.wareneingang, e =>
+                e.felder.eingang ? String(e.felder.eingang) : null
+              )}
+            />
+          </Kachel>
+        )}
+        {darf('wartungsplan') && (
+          <Kachel app="wartungsplan">
+            <Kennzahl
+              beschriftung={t('Wartungen fällig', 'Maintenance due')}
+              wert={String(faellig.length)}
+              fussnote={
+                ueberfaellig.length
+                  ? t(`${ueberfaellig.length} überfällig`, `${ueberfaellig.length} overdue`)
+                  : t('in den nächsten 7 Tagen', 'in the next 7 days')
+              }
+              verlauf={proMonat(
+                d.wartungsplan,
+                e => (e.felder.erledigt_am ? String(e.felder.erledigt_am) : null),
+                () => 1
+              )}
+            />
+          </Kachel>
+        )}
+        {darf('pruefprotokolle') && (
+          <Kachel app="pruefprotokolle">
+            <Kennzahl
+              beschriftung={t('Prüfprotokolle', 'Inspections')}
+              wert={String(pruefFreigabe.length)}
+              fussnote={t(
+                `zur Freigabe, ${nacharbeit.length} in Nacharbeit`,
+                `to approve, ${nacharbeit.length} in rework`
+              )}
+              verlauf={proMonat(
+                d.pruefprotokolle,
+                e => String(e.felder.datum),
+                () => 1
+              )}
+            />
+          </Kachel>
+        )}
+        {darf('urlaub') && (
+          <Kachel app="urlaub">
+            <Kennzahl
+              beschriftung={t('Heute abwesend', 'Away today')}
+              wert={String(weg.length)}
+              fussnote={t(
+                `${urlaubOffen.length} Anträge offen`,
+                `${urlaubOffen.length} requests open`
+              )}
+              verlauf={proWoche(d.urlaub, e =>
+                e.stand === 'genehmigt' ? String(e.felder.von) : null
+              )}
+            />
+          </Kachel>
+        )}
+        {darf('werkstatt') && (
+          <Kachel app="werkstatt">
+            <Kennzahl
+              beschriftung={t('Meldungen', 'Feedback')}
+              wert={String(meldungen.length)}
+              fussnote={t('zu den Apps, offen', 'on the apps, still open')}
+            />
+          </Kachel>
+        )}
       </div>
     );
   }
@@ -389,7 +419,7 @@ function offenJeApp(d: Daten) {
     pruefprotokolle: e => e.stand === 'freigabe' || e.stand === 'nacharbeit',
     urlaub: e => e.stand === 'beantragt',
   };
-  return FACH.map((app, x) => ({
+  return FACH.filter(darf).map((app, x) => ({
     x,
     name: KURZ[app][sprache === 'en' ? 1 : 0],
     offen: d[app].filter(offen[app]).length,
@@ -427,7 +457,7 @@ function bewegungJeWoche(d: Daten) {
     const w = wochen.find(x => ms >= x.beginn && ms < x.beginn + 7 * 86_400_000);
     if (w) w[feld] += 1;
   };
-  for (const app of FACH) {
+  for (const app of FACH.filter(darf)) {
     for (const e of d[app]) {
       zaehle(e.verlauf[0]?.am, 'neu');
       if (ENDE[app].includes(e.stand)) zaehle(e.verlauf[e.verlauf.length - 1]?.am, 'fertig');
@@ -513,6 +543,7 @@ function Mitte({ d }: { d: Daten }) {
       wert: x => x.angebote.length,
     },
   ];
+  const sichtZeilen = zeilen.filter(z => darf(z.app));
   const summe = (x: (typeof tage5)[number]) =>
     x.lieferungen.length + x.wartungen.length + x.pruefungen.length + x.angebote.length;
   const voll = Math.max(1, ...tage5.map(summe));
@@ -520,50 +551,54 @@ function Mitte({ d }: { d: Daten }) {
 
   return (
     <>
-      <section className="demo-flaeche demo-diagramm" aria-labelledby="demo-offen">
-        <h2 id="demo-offen">{t('Offen je App', 'Open per app')}</h2>
-        <p className="demo-leise demo-satz">
-          {t(
-            'Was gerade offen ist, und was davon drängt: bei Ihnen zur Freigabe, überfällig oder kurz vor Ablauf.',
-            'What is open right now, and what is pressing: waiting for your approval, overdue or about to expire.'
-          )}
-        </p>
-        <Chart
-          data={offen}
-          series={[
-            { key: 'offen', name: t('Offen', 'Open') },
-            { key: 'dringend', name: t('Davon dringend', 'Of which pressing') },
-          ]}
-          xKey="x"
-          xTicks={offen.map(o => o.x)}
-          formatX={(i: number) => String(offen[i]?.name ?? '')}
-          art="balken"
-          height={190}
-          label={t('Offen je App', 'Open per app')}
-        />
-      </section>
-      <section className="demo-flaeche demo-diagramm" aria-labelledby="demo-bewegung">
-        <h2 id="demo-bewegung">{t('Bewegung je Woche', 'Activity per week')}</h2>
-        <p className="demo-leise demo-satz">
-          {t(
-            'Vorgänge angelegt und abgeschlossen, alle fünf Fach-Apps, die letzten acht vollen Wochen.',
-            'Records created and closed, all five business apps, the last eight full weeks.'
-          )}
-        </p>
-        <Chart
-          data={bewegung}
-          series={[
-            { key: 'neu', name: t('Angelegt', 'Created') },
-            { key: 'fertig', name: t('Abgeschlossen', 'Closed') },
-          ]}
-          xKey="x"
-          xTicks={bewegung.map(b => b.x)}
-          formatX={(i: number) => String(bewegung[i]?.name ?? '')}
-          art="linie"
-          height={190}
-          label={t('Bewegung je Woche', 'Activity per week')}
-        />
-      </section>
+      {offen.length > 0 && (
+        <section className="demo-flaeche demo-diagramm" aria-labelledby="demo-offen">
+          <h2 id="demo-offen">{t('Offen je App', 'Open per app')}</h2>
+          <p className="demo-leise demo-satz">
+            {t(
+              'Was gerade offen ist, und was davon drängt: bei Ihnen zur Freigabe, überfällig oder kurz vor Ablauf.',
+              'What is open right now, and what is pressing: waiting for your approval, overdue or about to expire.'
+            )}
+          </p>
+          <Chart
+            data={offen}
+            series={[
+              { key: 'offen', name: t('Offen', 'Open') },
+              { key: 'dringend', name: t('Davon dringend', 'Of which pressing') },
+            ]}
+            xKey="x"
+            xTicks={offen.map(o => o.x)}
+            formatX={(i: number) => String(offen[i]?.name ?? '')}
+            art="balken"
+            height={190}
+            label={t('Offen je App', 'Open per app')}
+          />
+        </section>
+      )}
+      {offen.length > 0 && (
+        <section className="demo-flaeche demo-diagramm" aria-labelledby="demo-bewegung">
+          <h2 id="demo-bewegung">{t('Bewegung je Woche', 'Activity per week')}</h2>
+          <p className="demo-leise demo-satz">
+            {t(
+              'Vorgänge angelegt und abgeschlossen, in Ihren Fach-Apps, die letzten acht vollen Wochen.',
+              'Records created and closed, in your business apps, the last eight full weeks.'
+            )}
+          </p>
+          <Chart
+            data={bewegung}
+            series={[
+              { key: 'neu', name: t('Angelegt', 'Created') },
+              { key: 'fertig', name: t('Abgeschlossen', 'Closed') },
+            ]}
+            xKey="x"
+            xTicks={bewegung.map(b => b.x)}
+            formatX={(i: number) => String(bewegung[i]?.name ?? '')}
+            art="linie"
+            height={190}
+            label={t('Bewegung je Woche', 'Activity per week')}
+          />
+        </section>
+      )}
       <section
         className="demo-flaeche demo-woche"
         aria-labelledby="demo-woche"
@@ -598,7 +633,7 @@ function Mitte({ d }: { d: Daten }) {
                   </td>
                 ))}
               </tr>
-              {zeilen.map(z => (
+              {sichtZeilen.map(z => (
                 <tr key={z.titel}>
                   <th scope="row">
                     <button type="button" onClick={() => oeffne(z.app)}>
@@ -627,24 +662,32 @@ function Mitte({ d }: { d: Daten }) {
               <span className="demo-leise">
                 {[
                   t(`Termine ${summe(x)}`, `Appointments ${summe(x)}`),
-                  t(`im Haus ${FIRMA.leute - x.weg.length}`, `in ${FIRMA.leute - x.weg.length}`),
-                  ...zeilen
-                    .slice(1)
-                    .filter(z => z.wert(x) > 0)
+                  ...(darf('urlaub')
+                    ? [
+                        t(
+                          `im Haus ${FIRMA.leute - x.weg.length}`,
+                          `in ${FIRMA.leute - x.weg.length}`
+                        ),
+                      ]
+                    : []),
+                  ...sichtZeilen
+                    .filter(z => z.app !== 'urlaub' && z.wert(x) > 0)
                     .map(z => `${z.titel} ${z.wert(x)}`),
                 ].join(' · ')}
               </span>
             </li>
           ))}
         </ol>
-        <p className="demo-leise demo-satz">
-          {tage5.some(x => x.weg.length)
-            ? t(
-                `Abwesend: ${[...new Set(tage5.flatMap(x => x.weg.map(e => name(Number(e.felder.person)))))].join(', ')}.`,
-                `Away: ${[...new Set(tage5.flatMap(x => x.weg.map(e => name(Number(e.felder.person)))))].join(', ')}.`
-              )
-            : t('Diese Woche fehlt niemand.', 'Nobody is away this week.')}
-        </p>
+        {darf('urlaub') && (
+          <p className="demo-leise demo-satz">
+            {tage5.some(x => x.weg.length)
+              ? t(
+                  `Abwesend: ${[...new Set(tage5.flatMap(x => x.weg.map(e => name(Number(e.felder.person)))))].join(', ')}.`,
+                  `Away: ${[...new Set(tage5.flatMap(x => x.weg.map(e => name(Number(e.felder.person)))))].join(', ')}.`
+                )
+              : t('Diese Woche fehlt niemand.', 'Nobody is away this week.')}
+          </p>
+        )}
       </section>
     </>
   );

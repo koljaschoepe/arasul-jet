@@ -409,7 +409,7 @@ function stammFelder(
   for (const k of regeln.zahl) {
     if (f[k] === undefined || f[k] === null || f[k] === '') continue;
     const n = Number(f[k]);
-    if (!Number.isFinite(n) || n < 0) return `${k} ist keine Zahl.`;
+    if (!Number.isFinite(n) || n < 0) return 'Eine Zahl ist nötig.';
     aus[k] = n;
   }
   const name = liste === 'maschinen' ? (aus.name as Text | undefined)?.de : aus.name;

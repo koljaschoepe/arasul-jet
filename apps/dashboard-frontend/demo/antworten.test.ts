@@ -5,9 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { antworte, type Anfrage } from './antworten';
-import { anfangsZustand, type DemoZustand } from './daten';
+import { anfangsZustand, MITARBEIT_ID, type DemoZustand } from './daten';
 import { FACH_APPS, type Eintrag } from './bestand';
-import { AUFTRAEGE, KUNDEN, LIEFERANTEN, PERSONEN } from './firma';
+import { AUFTRAEGE, ICH_ID, KUNDEN, LIEFERANTEN, PERSONEN } from './firma';
 
 const frage = (methode: string, pfad: string, koerper: unknown = null): Anfrage => ({
   methode,
@@ -367,6 +367,26 @@ describe('die Sicht und die Verwaltung (J55)', () => {
     );
   });
 
+  it('das Recht im Konto der Mitarbeiterin wirkt in ihrer Sicht', () => {
+    let z = anfangsZustand();
+    z = daten(
+      z,
+      frage('PUT', `/api/benutzer/${MITARBEIT_ID}/verwaltung`, { verwaltung: true })
+    ).nachher;
+    z = wechseln(z, 'mitarbeit');
+    expect(daten<{ user: { role: string } }>(z, frage('GET', '/api/auth/me')).json.user.role).toBe(
+      'admin'
+    );
+    expect(daten(z, frage('GET', '/api/benutzer')).status).toBe(200);
+  });
+
+  it('das eigene Recht der Admin-Sicht lässt sich nicht herabsetzen', () => {
+    const z = anfangsZustand();
+    expect(
+      daten(z, frage('PUT', `/api/benutzer/${ICH_ID}/entwickler`, { entwickler: false })).status
+    ).toBe(409);
+  });
+
   it('eine neue Freigabe in der Matrix zeigt der Mitarbeiterin die App', () => {
     let z = anfangsZustand();
     z = daten(
@@ -414,8 +434,8 @@ describe('die Sicht und die Verwaltung (J55)', () => {
     ).toBe(403);
     expect(daten(z, frage('DELETE', '/api/rueckmeldungen/100')).status).toBe(403);
     expect(daten(z, frage('POST', '/api/freigabe-anfragen/1/bestaetigen', {})).status).toBe(403);
-    expect(
-      daten<{ data: unknown[] }>(z, frage('GET', '/api/werkstatt/suche')).json.data
-    ).toEqual([]);
+    expect(daten<{ data: unknown[] }>(z, frage('GET', '/api/werkstatt/suche')).json.data).toEqual(
+      []
+    );
   });
 });

@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { relative, join } from 'node:path';
-import { ALLE_SAETZE, ALLE_TEXTE, SRC } from './hilfen/sichtbareTexte';
+import { ALLE_SAETZE, ALLE_TEXTE, DEMO_FEHLERTEXTE, SRC } from './hilfen/sichtbareTexte';
 import { uebersetzeText, uebersetzen } from '../lib/sprache/uebersetzen';
 import { WOERTER } from '../lib/sprache/woerterbuch';
 import { suchtext } from '../lib/sprache/suchtext';
@@ -27,6 +27,13 @@ const TECHNISCH =
 const KENNUNG = /^(current|new|confirm|freigabe-|-feld-|bei)$/;
 
 describe('Übersetzungen', () => {
+  it('jeder Fehlertext der gespielten Antworten der Demo hat eine englische Fassung', () => {
+    const fehlt = DEMO_FEHLERTEXTE()
+      .filter(f => !(f.text in WOERTER) && uebersetzeText(f.text) === null)
+      .map(f => `${relative(WURZEL, f.datei)}:${f.zeile}  ${f.text}`);
+    expect(fehlt, 'fehlende Fehlertexte (woerterbuch.shell.ts ergänzen)').toEqual([]);
+  });
+
   it('jeder sichtbare Text der Quellen hat eine englische Fassung', () => {
     const fehlt = new Map<string, string>();
     for (const f of ALLE_TEXTE()) {

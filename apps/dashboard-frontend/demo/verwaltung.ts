@@ -34,10 +34,6 @@ export function benutzername(vorname: string, nachname: string): string {
   return `${klein(vorname)[0] ?? 'x'}.${klein(nachname)}`;
 }
 
-export function istAdmin(sicht: Sicht): boolean {
-  return sicht === 'admin';
-}
-
 /** Die angemeldete Person der Sicht. */
 export function sichtId(sicht: Sicht): number {
   return sicht === 'admin' ? ICH_ID : MITARBEIT_ID;
@@ -79,8 +75,12 @@ function benutzer(k: DemoKonto, sprache: Sprache) {
 
 /** Die Rechte der angemeldeten Person: aus ihrem Konto, nicht aus dem Schalter allein. */
 export function rechteVon(z: DemoZustand): { verwaltung: boolean; entwickler: boolean } {
+  // Die Rechte stehen im Konto der Person, deren Sicht läuft (J55): was die
+  // Verwaltung dort schaltet, greift, sobald man zu ihr wechselt. Das eigene
+  // Konto der Admin-Sicht lässt sich nicht herabsetzen (siehe unten).
   if (z.sicht === 'admin') return { verwaltung: true, entwickler: true };
-  return { verwaltung: false, entwickler: false };
+  const k = z.konten.find(x => x.id === sichtId(z.sicht));
+  return { verwaltung: k?.verwaltung === true, entwickler: k?.entwickler === true };
 }
 
 function stand(app: DemoApp, welcher: 'live' | 'test') {
@@ -191,11 +191,11 @@ export function verwaltungApi(
     /^\/api\/apps\/(?!meine$|reihenfolge$)[a-z0-9-]+(\/|$)/.test(pfad);
   if (!verwaltungsweg) return null;
   if (/^\/api\/apps\/[a-z0-9-]+\/schalten$/.test(pfad)) {
-    return z.sicht === 'admin'
+    return rechteVon(z).entwickler
       ? null
       : [fehler(403, 'FORBIDDEN', 'Das Schalten gehört der Werkstatt.'), z];
   }
-  if (!istAdmin(z.sicht)) {
+  if (!rechteVon(z).verwaltung) {
     return [
       fehler(
         403,
@@ -272,6 +272,7 @@ export function verwaltungApi(
       return aendern({ verwaltung: koerper.verwaltung === true });
     }
     if (methode === 'PUT' && was === 'entwickler') {
+      if (eigen) return [fehler(409, 'CONFLICT', 'Das eigene Recht lässt sich nicht ändern.'), z];
       return aendern({ entwickler: koerper.entwickler === true });
     }
     if (methode === 'PUT' && was === 'aktiv') {
