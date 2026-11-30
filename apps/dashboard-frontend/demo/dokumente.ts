@@ -8,7 +8,7 @@
  * Erzeugt wird im Service Worker beim Öffnen, nicht beim Bau: so passt die
  * Datei zu dem, was der Besucher geändert oder eben angelegt hat.
  */
-import { txt, type AppKennung, type Eintrag } from './bestand';
+import { positionenLesen, txt, type AppKennung, type Eintrag } from './bestand';
 import {
   FIRMA,
   ansprech,
@@ -267,15 +267,26 @@ function angebotPdf(e: Eintrag, sp: Sprache): Seite {
     [oberflaeche, 0.13, 'm²', 38],
     [W(sp, 'Lieferung und Montage vor Ort', 'Delivery and installation on site'), 0.22, 'h', 68],
   ];
-  const zeilen = posten.map(([was, anteil, einheit, preis]) => {
-    const menge = Math.max(1, Math.round((betrag * anteil) / preis));
-    return { was, einheit, preis, menge, wert: menge * preis };
-  });
+  const eigene = positionenLesen(f.positionen);
+  const zeilen = eigene.length
+    ? eigene.map(p => ({
+        was: p.text,
+        einheit: '',
+        preis: p.preis,
+        menge: p.menge,
+        wert: p.menge * p.preis,
+      }))
+    : posten.map(([was, anteil, einheit, preis]) => {
+        const menge = Math.max(1, Math.round((betrag * anteil) / preis));
+        return { was, einheit, preis, menge, wert: menge * preis };
+      });
   // Die Montage ist pauschal: sie nimmt, was bis zum Betrag fehlt, und
   // Menge mal Preis stimmt in jeder Zeile auf den Cent (Prüfer J55).
-  const letzte = zeilen[zeilen.length - 1]!;
-  letzte.wert = betrag - zeilen.slice(0, -1).reduce((x, z) => x + z.wert, 0);
-  letzte.einheit = 'psch';
+  if (!eigene.length) {
+    const letzte = zeilen[zeilen.length - 1]!;
+    letzte.wert = betrag - zeilen.slice(0, -1).reduce((x, z) => x + z.wert, 0);
+    letzte.einheit = 'psch';
+  }
   const zahlText = (n: number, stellen = 0) =>
     n.toLocaleString(sp === 'en' ? 'en-GB' : 'de-DE', {
       minimumFractionDigits: stellen,
@@ -295,7 +306,7 @@ function angebotPdf(e: Eintrag, sp: Sprache): Seite {
       z.was,
       z.einheit === 'psch'
         ? W(sp, '1 pauschal', '1 lump sum')
-        : `${zahlText(z.menge)} ${z.einheit} × ${zahlText(z.preis, 2)} €`,
+        : `${zahlText(z.menge, Number.isInteger(z.menge) ? 0 : 2)}${z.einheit ? ` ${z.einheit}` : ''} × ${zahlText(z.preis, 2)} €`,
       euro(z.wert, sp),
     ])
   );

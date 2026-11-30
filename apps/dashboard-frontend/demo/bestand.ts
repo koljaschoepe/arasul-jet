@@ -1324,3 +1324,64 @@ export const NACH_FREIGABE: Partial<Record<AppKennung, { ja: string; nein: strin
   pruefprotokolle: { ja: 'freigegeben', nein: 'nacharbeit' },
   urlaub: { ja: 'genehmigt', nein: 'abgelehnt' },
 };
+
+// ── Positionen eines Angebots (J61) ─────────────────────────────────────────
+
+/** Eine Zeile eines Angebots: Leistung, Menge, Einzelpreis netto. */
+export interface Position {
+  text: string;
+  menge: number;
+  preis: number;
+}
+
+/** Die Summe aus Menge mal Preis, auf den Cent gerundet. */
+export const positionenSumme = (p: Position[]): number =>
+  Math.round(p.reduce((s, x) => s + x.menge * x.preis, 0) * 100) / 100;
+
+/** Positionen aus dem Feld `positionen` (JSON-Text); leer, wenn es keine gibt. */
+export function positionenLesen(w: Wert | undefined): Position[] {
+  if (typeof w !== 'string' || !w.startsWith('[')) return [];
+  try {
+    const roh = JSON.parse(w) as Partial<Position>[];
+    return roh
+      .filter(
+        x => typeof x.text === 'string' && Number.isFinite(x.menge) && Number.isFinite(x.preis)
+      )
+      .map(x => ({ text: x.text!, menge: Number(x.menge), preis: Number(x.preis) }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Die Positionen eines Angebots: die eingegebenen, sonst drei aus dem Betrag
+ * abgeleitete (Beispieldaten kennen nur den Betrag). Die letzte ist
+ * pauschal und gleicht auf den Betrag aus.
+ */
+export function positionenVon(felder: Record<string, Wert>, englisch: boolean): Position[] {
+  const echt = positionenLesen(felder.positionen);
+  if (echt.length) return echt;
+  const betrag = Number(felder.betrag) || 0;
+  const arbeit = Math.max(1, Math.round((betrag * 0.12) / 86));
+  const material = Math.max(1, Math.round((betrag * 0.53) / 4.6));
+  const rest = Math.round((betrag - arbeit * 86 - material * 4.6) * 100) / 100;
+  return [
+    {
+      text: englisch ? 'Design and shop drawings (h)' : 'Konstruktion und Werkstattzeichnungen (h)',
+      menge: arbeit,
+      preis: 86,
+    },
+    {
+      text: englisch ? 'Material and fabrication (kg)' : 'Material und Fertigung im Werk (kg)',
+      menge: material,
+      preis: 4.6,
+    },
+    {
+      text: englisch
+        ? 'Finish, delivery and installation (lump sum)'
+        : 'Oberfläche, Lieferung und Montage (pauschal)',
+      menge: 1,
+      preis: rest,
+    },
+  ];
+}

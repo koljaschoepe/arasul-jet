@@ -1,6 +1,6 @@
 # Demo ohne Gerät
 
-> Stand: 30.11.2026, J46, J51, J54, J55, J58 und J62 (M7). Das echte Frontend dieses Repos als
+> Stand: 30.11.2026, J46, J51, J54, J55, J58, J61 und J62 (M7). Das echte Frontend dieses Repos als
 > statischer Bau mit gespielten Antworten statt Backend, kostenlos gehostet.
 > Einstieg für Fremde ohne Gerät, verlinkt von der Website.
 > Adresse: <https://arasul-demo.vercel.app> (Vercel-Projekt `arasul-demo`,
@@ -80,6 +80,18 @@ nicht. „Neu“ kommt über das Plus der Schale: die App öffnet mit `?neu=1` b
 Formular, danach leuchtet die Karte im Board auf. Das Formular prüft
 Pflichtfelder und fachliche Regeln (gültig bis nach dem Datum, Resturlaub,
 Bestellnummer).
+
+**Angebote mit Positionen** (J61): „Neu“ legt ein Angebot an wie im Fenster der
+Website: Kunde aus der Liste, Betreff, mindestens eine Position mit Leistung,
+Menge und Einzelpreis (zwei stehen bereit), darunter die laufende Summe netto,
+Datum und Fälligkeit (gültig bis). Der Betrag folgt der Summe. Im Datensatz
+zeigt der Reiter _Positionen_ die Tabelle mit Summe; Beispielangebote ohne
+eingegebene Positionen zeigen drei, aus dem Betrag abgeleitet
+(`positionenVon` in `bestand.ts`). Die PDF übernimmt die Positionen. Lieferungen
+bleiben bei Artikel und Menge: eine Lieferung hat einen Artikel, Positionen
+wären dort erfunden. Zahlen und Beträge stehen in der Schrift der Oberfläche
+(ziffernbreit), nicht in Monospace. Am Handy (bis 768 px) haben Rückmelde-Icon,
+Schalter und Knöpfe mindestens 44 px im Kasten selbst (`index.css`).
 
 **Stammdaten** (J55): Kunden, Lieferanten, Maschinen und Personen als Reiter,
 je Liste mit Suche und Sortierung, je Satz eine Einzelansicht mit drei

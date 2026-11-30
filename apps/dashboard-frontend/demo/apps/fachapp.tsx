@@ -45,9 +45,25 @@ import {
   type BoardKarte,
   type BoardStufe,
 } from '@marken';
-import { Ban, Download, FileText, Pencil, Printer, Trash2, type LucideIcon } from '@marken/symbole';
-import type { AppKennung, Eintrag, Wert } from '../bestand';
-import { AUS_STAENDE, FREIGABE_STAND, NACH_FREIGABE, STAENDE } from '../bestand';
+import {
+  Ban,
+  Download,
+  FileText,
+  Pencil,
+  Plus,
+  Printer,
+  Trash2,
+  type LucideIcon,
+} from '@marken/symbole';
+import type { AppKennung, Eintrag, Position, Wert } from '../bestand';
+import {
+  AUS_STAENDE,
+  FREIGABE_STAND,
+  NACH_FREIGABE,
+  positionenSumme,
+  positionenVon,
+  STAENDE,
+} from '../bestand';
 import { name, PERSONEN } from '../firma';
 import { Auswertung, type AuswertungDef } from './auswertung';
 import { Druck } from './druck';
@@ -57,6 +73,7 @@ import {
   csvLaden,
   dateiAdresse,
   heuteIso,
+  euro,
   pdfAdresse,
   SPRACHE,
   stammLaden,
@@ -65,6 +82,7 @@ import {
   tagAus,
   tx,
   wann,
+  zahl,
   type Sprache,
   type StammArt,
 } from './gemeinsam';
@@ -82,7 +100,7 @@ export interface Ctx {
 export interface FeldDef {
   key: string;
   titel: string;
-  art: 'text' | 'textlang' | 'zahl' | 'datum' | 'auswahl';
+  art: 'text' | 'textlang' | 'zahl' | 'datum' | 'auswahl' | 'positionen';
   optionen?: [string, string][];
   pflicht?: boolean;
   hinweis?: string;
@@ -199,7 +217,8 @@ export function StammLink({
   );
 }
 
-const MONO = { fontFamily: 'var(--font-mono)', fontSize: '0.92em' } as const;
+// Zahlen und Kennungen in der Schrift der Oberfläche (J61): ziffernbreit, nicht Monospace klein.
+const MONO = { fontVariantNumeric: 'tabular-nums' } as const;
 export const Mono = ({ children }: { children: ReactNode }) => <span style={MONO}>{children}</span>;
 
 // ── Stufen ──────────────────────────────────────────────────────────────────
@@ -799,7 +818,7 @@ function druckFertig(setzen: (x: null) => void): () => void {
 
 // ── Datensatz ───────────────────────────────────────────────────────────────
 
-type DsReiter = 'daten' | 'anhaenge' | 'notizen';
+type DsReiter = 'daten' | 'positionen' | 'anhaenge' | 'notizen';
 
 /** Die Namen, die man in einer Notiz mit @ erwähnen kann. */
 const PERSONEN_NAMEN = PERSONEN.map(p => name(p.id));
@@ -884,11 +903,24 @@ function Datensatz({
   const felder = def
     .felder(ctx)
     .filter(
-      f => x.felder[f.key] !== null && x.felder[f.key] !== undefined && x.felder[f.key] !== ''
+      f =>
+        f.art !== 'positionen' &&
+        x.felder[f.key] !== null &&
+        x.felder[f.key] !== undefined &&
+        x.felder[f.key] !== ''
     );
 
   const bereiche: { id: DsReiter; titel: string; zahl?: number }[] = [
     { id: 'daten', titel: t('Daten', 'Details') },
+    ...(def.felder(ctx).some(f => f.art === 'positionen')
+      ? [
+          {
+            id: 'positionen' as const,
+            titel: t('Positionen', 'Line items'),
+            zahl: positionenVon(x.felder, SPRACHE === 'en').length,
+          },
+        ]
+      : []),
     { id: 'anhaenge', titel: t('Anhänge', 'Attachments'), zahl: x.dateien.length },
     { id: 'notizen', titel: t('Notizen', 'Notes'), zahl: notizen.length },
   ];
@@ -1023,6 +1055,9 @@ function Datensatz({
                 )}
               </dl>
             )}
+            {bereich === 'positionen' && (
+              <PositionenTabelle positionen={positionenVon(x.felder, SPRACHE === 'en')} />
+            )}
             {bereich === 'anhaenge' && (
               <Anhaenge
                 kennzeichen="fa-anhaenge"
@@ -1128,6 +1163,20 @@ function Eingabe({
     }
     return aus;
   });
+  const hatPositionen = felder.some(f => f.art === 'positionen');
+  const [zeilen, setZeilen] = useState<ZeileEingabe[]>(() => {
+    if (!hatPositionen) return [];
+    const quelle = e ? e.felder : {};
+    const vorhanden = e ? positionenVon(quelle, SPRACHE === 'en') : [];
+    const aus = vorhanden.map(p => ({
+      text: p.text,
+      menge: String(p.menge).replace('.', ','),
+      preis: String(p.preis).replace('.', ','),
+    }));
+    // Beim Anlegen stehen zwei leere Positionen bereit.
+    while (aus.length < 2) aus.push({ text: '', menge: '1', preis: '' });
+    return aus;
+  });
   const [fehler, setFehler] = useState<Record<string, string>>({});
   const [laeuft, setLaeuft] = useState(false);
 
@@ -1135,6 +1184,13 @@ function Eingabe({
     const aus: Record<string, Wert> = {};
     for (const f of felder) {
       const roh = werte[f.key]?.trim() ?? '';
+      if (f.art === 'positionen') {
+        const voll = zeilen.filter(z => z.text.trim() || z.preis.trim()).map(zeileLesen);
+        aus.positionen = voll.length ? JSON.stringify(voll) : null;
+        // Der Betrag folgt der Summe der Positionen.
+        aus.betrag = voll.length ? positionenSumme(voll) : null;
+        continue;
+      }
       if (f.art === 'zahl')
         aus[f.key] = roh === '' ? null : Number(roh.replace(/\./g, '').replace(',', '.'));
       else if (f.art === 'auswahl' && /^\d+$/.test(roh) && f.optionen?.some(([k]) => k === roh))
@@ -1150,6 +1206,22 @@ function Eingabe({
   const pruefen = (f: Record<string, Wert>): Record<string, string> => {
     const aus: Record<string, string> = {};
     for (const d of felder) {
+      if (d.art === 'positionen') {
+        const voll = zeilen.filter(z => z.text.trim() || z.preis.trim());
+        if (!voll.length)
+          aus.positionen = t('Mindestens eine Position.', 'At least one line item.');
+        else if (
+          voll.some(z => {
+            const p = zeileLesen(z);
+            return !p.text.trim() || !(p.menge > 0) || !Number.isFinite(p.preis) || p.preis < 0;
+          })
+        )
+          aus.positionen = t(
+            'Jede Position braucht Leistung, Menge und Preis.',
+            'Each line item needs a description, quantity and price.'
+          );
+        continue;
+      }
       const w = f[d.key];
       if (d.pflicht && (w === null || w === ''))
         aus[d.key] = t('Bitte ausfüllen.', 'Please fill in.');
@@ -1209,6 +1281,16 @@ function Eingabe({
         >
           {felder.map(f => {
             const kennung = `feld-${f.key}`;
+            if (f.art === 'positionen')
+              return (
+                <PositionenEingabe
+                  key={f.key}
+                  titel={f.titel}
+                  zeilen={zeilen}
+                  setZeilen={setZeilen}
+                  fehler={fehler[f.key]}
+                />
+              );
             const gemeinsam = {
               id: kennung,
               value: werte[f.key] ?? '',
@@ -1258,6 +1340,123 @@ function Eingabe({
         </Formular>
       </div>
     </Dialogform>
+  );
+}
+
+interface ZeileEingabe {
+  text: string;
+  menge: string;
+  preis: string;
+}
+
+const zahlAus = (roh: string): number => Number(roh.trim().replace(/\./g, '').replace(',', '.'));
+const zeileLesen = (z: ZeileEingabe): Position => ({
+  text: z.text.trim(),
+  menge: zahlAus(z.menge),
+  preis: zahlAus(z.preis),
+});
+
+/** Positionen im Formular: Leistung, Menge, Einzelpreis; die Summe rechnet mit. */
+function PositionenEingabe({
+  titel,
+  zeilen,
+  setZeilen,
+  fehler,
+}: {
+  titel: string;
+  zeilen: ZeileEingabe[];
+  setZeilen: (z: ZeileEingabe[]) => void;
+  fehler?: string;
+}) {
+  const aendern = (i: number, teil: Partial<ZeileEingabe>) =>
+    setZeilen(zeilen.map((z, j) => (j === i ? { ...z, ...teil } : z)));
+  const summe = positionenSumme(
+    zeilen.map(zeileLesen).filter(p => Number.isFinite(p.menge) && Number.isFinite(p.preis))
+  );
+  return (
+    <fieldset className="fa-pos" data-testid="fa-positionen">
+      <legend>{`${titel} *`}</legend>
+      {zeilen.map((z, i) => (
+        <div className="fa-pos-zeile" key={i} data-testid="fa-position">
+          <input
+            aria-label={t(`Position ${i + 1}, Leistung`, `Line ${i + 1}, description`)}
+            placeholder={t('Leistung', 'Description')}
+            value={z.text}
+            onChange={ev => aendern(i, { text: ev.target.value })}
+          />
+          <input
+            aria-label={t(`Position ${i + 1}, Menge`, `Line ${i + 1}, quantity`)}
+            placeholder={t('Menge', 'Qty')}
+            inputMode="decimal"
+            value={z.menge}
+            onChange={ev => aendern(i, { menge: ev.target.value })}
+          />
+          <input
+            aria-label={t(`Position ${i + 1}, Preis in Euro`, `Line ${i + 1}, price in euros`)}
+            placeholder={t('Preis €', 'Price €')}
+            inputMode="decimal"
+            value={z.preis}
+            onChange={ev => aendern(i, { preis: ev.target.value })}
+          />
+          <button
+            type="button"
+            className="fa-pos-weg"
+            aria-label={t(`Position ${i + 1} entfernen`, `Remove line ${i + 1}`)}
+            disabled={zeilen.length <= 1}
+            onClick={() => setZeilen(zeilen.filter((_, j) => j !== i))}
+          >
+            <Icon symbol={Trash2} />
+          </button>
+        </div>
+      ))}
+      <div className="fa-pos-fuss">
+        <button
+          type="button"
+          className="fa-link"
+          onClick={() => setZeilen([...zeilen, { text: '', menge: '1', preis: '' }])}
+          data-testid="fa-pos-neu"
+        >
+          <Icon symbol={Plus} />
+          {t('Position hinzufügen', 'Add line item')}
+        </button>
+        <span className="fa-pos-summe" data-testid="fa-pos-summe">
+          {t('Summe netto', 'Net total')} <strong>{euro(summe, true)}</strong>
+        </span>
+      </div>
+      {fehler && <span className="fa-fehler">{fehler}</span>}
+    </fieldset>
+  );
+}
+
+/** Die Positionen eines Datensatzes als Tabelle mit Summe. */
+function PositionenTabelle({ positionen }: { positionen: Position[] }) {
+  return (
+    <table className="fa-pos-tabelle" data-testid="fa-pos-tabelle">
+      <thead>
+        <tr>
+          <th>{t('Leistung', 'Description')}</th>
+          <th>{t('Menge', 'Qty')}</th>
+          <th>{t('Preis', 'Price')}</th>
+          <th>{t('Summe', 'Total')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {positionen.map((p, i) => (
+          <tr key={i}>
+            <td>{p.text}</td>
+            <td>{zahl(p.menge, Number.isInteger(p.menge) ? 0 : 2)}</td>
+            <td>{euro(p.preis, true)}</td>
+            <td>{euro(p.menge * p.preis, true)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th colSpan={3}>{t('Summe netto', 'Net total')}</th>
+          <td>{euro(positionenSumme(positionen), true)}</td>
+        </tr>
+      </tfoot>
+    </table>
   );
 }
 

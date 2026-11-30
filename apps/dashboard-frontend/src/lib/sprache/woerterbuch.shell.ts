@@ -1549,6 +1549,8 @@ export const WOERTER_SHELL: Record<string, string> = {
   Menü: 'Menu',
   'Menü: alle Apps und Seiten': 'Menu: all apps and pages',
   'Neu aus jeder App': 'New from any app',
+  'Menü schließen': 'Close menu',
+  'Neu aus jeder App schließen': 'Close new from any app',
   'Zurück zur Startseite': 'Back to home',
   'Fassung: Test. Zu Live wechseln': 'Version: test. Switch to live',
   'Fassung: Live. Zu Test wechseln': 'Version: live. Switch to test',
