@@ -1223,7 +1223,9 @@ export function anfangsBestand(jetzt = Date.now()): Bestand {
     }
   // Ein paar Notizen mit @ (J61): die Fach-App zeigt sie im Reiter „Notizen“.
   for (const [app, liste] of Object.entries(b) as [AppKennung, Eintrag[]][]) {
-    const offen = liste.filter(e => e.stand === STAENDE[app][0]![0] || e.stand === FREIGABE_STAND[app]);
+    const offen = liste.filter(
+      e => e.stand === STAENDE[app][0]![0] || e.stand === FREIGABE_STAND[app]
+    );
     offen.slice(0, 3).forEach((e, i) => {
       const [wer, text] = NOTIZEN[(i + app.length) % NOTIZEN.length]!;
       const zuletzt = Date.parse(e.verlauf[e.verlauf.length - 1]?.am ?? e.angelegt_am);

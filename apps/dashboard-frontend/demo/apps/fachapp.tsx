@@ -45,15 +45,7 @@ import {
   type BoardKarte,
   type BoardStufe,
 } from '@marken';
-import {
-  Ban,
-  Download,
-  FileText,
-  Pencil,
-  Printer,
-  Trash2,
-  type LucideIcon,
-} from '@marken/symbole';
+import { Ban, Download, FileText, Pencil, Printer, Trash2, type LucideIcon } from '@marken/symbole';
 import type { AppKennung, Eintrag, Wert } from '../bestand';
 import { AUS_STAENDE, FREIGABE_STAND, NACH_FREIGABE, STAENDE } from '../bestand';
 import { name, PERSONEN } from '../firma';
@@ -381,7 +373,16 @@ function FachApp({ def }: { def: AppDef }) {
   const [toast, setToast] = useState<Toast>(null);
   const [aufgeklappt, setAufgeklappt] = useState<Set<string>>(() => new Set());
   const [hervor, setHervor] = useState<string | null>(null);
-  const [darfPruefen] = useState(darfPruefenAusAdresse);
+  const [darfPruefen, setDarfPruefen] = useState(darfPruefenAusAdresse);
+  // J55: wer prüfen darf, folgt der Sicht der Demo (Admin ja, Mitarbeiterin nein).
+  useEffect(() => {
+    void fetch('/api/auth/me', { cache: 'no-store' })
+      .then(r => r.json())
+      .then((j: { user?: { role?: string } }) => {
+        if (j.user?.role === 'mitarbeiter') setDarfPruefen(false);
+      })
+      .catch(() => undefined);
+  }, []);
   const uhr = useRef<number | undefined>(undefined);
   const leuchten = useRef<number | undefined>(undefined);
   const ctx: Ctx = useMemo(
@@ -530,7 +531,8 @@ function FachApp({ def }: { def: AppDef }) {
         e,
         nach: stufe.id,
         titel: t(`${e.nr} nach ${name}`, `${e.nr} to ${name}`),
-        frage: schritt?.mitGrund?.replace(/\s*\((freiwillig|optional)\)$/, '') ??
+        frage:
+          schritt?.mitGrund?.replace(/\s*\((freiwillig|optional)\)$/, '') ??
           t('Was ist der Grund?', 'What is the reason?'),
         pflicht: true,
       });
@@ -881,7 +883,9 @@ function Datensatz({
 
   const felder = def
     .felder(ctx)
-    .filter(f => x.felder[f.key] !== null && x.felder[f.key] !== undefined && x.felder[f.key] !== '');
+    .filter(
+      f => x.felder[f.key] !== null && x.felder[f.key] !== undefined && x.felder[f.key] !== ''
+    );
 
   const bereiche: { id: DsReiter; titel: string; zahl?: number }[] = [
     { id: 'daten', titel: t('Daten', 'Details') },
@@ -959,7 +963,12 @@ function Datensatz({
                   symbol={<Icon symbol={FileText} />}
                   beschriftung={t('Als PDF ansehen', 'View as PDF')}
                   onClick={() =>
-                    setDatei({ id: 'pdf', name: `${x.nr}.pdf`, art: 'pdf', adresse: pdfAdresse(x.id) })
+                    setDatei({
+                      id: 'pdf',
+                      name: `${x.nr}.pdf`,
+                      art: 'pdf',
+                      adresse: pdfAdresse(x.id),
+                    })
                   }
                   data-testid="fa-pdf"
                 />
