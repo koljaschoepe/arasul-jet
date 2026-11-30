@@ -73,11 +73,18 @@ interface Zug {
   art: string;
   x0: number;
   y0: number;
-  /** Rollstand von Board und Fenster beim Greifen. */
-  sl0: number;
-  sy0: number;
   aktiv: boolean;
   timer?: ReturnType<typeof setTimeout>;
+  /** Die Karte im Board; ihr Platz bleibt frei, waehrend die Kopie schwebt. */
+  knoten?: HTMLElement;
+}
+
+/** Wo die Karte beim Greifen stand, im Fenster gemessen. */
+interface Griff {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
 }
 
 export function Board({
@@ -99,10 +106,13 @@ export function Board({
   const [gleitet, setGleitet] = useState<string | null>(null);
   const [ziel, setZiel] = useState<string | null>(null);
   const [versatz, setVersatz] = useState({ x: 0, y: 0 });
+  const [griff, setGriff] = useState<Griff | null>(null);
   /** Nach einem Zug folgt ein Klick; der oeffnet nichts. */
   const jungerZug = useRef(false);
 
   const gezogen = zieht ? karten.find(k => k.id === zieht) : undefined;
+  /** Die Karte, deren Kopie gerade schwebt oder zurueckgleitet. */
+  const schwebt = karten.find(k => k.id === (zieht ?? gleitet));
   const gesperrt = (karte: BoardKarte | undefined, stufe: BoardStufe): boolean =>
     Boolean(stufe.blass) || Boolean(karte && darfNach && !darfNach(karte, stufe));
 
@@ -120,16 +130,16 @@ export function Board({
   }, []);
 
   /**
-   * Die Stufe unter dem Zeiger. Die gezogene Karte liegt selbst unter ihm und
-   * gehoert noch zu ihrer alten Stufe; sie wird uebersprungen.
+   * Die Stufe unter dem Zeiger. Die schwebende Kopie liegt selbst unter ihm
+   * (ohne Zeiger-Ereignisse, also meist gar nicht in der Liste); sie wird
+   * uebersprungen.
    */
   const stufeUnter = (x: number, y: number): string | null => {
     const unter = document.elementsFromPoint
       ? document.elementsFromPoint(x, y)
       : [document.elementFromPoint(x, y)];
     for (const knoten of unter) {
-      if (!knoten || (knoten as HTMLElement).closest?.('[data-zieht="true"].ara-board__karte'))
-        continue;
+      if (!knoten || (knoten as HTMLElement).closest?.('.ara-board__kopie')) continue;
       const el = (knoten as HTMLElement).closest?.<HTMLElement>('[data-stufe]');
       if (el && wurzel.current?.contains(el)) return el.dataset.stufe ?? null;
       if (el) return null;
@@ -139,6 +149,12 @@ export function Board({
 
   const aktivieren = (z: Zug, knoten: HTMLElement) => {
     z.aktiv = true;
+    z.knoten = knoten;
+    // Gezogen wird eine Kopie, die fest im Fenster schwebt: das Board rollt
+    // waagrecht und schnitte eine Karte darin am Rand ab.
+    const r = knoten.getBoundingClientRect();
+    setGriff({ left: r.left, top: r.top, width: r.width, height: r.height });
+    setVersatz({ x: 0, y: 0 });
     setZieht(z.id);
     setGleitet(null);
     knoten.setPointerCapture?.(z.pointerId);
@@ -152,8 +168,6 @@ export function Board({
       art: e.pointerType,
       x0: e.clientX,
       y0: e.clientY,
-      sl0: wurzel.current?.scrollLeft ?? 0,
-      sy0: window.scrollY,
       aktiv: false,
     };
     zug.current = z;
@@ -193,9 +207,7 @@ export function Board({
       return;
     }
     mitrollen(e.clientX, e.clientY);
-    const sl = (wurzel.current?.scrollLeft ?? 0) - z.sl0;
-    const sy = window.scrollY - z.sy0;
-    setVersatz({ x: dx + sl, y: dy + sy });
+    setVersatz({ x: dx, y: dy });
     setZiel(stufeUnter(e.clientX, e.clientY));
   };
 
@@ -216,9 +228,15 @@ export function Board({
       beiVerschieben(karte, stufe);
       return;
     }
-    // Nirgends angenommen: die Karte gleitet an ihren Platz zurueck.
+    // Nirgends angenommen: die Kopie gleitet an den Platz der Karte zurueck,
+    // dorthin, wo sie jetzt steht (das Board kann inzwischen gerollt sein).
     setGleitet(karte.id);
-    requestAnimationFrame(() => setVersatz({ x: 0, y: 0 }));
+    const ort = z.knoten?.getBoundingClientRect();
+    requestAnimationFrame(() =>
+      setVersatz(v =>
+        ort && griff ? { x: ort.left - griff.left, y: ort.top - griff.top } : { x: v.x, y: v.y }
+      )
+    );
     setTimeout(() => setGleitet(g => (g === karte.id ? null : g)), GLEITEN_MS + 40);
   };
 
@@ -275,14 +293,8 @@ export function Board({
                     type="button"
                     className="ara-board__karte"
                     data-karte={karte.id}
-                    data-zieht={zieht === karte.id ? 'true' : undefined}
-                    data-gleitet={gleitet === karte.id ? 'true' : undefined}
+                    data-platz={verschoben ? 'true' : undefined}
                     data-neu={hervorheben === karte.id ? 'true' : undefined}
-                    style={
-                      verschoben
-                        ? { transform: `translate(${versatz.x}px, ${versatz.y}px)` }
-                        : undefined
-                    }
                     onPointerDown={e => runter(karte, e)}
                     onPointerMove={bewegt}
                     onPointerUp={e => loslassen(karte, e, false)}
@@ -316,6 +328,25 @@ export function Board({
           </section>
         );
       })}
+      {schwebt && griff && (
+        <div
+          className="ara-board__karte ara-board__kopie"
+          aria-hidden="true"
+          data-zieht={zieht ? 'true' : undefined}
+          data-gleitet={gleitet ? 'true' : undefined}
+          style={{
+            left: griff.left,
+            top: griff.top,
+            width: griff.width,
+            height: griff.height,
+            transform: `translate(${versatz.x}px, ${versatz.y}px)`,
+          }}
+        >
+          <span className="ara-board__titel">{schwebt.titel}</span>
+          <span className="ara-board__nummer">{schwebt.nummer}</span>
+          {schwebt.etikett && <span className="ara-board__etikett">{schwebt.etikett}</span>}
+        </div>
+      )}
     </div>
   );
 }

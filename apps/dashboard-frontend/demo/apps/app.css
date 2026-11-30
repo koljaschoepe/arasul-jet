@@ -173,25 +173,26 @@
 .fa-felder {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 16px;
 }
+/* Daten als Liste: Bezeichnung links, Wert rechts, eine feine Linie
+   dazwischen (Klickentwurf 7, Datensatz). */
 .fa-felder div {
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
 }
 .fa-felder dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .fa-felder dd {
-  margin: 1px 0 0;
+  margin: 0;
   font-size: 13px;
   overflow-wrap: anywhere;
-}
-@media (max-width: 420px) {
-  .fa-felder {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 

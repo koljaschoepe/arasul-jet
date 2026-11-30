@@ -342,10 +342,11 @@
  * 6.1.0: die Fach-App nach einem Muster. Das `Board` sperrt beim
  * Ziehen jede Stufe, die `darfNach` verneint (die Spalte hinter der Freigabe
  * fuer Nicht-Pruefende), sie steht dann blass und nimmt nichts an; eine
- * Karte, die nirgends angenommen wird, gleitet zurueck. Am Rand rollt das
+ * Karte, die nirgends angenommen wird, gleitet zurueck; gezogen wird eine
+ * Kopie, die fest im Fenster ueber allem schwebt. Am Rand rollt das
  * Board mit, ein Finger rollt die Seite nicht, solange er zieht. Stufen
  * kennen `aus` (neben dem Ablauf, leiser) und `mehr`, Karten leuchten mit
- * `hervorheben` auf; am Rechner Spalten von 212 bis 280 px, am Handy eine
+ * `hervorheben` auf; am Rechner Spalten von 176 bis 280 px, am Handy eine
  * Karte mit getoenten Zwischenueberschriften. Die `Stufenleiste` nimmt
  * `aktuell` unter 0 mit `aus`. Neu, alle auf reinem CSS und im Buendel:
  * `Kennzahlzeile`, `Datensatzkopf`, `Anhaenge` und `Notizen` (mit @), dazu

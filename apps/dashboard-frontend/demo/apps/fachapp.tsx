@@ -46,13 +46,12 @@ import {
   type BoardStufe,
 } from '@marken';
 import {
+  Ban,
   Download,
   FileText,
   Pencil,
-  Plus,
   Printer,
   Trash2,
-  X,
   type LucideIcon,
 } from '@marken/symbole';
 import type { AppKennung, Eintrag, Wert } from '../bestand';
@@ -592,6 +591,8 @@ function FachApp({ def }: { def: AppDef }) {
       <Kopf
         titel={def.titel}
         beschreibung={eng ? undefined : satz}
+        // „Neu“ kommt über das Plus der Schale (`?neu=1`), nicht über ein
+        // zweites Plus hier (Klickentwurf 7 und 8, Prüfer J61).
         werkzeuge={
           <>
             <Werkzeug
@@ -599,12 +600,6 @@ function FachApp({ def }: { def: AppDef }) {
               beschriftung={t('Als CSV exportieren', 'Export as CSV')}
               onClick={exportieren}
               data-testid="fa-export"
-            />
-            <Werkzeug
-              symbol={<Icon symbol={Plus} />}
-              beschriftung={def.neuText}
-              onClick={() => setFormular({ e: null })}
-              data-testid="fa-neu"
             />
           </>
         }
@@ -902,7 +897,7 @@ function Datensatz({
           {t('Freigeben', 'Approve')}
         </Hauptkapsel>
         <Werkzeug
-          symbol={<Icon symbol={X} />}
+          symbol={<Icon symbol={Ban} />}
           beschriftung={t('Ablehnen', 'Decline')}
           onClick={() => ablehnen(x)}
           data-testid="fa-ablehnen"

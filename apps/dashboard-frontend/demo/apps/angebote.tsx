@@ -95,7 +95,7 @@ const def: AppDef = {
       : []),
     {
       key: 'bearbeiter',
-      titel: t('Bearbeitet von', 'Prepared by'),
+      titel: t('Zuständig', 'Responsible'),
       art: 'auswahl',
       pflicht: true,
       optionen: PERSONEN.filter(p => ['vertrieb', 'gf'].includes(p.abteilung)).map(p => [

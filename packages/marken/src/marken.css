@@ -1689,14 +1689,14 @@ button.ara-karte:focus-visible {
 }
 
 /* --- Board ---------------------------------------------------------------------
-   Am Rechner Spalten (212 bis 280 px, so viele wie Stufen), am Handy eine
+   Am Rechner Spalten (176 bis 280 px, so viele wie Stufen; sechs passen in 1120 px), am Handy eine
    Karte mit den Stufen als getoenter Zwischenueberschrift und den Datensaetzen
    als Zeilen (6.1.0, Klickentwurf 7 und 8). Eine Stufe neben dem Ablauf
    (`aus`) steht leiser, eine gesperrte blass. */
 .ara-board {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--ara-board-spalten, 4), minmax(212px, 280px));
+  grid-template-columns: repeat(var(--ara-board-spalten, 4), minmax(176px, 280px));
   align-items: stretch;
   gap: 12px;
   overflow-x: auto;
@@ -1784,6 +1784,22 @@ button.ara-karte:focus-visible {
   z-index: 5;
   transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* Beim Ziehen bleibt der Platz der Karte leise stehen, eine Kopie schwebt
+   fest im Fenster ueber allem: das Board rollt waagrecht und schnitte eine
+   Karte darin am Rand ab. */
+.ara-board__karte[data-platz='true'] {
+  opacity: 0.35;
+}
+.ara-board__karte.ara-board__kopie {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  pointer-events: none;
+  cursor: grabbing;
+  box-shadow:
+    0 0 0 1px var(--ara-kante),
+    var(--ara-schatten-hoch);
+}
 .ara-board__karte[data-neu='true'] {
   animation: ara-board-neu 1.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -1800,6 +1816,8 @@ button.ara-karte:focus-visible {
   font-weight: 500;
   line-height: 1.35;
   overflow-wrap: break-word;
+  -webkit-hyphens: auto;
+  hyphens: auto;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }

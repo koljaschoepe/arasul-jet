@@ -276,6 +276,22 @@ async function rahmenVon(seite, app, mit = '') {
  * Browser, der Finger über die Berührung des Geräts (CDP), mit 400 ms Halten
  * wie ein Mensch. `mitten` läuft, während die Karte über dem Ziel hängt.
  */
+/** Der Rahmen einer App, in dem das Formular „Neu“ offen steht (nach `?neu=1`). */
+async function formularRahmen(seite, app) {
+  for (let i = 0; i < 40; i += 1) {
+    for (const f of seite.frames().filter(x => pfadVon(x.url()).startsWith(`/apps/${app}/`)))
+      if (
+        await f
+          .getByTestId('fa-formular')
+          .isVisible()
+          .catch(() => false)
+      )
+        return f;
+    await warte(250);
+  }
+  throw new Error(`${app}: „Neu“ öffnet kein Formular`);
+}
+
 /** Der Kopf einer Stufe: dorthin wird gezogen, am Rechner wie am Handy. */
 const kopf = (rahmen, stufe) => rahmen.locator(`[data-stufe="${stufe}"] .ara-board__kopf`);
 
@@ -442,7 +458,7 @@ async function weg(browser, basis, sprache, breite) {
   const finger = breite < 900;
   for (const app of FACH_APPS) {
     await geheZu(seite, `/workspace/app/${app}`);
-    const rahmen = await rahmenVon(seite, app);
+    let rahmen = await rahmenVon(seite, app);
     await warte(500);
     const kz = await rahmen
       .getByTestId('fa-kennzahlen')
@@ -525,8 +541,15 @@ async function weg(browser, basis, sprache, breite) {
     await warte(400);
     await bild(seite, `${wo.replace(' ', '-')}-3-${app}-gezogen`);
 
-    // Anlegen: die Karte leuchtet im Board auf.
-    await rahmen.getByTestId('fa-neu').first().click();
+    // Anlegen über das Plus der Schale („Neu aus jeder App“; am Rechner im
+    // Dock, am Handy oben rechts): die App öffnet mit `?neu=1` beim Formular,
+    // danach leuchtet die Karte im Board auf.
+    await seite.getByTestId(finger ? 'schale-plus' : 'dock-plus').click();
+    await seite
+      .getByTestId('neu-popup')
+      .getByRole('button', { name: await rahmen.locator('h1').first().innerText() })
+      .click();
+    rahmen = await formularRahmen(seite, app);
     await rahmen.getByTestId('fa-formular').waitFor();
     await formularFuellen(rahmen, app);
     await rahmen.getByTestId('fa-speichern').click();
@@ -664,18 +687,9 @@ async function weg(browser, basis, sprache, breite) {
   // Das Plus der Schale: „Neu“ öffnet die App gleich mit dem Formular.
   await geheZu(seite, `/workspace/app/wartungsplan?ziel=${encodeURIComponent('/?neu=1')}`);
   // Die App nimmt `neu` gleich wieder aus ihrer Adresse: gesucht wird das Formular.
-  let formularDa = false;
-  for (let i = 0; i < 40 && !formularDa; i += 1) {
-    for (const f of seite.frames().filter(x => pfadVon(x.url()).startsWith('/apps/wartungsplan/')))
-      if (
-        await f
-          .getByTestId('fa-formular')
-          .isVisible()
-          .catch(() => false)
-      )
-        formularDa = true;
-    if (!formularDa) await warte(250);
-  }
+  const formularDa = await formularRahmen(seite, 'wartungsplan')
+    .then(() => true)
+    .catch(() => false);
   if (!formularDa) rot(`${wo}: ?neu=1 öffnet kein Formular`);
   else gruen(`${wo}: ?neu=1 öffnet „Neu“`);
   await seite.keyboard.press('Escape');
