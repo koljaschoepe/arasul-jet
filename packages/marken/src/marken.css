@@ -2418,3 +2418,10 @@ button.ara-stufen__knopf {
 .ara-meldung[data-rueckgaengig='true'] > .ara-linie {
   color: var(--ara-akzent);
 }
+
+/* Am Handy ohne Tastenkürzel: das „esc“ nimmt dem Platzhalter den Platz. */
+@media (max-width: 768px), (pointer: coarse) {
+  .ara-popup__kuerzel {
+    display: none;
+  }
+}

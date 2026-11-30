@@ -896,3 +896,20 @@
 .fa-pos-tabelle tfoot td {
   font-weight: 600;
 }
+
+.fa-pos-zeile input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--ara-kante, var(--border));
+  border-radius: var(--ara-rundung-sm, 8px);
+  background-color: var(--ara-flaeche, var(--background));
+  color: var(--ara-text, var(--foreground));
+  font: inherit;
+}
+.fa-pos-zeile input:focus-visible {
+  border-color: var(--ara-akzent, var(--ring));
+  outline: 2px solid var(--ara-akzent, var(--ring));
+  outline-offset: 1px;
+}

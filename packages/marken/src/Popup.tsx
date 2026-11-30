@@ -48,6 +48,16 @@ export function Popup({
 
   /** Pfeil hoch und runter springen von Eintrag zu Eintrag, das Feld inklusive. */
   const aufTaste = (e: KeyboardEvent<HTMLDivElement>) => {
+    // Enter im Suchfeld wählt den ersten Treffer: wer „Verwaltung“ tippt und
+    // Enter drückt, landet auf der Seite, statt dass nichts geschieht.
+    if (e.key === 'Enter' && e.target === feld.current) {
+      const erster = flaeche.current?.querySelector<HTMLElement>('.ara-popup__eintrag');
+      if (erster) {
+        e.preventDefault();
+        erster.click();
+      }
+      return;
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const liste = [
       ...(flaeche.current?.querySelectorAll<HTMLElement>('input, .ara-popup__eintrag') ?? []),

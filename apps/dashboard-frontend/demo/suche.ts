@@ -93,8 +93,8 @@ function heu(app: AppKennung, e: Eintrag): string {
   return glatt(teile.join(' '));
 }
 
-function standTextDe(app: AppKennung, stand: string): string {
-  return STAENDE[app].find(([k]) => k === stand)?.[1].de ?? stand;
+function standTextDe(app: AppKennung, stand: string, sprache: Sprache = 'de'): string {
+  return STAENDE[app].find(([k]) => k === stand)?.[1][sprache] ?? stand;
 }
 
 function nachFach(app: AppKennung, z: DemoZustand, q: string, sprache: Sprache): SuchTreffer[] {
@@ -116,7 +116,7 @@ function nachFach(app: AppKennung, z: DemoZustand, q: string, sprache: Sprache):
     alle.sort((x, y) => Number(glatt(y).includes(q)) - Number(glatt(x).includes(q)));
     treffer.push({
       titel: titel || e.nr,
-      unterzeile: [e.nr, standTextDe(app, e.stand), ...alle].join(' · '),
+      unterzeile: [e.nr, standTextDe(app, e.stand, sprache), ...alle].join(' · '),
       art,
       pfad: `/?eintrag=${e.id}`,
     });

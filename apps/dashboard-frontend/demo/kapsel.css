@@ -344,11 +344,11 @@ body[data-demo] {
 }
 .demo-im-menue .demo-sprache {
   justify-self: start;
-  height: 44px;
+  height: 48px;
   margin: 2px 8px;
 }
 .demo-im-menue .demo-sprache button {
-  height: 40px;
+  height: 44px;
   min-width: 56px;
   font-size: 13px;
 }
@@ -374,6 +374,7 @@ body[data-demo] {
   gap: 8px;
   max-width: 480px;
   margin-top: 24px;
+  margin-bottom: 24px;
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 12px;

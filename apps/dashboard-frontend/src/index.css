@@ -362,6 +362,31 @@
     }
   }
 
+  /* Am Handy mindestens 44 px im Kasten selbst, nicht nur als Trefferfläche
+     darüber (J61): Rückmelde-Icon, Schalter, Knöpfe in Listen. Der Schalter
+     bleibt 36 x 20 sichtbar; der Rand ist durchsichtig und trägt die Höhe. */
+  @media (max-width: 768px) {
+    [data-slot='button'],
+    [data-slot='sidebar-trigger'],
+    button[data-treffer-selbst] {
+      min-height: var(--touch-target-min);
+      min-width: var(--touch-target-min);
+    }
+    button:not([role='checkbox']):not([role='radio']):not([role='switch']) {
+      min-width: var(--touch-target-min);
+    }
+    /* `!important`: die Größen des Schalters kommen aus Utilities derselben Ebene. */
+    [data-slot='switch'] {
+      box-sizing: content-box !important;
+      width: 36px !important;
+      height: 20px !important;
+      border: solid transparent !important;
+      border-width: 12px 4px !important;
+      border-radius: 14px / 22px !important;
+      background-clip: padding-box !important;
+    }
+  }
+
   @media (max-width: 768px) {
     button:not([role='checkbox']):not([role='radio']):not([role='switch']):not(
         [data-treffer-selbst]
