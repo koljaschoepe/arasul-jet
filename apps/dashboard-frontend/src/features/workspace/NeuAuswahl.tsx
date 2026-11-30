@@ -18,7 +18,7 @@ const schluessel = (person: number | undefined) => `arasul-neu-zuletzt:${person 
  * steht im Browser und nicht am Gerät: es ist eine Abkürzung, kein Datum,
  * und ein anderer Rechner fängt eben ohne an.
  */
-export function zuletztAngelegt(person: number | undefined): string[] {
+function zuletztAngelegt(person: number | undefined): string[] {
   try {
     const roh = window.localStorage.getItem(schluessel(person));
     const liste: unknown = roh ? JSON.parse(roh) : [];
@@ -41,7 +41,7 @@ function merken(person: number | undefined, appId: string): void {
  * Zuerst, wo die Person zuletzt angelegt hat; dann die jüngsten Apps (nach
  * `seit`), ohne Datum hinten in der Ordnung des Geräts.
  */
-export function nachZuletzt(apps: LeistenApp[], zuletzt: string[]): LeistenApp[] {
+function nachZuletzt(apps: LeistenApp[], zuletzt: string[]): LeistenApp[] {
   const rang = (a: LeistenApp) => {
     const i = zuletzt.indexOf(a.id);
     return i < 0 ? Infinity : i;
