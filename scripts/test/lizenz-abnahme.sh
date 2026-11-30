@@ -32,7 +32,7 @@
 # Lizenz danach wieder weg (J32, 23.09.2026).
 #
 # Am Orin darf `urlaubsantrag` weg, wenn ein Platz fuer den Nachweis fehlt
-# (Entscheidung Kolja vom 30.08.2026); `angebot` und `beispielapp` bleiben.
+# (Entscheidung des Inhabers vom 30.08.2026); `angebot` und `beispielapp` bleiben.
 #
 # AUFGERAEUMT WIRD IMMER, auch wenn eine Pruefung mittendrin faellt: beide
 # Proben mitsamt ihren Dateien weg, der Wegwerf-Schluessel widerrufen. Eine

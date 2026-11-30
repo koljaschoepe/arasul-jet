@@ -164,7 +164,7 @@ ohne Bezug zu einer Phase oder Abnahme findet, hat eine Idee gefunden, keine
 Aufgabe.
 
 **Die acht Abnahmen** (A1 bis A8) haben am 26.08.2026 die sieben Verkaufs-Gates
-ersetzt; G5 Recht bleibt bei Kolja außerhalb der Abnahmen. Ihr Stand steht in
+ersetzt; G5 Recht bleibt beim Inhaber außerhalb der Abnahmen. Ihr Stand steht in
 `#roadmap-meta` von [`docs/plans/ROADMAP.html`](docs/plans/ROADMAP.html), alle
 `open`, und wird aus einer Messung gesetzt, nie von Hand; der Überordner liest
 ihn mit `roadmap-build.py`. Achtung: der Themenspeicher auf derselben Seite

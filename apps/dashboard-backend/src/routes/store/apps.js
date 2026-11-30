@@ -355,7 +355,7 @@ router.put(
  *
  * DIE UEBERSCHREIBUNG LANDET IN `flow_settings` UND NICHT IN DER DATEI. Die
  * Datei kommt mit jedem Paket neu; eine Aenderung darin waere beim naechsten
- * App-Update weg. So ueberlebt sie es (Entscheidung Kolja vom 27.08.2026).
+ * App-Update weg. So ueberlebt sie es (Entscheidung des Inhabers vom 27.08.2026).
  *
  * OHNE `stand`: die Entscheidung gilt dem Flow, nicht der Fassung, mit der
  * jemand gerade testet. Wer im Teststand einstellte und im Livestand nicht,

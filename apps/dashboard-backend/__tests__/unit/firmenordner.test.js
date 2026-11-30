@@ -1479,7 +1479,7 @@ describe('Die Adressen des Firmenordners (J34, 27.09.2026)', () => {
 
   it('nennt keinen Namen, der nicht im Zertifikat des Geraets steht', () => {
     firmenordnerAn();
-    for (const fremd of ['arasul.tail746d9b.ts.net', '203.0.113.7', 'localhost', 'boese.example']) {
+    for (const fremd of ['arasul.tail-beispiel.ts.net', '203.0.113.7', 'localhost', 'boese.example']) {
       expect(dienst.adressenFuer(fremd)[0]).toBe('https://arasul:8443');
     }
   });

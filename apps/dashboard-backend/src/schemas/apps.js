@@ -116,7 +116,7 @@ const Frontend = z
  * Bis C4 musste das Image fertig am Geraet liegen; das Kit baute es dort ueber
  * SSH und `app.json` nannte nur seinen Namen. Der Deploy-Endpunkt nimmt statt
  * dessen ein Paket mit dem Quelltext, und das Geraet baut selbst -- „Paket nur
- * mit Dockerfile, Bau am Geraet, keine Image-Tars" (Entscheidung Kolja vom
+ * mit Dockerfile, Bau am Geraet, keine Image-Tars" (Entscheidung des Inhabers vom
  * 27.08.2026).
  *
  * Der Grund ist nicht Bequemlichkeit: ein Image-Tar ist ein fertiges
@@ -173,7 +173,7 @@ const Backend = z
  * Das Standardmodell steht im Kopf jeder Flow-Datei (`modell:`). Der
  * Administrator am Geraet darf es ueberschreiben, und seine Ueberschreibung
  * liegt in `flow_settings` und NICHT in der Datei -- sonst waere sie beim
- * naechsten Update weg (Entscheidung Kolja vom 27.08.2026).
+ * naechsten Update weg (Entscheidung des Inhabers vom 27.08.2026).
  */
 const Flows = z
   .object({

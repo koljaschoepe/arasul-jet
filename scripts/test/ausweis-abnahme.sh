@@ -284,7 +284,7 @@ fi
 # Und die Gegenprobe an der WIRKLICHEN App, um die es geht: das `app.json` von
 # `belege` 0.3.0 aus PR 11 der Werkstatt, gegen das Schema, das DIESES Geraet
 # ausgibt. Ohne es einzuspielen -- der Teststand von belege traegt am Orin
-# Koljas Daten, und der Deploy gehoert dem Menschen, der ihn macht.
+# die Daten des Inhabers, und der Deploy gehoert dem Menschen, der ihn macht.
 # ARASUL_BELEGE_MANIFEST zeigt auf die Datei; ohne sie wird die Probe genannt
 # und uebersprungen, statt still zu fehlen.
 BELEGE_MANIFEST="${ARASUL_BELEGE_MANIFEST:-}"

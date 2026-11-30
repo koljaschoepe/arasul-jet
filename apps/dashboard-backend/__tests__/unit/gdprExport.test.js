@@ -31,7 +31,7 @@ jest.mock('../../src/utils/auditLog', () => ({ logSecurityEvent: jest.fn() }));
 
 jest.mock('../../src/middleware/auth', () => ({
   requireAuth: (req, res, next) => {
-    req.user = { id: 42, username: 'kolja', role: 'admin' };
+    req.user = { id: 42, username: 'inhaber', role: 'admin' };
     next();
   },
   requireRole: () => (req, res, next) => next(),

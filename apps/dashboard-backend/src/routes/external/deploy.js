@@ -11,7 +11,7 @@
  *   DELETE /apps/:id              App weg, samt Volumes, nach Rueckfrage
  *
  * WARUM HIER UND NICHT UNTER `/api/apps`: der Aufrufer ist kein Mensch mit
- * einer Sitzung, sondern ein Programm mit einem Schluessel (Entscheidung Kolja
+ * einer Sitzung, sondern ein Programm mit einem Schluessel (Entscheidung des Inhabers
  * vom 27.08.2026). `/api/apps` verlangt ein Cookie und einen CSRF-Kopf, und
  * beides gibt es in einem Kit-Lauf nicht; `/api/v1/external` ist genau der
  * Bereich, der mit `X-API-Key` arbeitet.

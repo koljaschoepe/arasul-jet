@@ -80,13 +80,13 @@ Fallen.
 
 | Aufgabe                                 | Warum sie offen ist                                            |
 | --------------------------------------- | -------------------------------------------------------------- |
-| E2                                      | Umbau am Herzstück des Chats, liegt als Entscheidung bei Kolja |
-| G2, G3 (Plan-Aufgaben, nicht die Gates) | brauchen Koljas Repository und einen Zugangsschlüssel          |
+| E2                                      | Umbau am Herzstück des Chats, liegt als Entscheidung beim Inhaber |
+| G2, G3 (Plan-Aufgaben, nicht die Gates) | brauchen des Inhabers Repository und einen Zugangsschlüssel          |
 | G5 (Plan-Aufgabe: Vektorsuche)          | verlangt die Rücknahme einer Architekturentscheidung           |
 | H2, I1                                  | brauchen einen Erstnutzer mit Stoppuhr                         |
 | H3                                      | hängt an `ara-kit`                                             |
 | K2, zweite Hälfte                       | die Roadmap-Seite liegt im Steuer-Repo                         |
-| D9 Positivpfad                          | braucht Koljas eigenen API-Schlüssel. **Wird nie erfragt.**    |
+| D9 Positivpfad                          | braucht des Inhabers eigenen API-Schlüssel. **Wird nie erfragt.**    |
 
 ## Der Takt je Phase
 
@@ -111,7 +111,7 @@ bash scripts/test/dauerlauf-bericht.sh         # G7-Stand
 
 ## Die Notbremse
 
-Kolja greift während des Laufs nicht ein, deshalb hält der Lauf sich selbst an.
+Der Inhaber greift während des Laufs nicht ein, deshalb hält der Lauf sich selbst an.
 
 1. **Dreimal rot in derselben Abnahme, auch an wechselnden Stellen: Phase
    beenden.** Der Zusatz ist wichtig. Am 24.08.2026 war dieselbe Abnahme zweimal

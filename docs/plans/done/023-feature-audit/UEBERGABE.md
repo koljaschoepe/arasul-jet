@@ -192,7 +192,7 @@ docker exec postgres-db psql -U arasul -d arasul_db -c \
 ### Welche Pflichtprüfungen vor einem unbeaufsichtigten Lauf?
 
 `arasul-jet` hat weder Branch-Schutz noch Rulesets, und `deploy.yml` rollt jeden
-Push nach `main` auf den Orin. Das ist **Koljas ausdrückliche Entscheidung** und
+Push nach `main` auf den Orin. Das ist **des Inhabers ausdrückliche Entscheidung** und
 bleibt seine. Wenn ein Lauf ohne Aufsicht täglich mergt, ändert sich aber der
 Preis eines Fehlers, und dann wären drei Prüfungen Pflicht:
 
@@ -295,7 +295,7 @@ nicht zurück.
 
 ---
 
-## 3. Was bei Kolja liegt, nicht bei der nächsten Sitzung
+## 3. Was beim Inhaber liegt, nicht bei der nächsten Sitzung
 
 **Neu am 24.08.2026, mit Frist: der Tailscale-Schlüssel des Arbeitsgeräts läuft
 am 22.11.2026 ab.** Danach bricht der Fernwartungszugang. Abschalten lässt sich
@@ -323,8 +323,8 @@ der Kunde Modelle nachladen kann (23.08.2026).
 
 | Aufgabe                                 | Blockiert durch                                     |
 | --------------------------------------- | --------------------------------------------------- |
-| G2, G3 (Plan-Aufgaben, nicht die Gates) | Koljas Repository und ein PAT                       |
-| D9 Positivpfad                          | Koljas eigener API-Schlüssel. **Wird nie erfragt.** |
+| G2, G3 (Plan-Aufgaben, nicht die Gates) | des Inhabers Repository und ein PAT                       |
+| D9 Positivpfad                          | des Inhabers eigener API-Schlüssel. **Wird nie erfragt.** |
 | H2, I1                                  | ein Erstnutzer mit Stoppuhr                         |
 | H3                                      | `ara-kit`                                           |
 | K2, zweite Hälfte                       | `roadmap/ROADMAP.html` liegt im Steuer-Repo         |

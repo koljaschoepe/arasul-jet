@@ -47,7 +47,7 @@ ERLAUBT="${ARASUL_ERLAUBTE_ZIELE:-}"
 # hier auch `searxng`, die Websuche der Flows; sie ist ausgebaut.)
 #
 # `embedding-service` steht seit dem 23.08.2026 hier, und zwar als
-# ENTSCHEIDUNG von Kolja, nicht als Nachlaessigkeit: der Dienst laedt seine
+# ENTSCHEIDUNG des Inhabers, nicht als Nachlaessigkeit: der Dienst laedt seine
 # Modelle von huggingface.co, und genau das soll er duerfen. Der Kunde soll
 # neue Modelle selbst nachladen koennen, auch wenn sein Geraet nie wieder eine
 # Software-Aktualisierung sieht. Ein Geraet, das keine Modelle mehr bekommt,

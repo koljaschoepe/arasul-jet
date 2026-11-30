@@ -200,7 +200,7 @@ function alsPem(roh) {
   return entpackt;
 }
 
-// Bitwarden ueber `geheim` (Koljas Werkzeug, liest den Tresor). Leer, wenn
+// Bitwarden ueber `geheim` (das Werkzeug des Inhabers, liest den Tresor). Leer, wenn
 // `geheim` fehlt oder der Eintrag nicht da ist -- dann der Schluesselbund.
 function ausBitwarden() {
   try {

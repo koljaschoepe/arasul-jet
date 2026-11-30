@@ -22,7 +22,7 @@ let mockRolle = 'admin';
 jest.mock('../../src/middleware/auth', () => ({
   optionalAuth: (req, res, next) => next(),
   requireAuth: (req, res, next) => {
-    req.user = { id: 1, username: 'kolja', role: mockRolle };
+    req.user = { id: 1, username: 'inhaber', role: mockRolle };
     next();
   },
   requireRole:
@@ -111,7 +111,7 @@ test('reicht Stufe, Modelloption und Ausloeser durch', async () => {
     stufe: 'auslieferung',
     bestaetigung: 'arasul',
     modelleLoeschen: true,
-    ausgeloestVon: 'kolja',
+    ausgeloestVon: 'inhaber',
   });
 });
 

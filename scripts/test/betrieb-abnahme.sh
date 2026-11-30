@@ -146,7 +146,7 @@ pruefe 'Das Geraet sichert wirklich' "$(ja_wenn "$SICHERT" True)" \
   "letzte: $(rumpf | feld data.letzteSicherung.zeitpunkt), Alter $(rumpf | feld data.letzteSicherung.alterStunden) h"
 
 # Die Kopie AUSSERHALB. Sie ist in dieser Phase ausdruecklich NICHT gemessen
-# (Entscheidung Kolja, 27.08.2026: erst spaeter), aber sie muss schon jetzt
+# (Entscheidung des Inhabers, 27.08.2026: erst spaeter), aber sie muss schon jetzt
 # lesbar sein -- und leer, wenn es keine gibt. Genau das wird hier geprueft:
 # dass die Frage eine Antwort hat, nicht dass die Antwort "ja" lautet.
 AUSSEN=$(rumpf | feld data.ausserhalb.vorhanden)

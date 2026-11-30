@@ -228,7 +228,7 @@ ruf "$TOK" POST /api/freigaben "{\"app_id\":\"$APP\",\"benutzer_id\":$ID_M2}"
 F2=$CODE
 pruefe 'Die App ist beiden freigegeben' "$([[ "$F1$F2" =~ ^(20[01]){2}$ ]] && echo ja || echo nein)" "$F1 $F2"
 # J36: der Administrator sieht weiter alles, also bekommt auch er die App und
-# damit die Anfragen. Nie das Konto `admin`: das ist Koljas echtes Konto.
+# damit die Anfragen. Nie das Konto `admin`: das ist das echte Konto des Inhabers.
 ID_ADMIN=""
 if [ "$ARASUL_BENUTZER" != admin ]; then
   ruf "$TOK" GET /api/benutzer

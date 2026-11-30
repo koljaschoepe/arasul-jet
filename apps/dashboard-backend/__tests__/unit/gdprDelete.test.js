@@ -33,7 +33,7 @@ jest.mock('../../src/utils/auditLog', () => ({
 
 // requireAuth + requireRole: testweise pass-through, der req.user injiziert.
 jest.mock('../../src/middleware/auth', () => {
-  let mockUser = { id: 42, username: 'kolja', role: 'admin' };
+  let mockUser = { id: 42, username: 'inhaber', role: 'admin' };
   return {
     __setUser: u => {
       mockUser = u;
@@ -109,7 +109,7 @@ describe('DELETE /api/gdpr/me', () => {
     db.transaction.mockReset();
     blacklistAllUserTokens.mockClear();
     auth.invalidateUserCache.mockClear();
-    auth.__setUser({ id: 42, username: 'kolja', role: 'admin' });
+    auth.__setUser({ id: 42, username: 'inhaber', role: 'admin' });
   });
 
   test('verlangt confirmation-Token im Body', async () => {
@@ -237,7 +237,7 @@ describe('DELETE /api/gdpr/me — was wirklich gelöscht wird (Plan 023 J4)', ()
   beforeEach(() => {
     db.query.mockReset();
     db.transaction.mockReset();
-    auth.__setUser({ id: 42, username: 'kolja', role: 'admin' });
+    auth.__setUser({ id: 42, username: 'inhaber', role: 'admin' });
   });
 
   async function loeschen() {

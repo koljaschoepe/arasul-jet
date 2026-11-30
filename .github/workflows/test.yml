@@ -664,7 +664,7 @@ jobs:
       - name: systemd-Einheiten (zeigen auf das Geraet, das sie starten)
         run: bash scripts/test/systemd-einheiten.sh
 
-      # 02.10.2026 (J37): Koljas Sicherung fiel fuenf Tage still aus, weil eine
+      # 02.10.2026 (J37): die Sicherung des Inhabers fiel fuenf Tage still aus, weil eine
       # Neuinstallation einen neuen Schluessel erzeugte und niemand den alten
       # hatte. Der Wiederherstellungscode, die Frage des Werksresets danach und
       # das Einhaengen des Sicherungs-Datentraegers (udev, nur USB, nie

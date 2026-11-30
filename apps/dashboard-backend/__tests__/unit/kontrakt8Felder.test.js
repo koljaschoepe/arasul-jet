@@ -87,7 +87,7 @@ describe('arten, ausloeser, stufen je Flow', () => {
     [{ stufen: [{ name: 'Pruefung' }] }, /Stufenname/],
     [{ stufen: [{ name: 'a' }, { name: 'a' }] }, /zweimal/],
     [{ stufen: [{ name: 'a', frist_minuten: 0 }] }, /frist_minuten/],
-    [{ stufen: [{ name: 'a', person: 'kolja' }] }, /Unrecognized key/],
+    [{ stufen: [{ name: 'a', person: 'inhaber' }] }, /Unrecognized key/],
   ])('weist %j ab', (felder, muster) => {
     expect(grund(FlowDefinition.safeParse({ ...FLOW, ...felder }))).toMatch(muster);
   });

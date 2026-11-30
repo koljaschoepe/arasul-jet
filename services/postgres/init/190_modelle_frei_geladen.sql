@@ -6,7 +6,7 @@
 -- Das war richtig, solange der Katalog eine Zusage ueber gemessene Modelle
 -- sein sollte. Kunden und Partner wollen aber waehlen: ein Kunde fragte am
 -- 25.09.2026 nach der KI, am 26.09.2026 ist zugesagt, dass weitere offene
--- Modelle ladbar sind (Kolja: "das soll wirklich komplett offen sein"). Die
+-- Modelle ladbar sind (der Inhaber: "das soll wirklich komplett offen sein"). Die
 -- Umkehr gilt fuer den KATALOG, nicht fuer die Vorgabe: der Standard bleibt
 -- ein gemessenes Modell, und jedes andere traegt die Kennzeichnung
 -- "ungemessen" (`jetson_tested = false`, die Spalte gibt es seit 011).

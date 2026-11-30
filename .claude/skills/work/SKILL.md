@@ -133,7 +133,7 @@ So: **a plan phase is the merge unit, not a task.**
 The plan's §6 defines what to verify; drive it for real:
 
 - Reachability: device via Tailscale — `https://100.121.244.80/` (cert SAN
-  matches the IP; MagicDNS `arasul.tail746d9b.ts.net`; LAN IP may be dead).
+  matches the IP; MagicDNS `arasul.tail-beispiel.ts.net`; LAN IP may be dead).
   SSH: `ssh arasul@100.121.244.80`, repo at `/home/arasul/arasul/arasul-jet`.
 - Health: `docker compose -p arasul-platform ps` — all affected services
   healthy; scan the service logs for new errors.

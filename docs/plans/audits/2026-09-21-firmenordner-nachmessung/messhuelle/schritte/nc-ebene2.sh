@@ -1,5 +1,5 @@
 # Mac. Probe 4 (Nextcloud): ben mit nur einem Ordner der Ebene 2 (Arbeitsbaum/experiments/010-firmenordner).
-# Teamordner-ACL ist der einzige Weg, der auch "nach unten" einschraenkt; Kolja hat am 21.09.2026
+# Teamordner-ACL ist der einzige Weg, der auch "nach unten" einschraenkt; der Inhaber hat am 21.09.2026
 # entschieden, dass Rechte nur vergeben werden. Gemessen wird deshalb erst, ob es mit REINEM VERGEBEN
 # geht (wurzel gesperrt, Blatt frei), dann was es kostet, die Kette darueber lesbar zu machen.
 . "$(dirname "$0")/../mac.sh"

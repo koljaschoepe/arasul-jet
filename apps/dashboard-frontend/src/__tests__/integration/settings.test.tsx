@@ -121,8 +121,8 @@ describe('Settings integration', () => {
           connected: true,
           ip: '100.121.244.80',
           hostname: 'arasul',
-          dnsName: 'arasul.tail746d9b.ts.net',
-          tailnet: 'tail746d9b.ts.net',
+          dnsName: 'arasul.tail-beispiel.ts.net',
+          tailnet: 'tail-beispiel.ts.net',
           version: '1.102.2',
           peers: [],
         },
@@ -188,7 +188,7 @@ describe('Settings integration', () => {
     expect(screen.queryByTestId('lizenz-fingerabdruck')).not.toBeInTheDocument();
 
     expect(await screen.findByTestId('fernzugriff-adresse')).toHaveTextContent(
-      'https://arasul.tail746d9b.ts.net'
+      'https://arasul.tail-beispiel.ts.net'
     );
     expect(screen.getByTestId('fernzugriff-schalter')).toHaveAttribute('aria-checked', 'true');
     // Technik (IP, Tailnet) nur aufgeklappt.

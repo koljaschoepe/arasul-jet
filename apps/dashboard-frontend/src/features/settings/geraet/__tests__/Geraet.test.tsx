@@ -48,8 +48,8 @@ const VERBUNDEN = {
   connected: true,
   ip: '100.121.244.80',
   hostname: 'arasul',
-  dnsName: 'arasul.tail746d9b.ts.net',
-  tailnet: 'tail746d9b.ts.net',
+  dnsName: 'arasul.tail-beispiel.ts.net',
+  tailnet: 'tail-beispiel.ts.net',
   version: '1.102.2',
   peers: [],
 };
@@ -256,7 +256,7 @@ describe('Fernzugriff', () => {
     antworte({ '/tailscale/status': VERBUNDEN, '/system/network': { mdns: 'arasul.local' } });
     render(<Fernzugriff />, { wrapper: huelle });
     expect(await screen.findByTestId('fernzugriff-adresse')).toHaveTextContent(
-      'https://arasul.tail746d9b.ts.net'
+      'https://arasul.tail-beispiel.ts.net'
     );
     expect(await screen.findByTestId('fernzugriff-firmennetz')).toHaveTextContent(
       'https://arasul.local'

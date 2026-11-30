@@ -8,7 +8,7 @@
  * (Die Rueckfrage `frage_nutzer`, Plan 023 I3, ist am 06.10.2026 gefallen.)
  *
  * Wer entscheidet, sagt dieses Werkzeug nicht. Es nennt keine Person und keine
- * Rolle (Entscheidung Kolja vom 27.08.2026); der Kreis steht in `app_members`.
+ * Rolle (Entscheidung des Inhabers vom 27.08.2026); der Kreis steht in `app_members`.
  */
 
 const BaseTool = require('../../../tools/baseTool');

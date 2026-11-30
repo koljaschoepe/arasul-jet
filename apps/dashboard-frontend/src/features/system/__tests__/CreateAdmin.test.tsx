@@ -65,7 +65,7 @@ describe('CreateAdmin', () => {
     const knopf = screen.getByRole('button', { name: /konto anlegen/i });
     expect(knopf).toBeDisabled();
 
-    await user.type(screen.getByLabelText(/^benutzername$/i), 'kolja');
+    await user.type(screen.getByLabelText(/^benutzername$/i), 'inhaber');
     await user.type(screen.getByLabelText(/^passwort$/i), 'geheimgeheim');
     expect(knopf).toBeDisabled();
 
@@ -74,13 +74,13 @@ describe('CreateAdmin', () => {
   });
 
   test('legt das Konto an und reicht Token und Nutzer weiter', async () => {
-    const antwort = { token: 'tok', user: { id: 1, username: 'kolja' } };
+    const antwort = { token: 'tok', user: { id: 1, username: 'inhaber' } };
     mockApi.post.mockResolvedValueOnce(antwort);
 
     const user = userEvent.setup();
     render(<CreateAdmin onCreated={onCreated} />);
 
-    await user.type(screen.getByLabelText(/^benutzername$/i), 'kolja');
+    await user.type(screen.getByLabelText(/^benutzername$/i), 'inhaber');
     await user.type(screen.getByLabelText(/^passwort$/i), 'geheimgeheim');
     await user.type(screen.getByLabelText(/passwort bestätigen/i), 'geheimgeheim');
     await user.click(screen.getByRole('button', { name: /konto anlegen/i }));
@@ -88,7 +88,7 @@ describe('CreateAdmin', () => {
     await waitFor(() => {
       expect(mockApi.post).toHaveBeenCalledWith(
         '/auth/setup',
-        { username: 'kolja', password: 'geheimgeheim' },
+        { username: 'inhaber', password: 'geheimgeheim' },
         expect.anything()
       );
       expect(localStorage.getItem('arasul_token')).toBe('tok');
@@ -111,7 +111,7 @@ describe('CreateAdmin', () => {
     const user = userEvent.setup();
     render(<CreateAdmin onCreated={onCreated} />);
 
-    await user.type(screen.getByLabelText(/^benutzername$/i), 'kolja');
+    await user.type(screen.getByLabelText(/^benutzername$/i), 'inhaber');
     await user.type(screen.getByLabelText(/^passwort$/i), 'kurz');
     await user.type(screen.getByLabelText(/passwort bestätigen/i), 'kurz');
     await user.click(screen.getByRole('button', { name: /konto anlegen/i }));
@@ -129,7 +129,7 @@ describe('CreateAdmin', () => {
     const user = userEvent.setup();
     render(<CreateAdmin onCreated={onCreated} />);
 
-    await user.type(screen.getByLabelText(/^benutzername$/i), 'kolja');
+    await user.type(screen.getByLabelText(/^benutzername$/i), 'inhaber');
     await user.type(screen.getByLabelText(/^passwort$/i), 'geheimgeheim');
     await user.type(screen.getByLabelText(/passwort bestätigen/i), 'geheimanders');
     await user.click(screen.getByRole('button', { name: /konto anlegen/i }));

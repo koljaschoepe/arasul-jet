@@ -53,7 +53,7 @@ WURZEL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$WURZEL/scripts/test/anmeldung.sh"
 
 if [ -z "${ARASUL_BENUTZER:-}" ] || [ "${ARASUL_BENUTZER}" = "admin" ]; then
-  echo "Nie als admin: das ist Koljas Konto. ARASUL_BENUTZER=probe-admin und das Passwort aus Bitwarden." >&2
+  echo "Nie als admin: das ist das Konto des Inhabers. ARASUL_BENUTZER=probe-admin und das Passwort aus Bitwarden." >&2
   exit 2
 fi
 

@@ -2,7 +2,7 @@
 # =============================================================================
 # Die Lizenz dieses Geraets, per SSH und ohne Admin-Passwort (Auftrag J35)
 # =============================================================================
-# Wer einem Kunden die Lizenz einspielt -- das Ara-Kit, ein Partner, Kolja --,
+# Wer einem Kunden die Lizenz einspielt -- das Ara-Kit, ein Partner, der Inhaber --,
 # hat am Geraet SSH, aber kein Passwort des Kunden, und das Kit traegt nur
 # einen Schluessel mit `app:deploy`. `POST /api/license/activate` verlangt eine
 # Sitzung als Administrator. Deshalb dieser Weg: er laesst den Backend-Container

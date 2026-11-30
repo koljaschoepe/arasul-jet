@@ -27,7 +27,7 @@
  * (`frontend.verzeichnis`, `backend.bauen.verzeichnis`, `flows.verzeichnis`);
  * wer andere Namen will, schreibt sie dort hinein.
  *
- * KEIN IMAGE-TAR (Entscheidung Kolja vom 27.08.2026). Ein fertiges Image ist
+ * KEIN IMAGE-TAR (Entscheidung des Inhabers vom 27.08.2026). Ein fertiges Image ist
  * ein Dateisystem, das niemand mehr liest, bevor es laeuft, und es ist fuer
  * eine Architektur gebaut -- ein Partner mit einem x86-Laptop haette fuer
  * einen ARM64-Jetson etwas Unbrauchbares geschickt, ohne es zu merken. Ein

@@ -174,7 +174,7 @@ declare -A PATH2SVC=(
 # also unversioniert, und `git reset --hard` fasst Unversioniertes nicht an.
 #
 # So treffen sich die beiden Wege: der Kunde legt ein Artefakt ueber sein
-# Geraet (`install.sh`), Kolja legt einen Commit darueber (dieser Deploy) --
+# Geraet (`install.sh`), der Inhaber legt einen Commit darueber (dieser Deploy) --
 # beide arbeiten in DEMSELBEN Verzeichnis, dem, das Docker nennt. Zwei
 # verschiedene Mechanismen, und das bleibt auch so: ein Deploy je Merge, der
 # den ganzen Bootstrap mit Hardwarepruefung, zwoelf Images und Rauchtest

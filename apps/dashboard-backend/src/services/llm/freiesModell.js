@@ -2,7 +2,7 @@
  * Jedes offene Modell laden (Auftrag modelle-frei-herunterladbar, J4).
  *
  * Seit Phase C8 (27.08.2026) nahm `POST /api/models/download` nur die vier
- * Kennungen der Kurzliste. Kunden und Partner wollen waehlen, und Kolja hat am
+ * Kennungen der Kurzliste. Kunden und Partner wollen waehlen, und der Inhaber hat am
  * 26.09.2026 entschieden: komplett offen. Die Umkehr gilt fuer den KATALOG,
  * nicht fuer die Vorgabe -- der Standard bleibt ein gemessenes Modell, und
  * alles, was nicht in `config/modelle/kurzliste.json` steht, traegt die

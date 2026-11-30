@@ -60,7 +60,7 @@ postgres_data/
 *.pem
 *.key
 # Der private Lizenzschluessel (Auftrag J32): nie im Repo, nie am Geraet. Er
-# liegt allein im macOS-Schluesselbund von Kolja (Konto arasul, Dienst
+# liegt allein im macOS-Schluesselbund vom Inhaber (Konto arasul, Dienst
 # 'Arasul Lizenz privat'). Ausdruecklich, obwohl `*.pem` ihn schon deckt --
 # wer die Regel oben eines Tages lockert, soll hier stehen sehen, warum nicht.
 private_license_key.pem

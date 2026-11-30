@@ -6,7 +6,7 @@
  * Schluessel, die Lizenzdatei (`/arasul/lizenz/`), die machine-id des Hosts
  * und die Datenbank. WARUM NICHT DIE SCHNITTSTELLE: `POST /api/license/activate`
  * verlangt eine Sitzung als Administrator, und wer einem Kunden die Lizenz
- * einspielt -- das Ara-Kit, ein Partner, Kolja -- hat am Geraet SSH, aber kein
+ * einspielt -- das Ara-Kit, ein Partner, der Inhaber -- hat am Geraet SSH, aber kein
  * Passwort des Kunden. Wer SSH hat, ist ohnehin Herr des Geraets; ein zweiter
  * Nachweis davor waere keine Sicherheit, sondern Handarbeit.
  *
