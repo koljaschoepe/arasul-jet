@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { relative, join } from 'node:path';
 import { ALLE_SAETZE, ALLE_TEXTE, SRC } from './hilfen/sichtbareTexte';
-import { uebersetzeText } from '../lib/sprache/uebersetzen';
+import { uebersetzeText, uebersetzen } from '../lib/sprache/uebersetzen';
 import { WOERTER } from '../lib/sprache/woerterbuch';
 import { suchtext } from '../lib/sprache/suchtext';
 
@@ -83,6 +83,25 @@ describe('Übersetzungen', () => {
       Aktionen: 'Actions',
     };
     for (const [de, en] of Object.entries(erwartet)) expect(uebersetzeText(de), de).toBe(en);
+  });
+
+  it('die Werkzeugleiste im Rahmen einer zweisprachigen App heißt englisch (J60)', async () => {
+    // Die Fach-Apps der Demo sind selbst zweisprachig und deshalb ausgenommen;
+    // den Namen ihrer Werkzeugleiste setzt aber der `Kopf` der Bibliothek.
+    const doc = document.implementation.createHTMLDocument('App');
+    doc.body.innerHTML = '<div id="app" data-demo-nicht-uebersetzen></div>';
+    uebersetzen(doc);
+    const app = doc.getElementById('app')!;
+    app.innerHTML =
+      '<header><h1>Quotes</h1><div role="toolbar" aria-label="Aktionen: Quotes">' +
+      '<button aria-label="Neu">+</button></div></header><p>Angebote</p>';
+    await new Promise(r => setTimeout(r, 0));
+    expect(app.querySelector('[role="toolbar"]')?.getAttribute('aria-label')).toBe(
+      'Actions: Quotes'
+    );
+    // Alles andere bleibt, wie die App es schreibt.
+    expect(app.querySelector('p')?.textContent).toBe('Angebote');
+    expect(app.querySelector('button')?.getAttribute('aria-label')).toBe('Neu');
   });
 
   it('die Suche kennt Deutsch und Englisch', () => {

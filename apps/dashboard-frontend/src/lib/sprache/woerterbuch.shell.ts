@@ -513,7 +513,7 @@ export const WOERTER_SHELL: Record<string, string> = {
     'This account has been deactivated. Please contact the administrator.',
   Dokument: 'Document',
   Dokumentanzeige: 'Document viewer',
-  'Dunkel einschalten': 'Switch to dark',
+  'Dunkel einschalten': 'Dark mode',
   'Dunkle Flächen, ruhig am Abend': 'Dark surfaces, easy on the eyes in the evening',
   'E-Mail': 'Email',
   'Ein Abgleich, der mehr bringt, wird abgewiesen. Heben Sie die Grenze in der Spalte „Platz“ an':
@@ -669,7 +669,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Gültig bis': 'Valid until',
   HTTP: 'HTTP',
   'Hauptordner anlegen': 'Create main folder',
-  'Hell einschalten': 'Switch to light',
+  'Hell einschalten': 'Light mode',
   'Hell oder dunkel, wie viel Glas Sie sehen und in welcher Sprache. Gilt für Sie auf jedem Rechner.':
     'Light or dark, how much glass you see and in which language. Applies on every computer you sign in to.',
   'Helle Flächen, dunkle Schrift': 'Light surfaces, dark text',
@@ -1527,4 +1527,11 @@ export const WOERTER_SHELL: Record<string, string> = {
     '” will be restored, with its data and its program, to the snapshot from',
   '„Generate auth key“ wählen, „Reusable“ anhaken, erzeugen':
     'Choose “Generate auth key”, tick “Reusable”, generate',
+  // Klickentwurf 8, Schale am Handy (J60)
+  Menü: 'Menu',
+  'Menü: alle Apps und Seiten': 'Menu: all apps and pages',
+  'Neu aus jeder App': 'New from any app',
+  'Zurück zur Startseite': 'Back to home',
+  'Fassung: Test. Zu Live wechseln': 'Version: test. Switch to live',
+  'Fassung: Live. Zu Test wechseln': 'Version: live. Switch to test',
 };

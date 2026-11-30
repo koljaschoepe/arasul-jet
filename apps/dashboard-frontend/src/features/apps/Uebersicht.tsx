@@ -13,7 +13,7 @@
  */
 import { useEffect, type ReactNode } from 'react';
 import { ArrowDown, Check } from '@marken/symbole';
-import { Button, Checkbox, Karte, Kopf } from '@marken';
+import { Button, Checkbox, Karte, Kopf, useSchmalesFenster } from '@marken';
 import { SkeletonText } from '@/components/ui/Skeleton';
 import { AppSymbol } from '@/components/AppSymbol';
 import { useAuth } from '@/contexts/AuthContext';
@@ -58,6 +58,9 @@ function zurListe() {
  * Entwurf will, dass jede Seite gleich beginnt.
  */
 function StartKopf({ name, offen }: { name: string; offen?: number }) {
+  // Am Handy kein Knopf „N Freigaben warten“ oben (Klickentwurf 8): „Für Sie“
+  // steht gleich darunter, und das Menü nennt die Zahl.
+  const schmal = useSchmalesFenster();
   return (
     <Kopf
       titel={name ? `Guten Tag, ${name}` : 'Guten Tag'}
@@ -74,7 +77,7 @@ function StartKopf({ name, offen }: { name: string; offen?: number }) {
         )
       }
       aktionen={
-        offen !== undefined && offen > 0 ? (
+        !schmal && offen !== undefined && offen > 0 ? (
           <Button variant="solid" onClick={zurListe} data-testid="startband-freigaben">
             <ArrowDown aria-hidden="true" />
             {wartenSatz(offen)}

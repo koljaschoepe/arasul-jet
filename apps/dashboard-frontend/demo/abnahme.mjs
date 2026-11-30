@@ -13,7 +13,8 @@
  *   geöffnet → Werkstatt → geführter Weg (beginnt nicht von selbst)
  *   → Zurücksetzen.
  *
- * Gemessen wird: jeder Schritt sichtbar, kein waagrechter Überlauf (Shell und
+ * Gemessen wird: am Handy Menü und Plus oben, kein Dock, kein Glas-X und
+ * kein „Freigaben warten“ (Klickentwurf 8, J60), am Rechner das Dock; jeder Schritt sichtbar, kein waagrechter Überlauf (Shell und
  * App im Rahmen), keine Anfrage an eine fremde Herkunft, keine Anfrage an
  * `/api/…`, die den Server erreicht (der Service Worker beantwortet alle),
  * kein Fehler in der Konsole, im Englischen kein deutscher Satz in Shell und
@@ -111,6 +112,50 @@ function server() {
 }
 
 // ── Hilfen ──────────────────────────────────────────────────────────────────
+/**
+ * Einen Punkt der Demo wählen: am Rechner aus dem Eintrag „Demo“ im Dock, am
+ * Handy (Klickentwurf 8, kein Dock) aus der Gruppe „Demo“ im Menü-Blatt.
+ * Gibt den Knopf zurück (Zurücksetzen fragt einmal nach).
+ */
+async function demoPunkt(seite, breite, text) {
+  let k;
+  if (breite < 900) {
+    await seite.getByTestId('schale-menue').click();
+    k = seite.locator('[data-testid="menue-demo"] button', { hasText: text });
+  } else {
+    await seite.getByTestId('dock-demo').click();
+    k = seite.locator('.demo-menue button', { hasText: text });
+  }
+  await k.click();
+  return k;
+}
+
+/** Klickentwurf 8: am Handy weder Dock noch Glas-X noch „Freigaben warten“ oben. */
+async function handySchale(seite, breite, wo) {
+  const sichtbar = async sel =>
+    seite
+      .locator(sel)
+      .first()
+      .isVisible()
+      .catch(() => false);
+  if (breite < 900) {
+    for (const [sel, was] of [
+      ['[data-testid="schale-dock"]', 'Dock'],
+      ['[data-testid="demo-x"]', 'Glas-X'],
+      ['[data-testid="startband-freigaben"]', 'Hinweis „Freigaben warten“'],
+    ])
+      if (await sichtbar(sel)) rot(`${wo}: am Handy steht ${was}`);
+    for (const [sel, was] of [
+      ['[data-testid="schale-menue"]', 'Menü oben links'],
+      ['[data-testid="schale-plus"]', 'Plus oben rechts'],
+      ['[data-testid="rueckmeldung-knopf-schale"]', 'Rückmeldung'],
+    ])
+      if (!(await sichtbar(sel))) rot(`${wo}: am Handy fehlt ${was}`);
+  } else if (!(await sichtbar('[data-testid="schale-dock"]'))) {
+    rot(`${wo}: am Rechner fehlt das Dock`);
+  }
+}
+
 /** Der Pfad eines Rahmens; während er lädt, ist seine Adresse leer. */
 const pfadVon = u => {
   try {
@@ -325,6 +370,7 @@ async function weg(browser, basis, sprache, breite) {
   if (!/Miriam/.test(start.text)) rot(`${wo}: angemeldete Person ohne Namen`);
   if (start.lang !== sprache) rot(`${wo}: Sprache ${start.lang} statt ${sprache}`);
   if (start.weg) rot(`${wo}: der geführte Weg beginnt von selbst`);
+  await handySchale(seite, breite, `${wo} Start`);
   if (!(await seite.locator('#fuer-sie').count())) rot(`${wo}: „Für Sie" fehlt`);
   // J55: zwei Diagramme über alle Apps und die Auslastung der Woche.
   await seite
@@ -508,8 +554,7 @@ async function weg(browser, basis, sprache, breite) {
   // Der geführte Weg: nur auf Wunsch, Escape schließt
   await geheZu(seite, '/workspace');
   await seite.getByTestId('demo-uebersicht').waitFor();
-  await seite.getByTestId('dock-demo').click();
-  await seite.locator('.demo-menue button').first().click();
+  await demoPunkt(seite, breite, /kurz zeigen|show me/i);
   await seite.locator('[data-testid="demo-weg"]').waitFor();
   await warte(500);
   await bild(seite, `${wo.replace(' ', '-')}-6-weg`);
@@ -526,9 +571,7 @@ async function weg(browser, basis, sprache, breite) {
 
   // Zurücksetzen stellt den Anfang her (ein Klick fragt, der zweite setzt zurück)
   await geheZu(seite, '/workspace');
-  await seite.getByTestId('dock-demo').click();
-  const k = seite.locator('.demo-menue button', { hasText: /zurücksetzen|reset/i });
-  await k.click();
+  const k = await demoPunkt(seite, breite, /zurücksetzen|reset/i);
   await k.click();
   await seite.waitForURL(/\/workspace$/);
   await seite.getByTestId('demo-uebersicht').waitFor();

@@ -16,6 +16,8 @@ import { SchalenKopf } from './SchalenKopf';
 import { SchalenDock } from './SchalenDock';
 import { Suche } from './Suche';
 import { NeuAuswahl } from './NeuAuswahl';
+import { MenueBlatt } from './MenueBlatt';
+import { useSchmalesFenster } from '@marken';
 import { useWeicherWechsel } from '@/hooks/useWeicherWechsel';
 
 /** Was die Shell von außen braucht: das Abmelden, und sonst nichts. */
@@ -62,7 +64,8 @@ function ausDerAdresse(pathname: string, search: string): Ansicht | null {
  * Die Schale (J60, `gestaltung.md`, Fassung vom 27.11.2026): oben die
  * durchgehende Glasleiste (`SchalenKopf`), darunter die Fläche der Ansicht,
  * unten mittig das schwebende Dock (`SchalenDock`), und über allem die
- * Popup-Suche (`Suche`). Keine Aktivitätsleiste, keine Tab-Leiste, keine
+ * Popup-Suche (`Suche`). Am Handy (Fassung vom 30.11.2026) kein Dock: Menü
+ * oben links (`MenueBlatt`), Plus oben rechts. Keine Aktivitätsleiste, keine Tab-Leiste, keine
  * Spalten, keine Statuszeile. Hell ist der Standard (`useTheme`).
  *
  * Die Ansicht wird in der URL gespiegelt (/workspace/...), in beide
@@ -74,6 +77,7 @@ export default function WorkspaceShell({ onLogout }: ShellHandgriffe) {
   const { user } = useAuth();
   const istAdmin = user?.role === 'admin';
   const istEntwickler = user?.entwickler === true;
+  const schmal = useSchmalesFenster();
   const ansicht = useWorkspaceStore(s => s.ansicht);
   const oeffne = useWorkspaceStore(s => s.oeffne);
   // Die Testfassung einer App trägt den blauen Streifen der Glasleiste.
@@ -136,10 +140,18 @@ export default function WorkspaceShell({ onLogout }: ShellHandgriffe) {
   // Das Dock schwebt ÜBER der Fläche: was unten steht, hält seinen Platz frei.
   // Die Shell nennt ihn als `--ara-leiste-platz` (Dock 56 px, Luft, sicherer
   // Rand); Startseite, Store, Bereichsrahmen und der Rahmen einer App lesen ihn.
+  // Am Handy gibt es kein Dock (Klickentwurf 8): dort bleibt nur Luft über
+  // dem sicheren Rand, Menü und Plus stehen oben in der Leiste.
   return (
     <div
-      className="relative flex h-dvh w-screen flex-col overflow-hidden bg-background text-foreground [--ara-leiste-platz:calc(88px+env(safe-area-inset-bottom))]"
+      className={
+        'relative flex h-dvh w-screen flex-col overflow-hidden bg-background text-foreground ' +
+        (schmal
+          ? '[--ara-leiste-platz:calc(24px+env(safe-area-inset-bottom))]'
+          : '[--ara-leiste-platz:calc(88px+env(safe-area-inset-bottom))]')
+      }
       data-testid="workspace-shell"
+      data-schmal={schmal || undefined}
     >
       <SchalenKopf />
       <main
@@ -151,9 +163,10 @@ export default function WorkspaceShell({ onLogout }: ShellHandgriffe) {
           <AnsichtInhalt />
         </div>
       </main>
-      <SchalenDock />
+      {!schmal && <SchalenDock />}
       <Suche onLogout={onLogout} />
       <NeuAuswahl />
+      {schmal && <MenueBlatt />}
     </div>
   );
 }

@@ -139,7 +139,11 @@ function meldungAussen(z: DemoZustand, m: DemoZustand['meldungen'][number], _spr
   return {
     ...rest,
     app_name:
-      m.app_id === WERKSTATT ? 'Werkstatt' : (z.apps.find(a => a.id === m.app_id)?.name.de ?? null),
+      m.app_id === WERKSTATT
+        ? 'Werkstatt'
+        : m.app_id === 'arasul'
+          ? 'Arasul'
+          : (z.apps.find(a => a.id === m.app_id)?.name.de ?? null),
     hat_bild: Boolean(bild),
   };
 }

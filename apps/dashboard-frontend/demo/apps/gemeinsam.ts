@@ -27,6 +27,17 @@ export const SPRACHE: Sprache = (() => {
 document.documentElement.lang = SPRACHE;
 
 export const t = (de: string, en: string): string => (SPRACHE === 'en' ? en : de);
+
+/**
+ * Prozent im Englischen ohne Leerzeichen („33%“), im Deutschen mit („33 %“).
+ * Die Kennzahl der Bibliothek setzt die Einheit mit Abstand hinter den Wert;
+ * englisch hängt sie deshalb am Wert (J60, Befund der Bildprüfung J62).
+ */
+export function mitEinheit<K extends { wert?: unknown; einheit?: string }>(k: K): K {
+  return SPRACHE === 'en' && k.einheit === '%' && typeof k.wert === 'string'
+    ? { ...k, wert: `${k.wert}%`, einheit: undefined }
+    : k;
+}
 export const tx = (w: Wert | Text | undefined): string => {
   if (w === null || w === undefined) return '';
   if (typeof w === 'object') return SPRACHE === 'en' ? w.en : w.de;

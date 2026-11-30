@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 describe('Store', () => {
-  it('gruppiert nach Abteilung, „Weitere“ zuletzt, und hat eine Reihe „Neu“', async () => {
+  it('gruppiert nach Abteilung, „Weitere“ zuletzt, „Neu“ oben, jede App einmal', async () => {
     get.mockResolvedValue({
       data: [
         app('lohn', { abteilung: 'Personal', seit: vor(100) }),
@@ -47,7 +47,12 @@ describe('Store', () => {
     expect(within(neu).getByText('WARENEINGANG')).toBeInTheDocument();
     expect(within(neu).queryByText('LOHN')).not.toBeInTheDocument();
     const titel = [...document.querySelectorAll('section > h2')].map(h => h.textContent);
-    expect(titel).toEqual(['Neu', 'Einkauf', 'Personal', 'Weitere']);
+    // Wareneingang steht nur unter „Neu“, mit Abteilung; Einkauf hat sonst nichts.
+    expect(titel).toEqual(['Neu', 'Personal', 'Weitere']);
+    expect(within(neu).getByText('Einkauf')).toBeInTheDocument();
+    expect(screen.getAllByText('WARENEINGANG')).toHaveLength(1);
+    // Unter der Überschrift „Personal“ steht die Abteilung nicht noch einmal.
+    expect(screen.getAllByText('Personal')).toHaveLength(1);
     fireEvent.click(screen.getByTestId('store-app-lohn'));
     expect(useWorkspaceStore.getState().ansicht).toMatchObject({ type: 'app', appId: 'lohn' });
   });

@@ -23,6 +23,7 @@ import {
   ZEITRAEUME,
   type Zeitraum,
   type ZeitraumKennung,
+  mitEinheit,
 } from './gemeinsam';
 
 export interface RanglistenZeile {
@@ -357,7 +358,7 @@ export function Auswertung({
 
       <Kennzahlen>
         {zahlen.map(k => (
-          <Kennzahl key={k.beschriftung} {...k} />
+          <Kennzahl key={k.beschriftung} {...mitEinheit(k)} />
         ))}
       </Kennzahlen>
 

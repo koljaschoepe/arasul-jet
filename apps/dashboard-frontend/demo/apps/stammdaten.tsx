@@ -87,6 +87,7 @@ import {
   tx,
   vorgangOeffnen,
   zahl,
+  mitEinheit,
 } from './gemeinsam';
 
 type Art = 'kunden' | 'lieferanten' | 'maschinen' | 'personen' | 'auftraege';
@@ -1273,7 +1274,7 @@ function Einzelansicht({
           <div className="st-zahlen">
             <Kennzahlen className="st-drei">
               {zahlen.map(k => (
-                <Kennzahl key={k.beschriftung} {...k} />
+                <Kennzahl key={k.beschriftung} {...mitEinheit(k)} />
               ))}
             </Kennzahlen>
           </div>

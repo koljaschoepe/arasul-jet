@@ -100,7 +100,7 @@ const aktiv = (ja = true) =>
   db.query.mockResolvedValueOnce({ rows: ja ? [{ '?column?': 1 }] : [] });
 
 describe('die Kennung ist vergeben, die neue und die alte', () => {
-  test.each(['werkstatt', 'entwickler-cockpit'])(
+  test.each(['werkstatt', 'entwickler-cockpit', 'arasul'])(
     'ein Manifest mit %s wird abgewiesen, mit Satz',
     id => {
       const r = AppManifest.safeParse({

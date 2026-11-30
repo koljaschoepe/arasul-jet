@@ -182,7 +182,8 @@ export function kapselSetzen(sprache: Sprache, zeigen: () => void): void {
   });
   document.body.append(menue);
 
-  // Das Glas-X: zurück zur Website. Escape tut dasselbe, wenn nichts anderes offen ist.
+  // Das Glas-X: zurück zur Website, nur am Rechner (`kapsel.css`); am Handy
+  // steht „Zur Website“ im Menü. Escape tut dasselbe, wenn nichts anderes offen ist.
   const x = document.createElement('a');
   x.href = 'https://www.arasul.de';
   x.className = 'demo-x glas';
@@ -224,6 +225,40 @@ export function kapselSetzen(sprache: Sprache, zeigen: () => void): void {
     dock.append(k);
     dockKnopf = k;
   };
-  new MutationObserver(dockSetzen).observe(document.body, { childList: true, subtree: true });
-  dockSetzen();
+  // Am Handy gibt es kein Dock (Klickentwurf 8): dieselben Punkte stehen
+  // unten im Menü-Blatt der Shell, als eigene Gruppe „Demo“.
+  const menueSetzen = () => {
+    const anhang = document.querySelector<HTMLElement>('[data-testid="menue-blatt-anhang"]');
+    if (!anhang || anhang.querySelector('[data-testid="menue-demo"]')) return;
+    const gruppe = document.createElement('section');
+    gruppe.className = 'demo-im-menue';
+    gruppe.dataset.testid = 'menue-demo';
+    gruppe.dataset.demoNichtUebersetzen = '';
+    gruppe.setAttribute('aria-label', t.demo);
+    const titel = document.createElement('div');
+    titel.className = 'ara-liste__beschriftung';
+    titel.textContent = t.demo;
+    const satzImMenue = document.createElement('p');
+    satzImMenue.textContent = t.satz;
+    const zeigenImMenue = knopf(t.zeigen, () => {
+      // Das Blatt schließt mit Escape; danach beginnt der Weg auf der Startseite.
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      zeigen();
+    });
+    gruppe.append(
+      titel,
+      satzImMenue,
+      zeigenImMenue,
+      zuruecksetzKnopf(t),
+      sprachWahl(sprache, t),
+      websiteLink(t)
+    );
+    anhang.append(gruppe);
+  };
+  const setzen = () => {
+    dockSetzen();
+    menueSetzen();
+  };
+  new MutationObserver(setzen).observe(document.body, { childList: true, subtree: true });
+  setzen();
 }

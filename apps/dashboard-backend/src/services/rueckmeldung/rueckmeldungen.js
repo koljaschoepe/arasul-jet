@@ -34,6 +34,7 @@ const db = require('../../database');
 const logger = require('../../utils/logger');
 const appZugang = require('../app/appZugang');
 const mitgeliefert = require('../app/mitgeliefert');
+const { SCHALE } = require('../../schemas/apps');
 const { anzeigeName } = require('../../utils/profil');
 const { ForbiddenError, NotFoundError, ValidationError } = require('../../utils/errors');
 
@@ -82,7 +83,8 @@ function dekodiereBild(dataUrl) {
  * koennte eine Meldung zu Belege eine Seite einer anderen App nennen.
  */
 function pruefeSeite(appId, seite) {
-  const wurzel = `/apps/${appId}/`;
+  // Die Schale (Startseite, Store) meldet eine Seite des Arbeitsbereichs.
+  const wurzel = appId === SCHALE ? '/workspace' : `/apps/${appId}/`;
   if (!String(seite).startsWith(wurzel)) {
     throw new ValidationError(`Die Seite muss unter ${wurzel} liegen.`);
   }
@@ -96,7 +98,12 @@ function pruefeSeite(appId, seite) {
  * @returns {Promise<{id: number, erstellt_am: string}>}
  */
 async function melde({ personId, appId, stand, seite, text, bild = null, markierung = null }) {
-  await appZugang.pruefe({ benutzerId: personId, appId, stand });
+  // Zur Schale darf jeder Angemeldete melden; sie hat nur den Livestand.
+  if (appId === SCHALE) {
+    if (stand !== 'live') {throw new ValidationError('Arasul selbst hat keinen Teststand.');}
+  } else {
+    await appZugang.pruefe({ benutzerId: personId, appId, stand });
+  }
   pruefeSeite(appId, seite);
 
   let bildName = null;
@@ -175,7 +182,8 @@ function nachAussen(z) {
     app_id: z.app_id,
     // Eine mitgelieferte App (die Werkstatt) steht nicht in `apps`; ihr Name
     // kommt aus `mitgeliefert.js`, sonst stuende dort ihre Kennung (J52).
-    app_name: z.app_name ?? mitgeliefert.BEKANNT[z.app_id]?.name ?? null,
+    app_name:
+      z.app_name ?? mitgeliefert.BEKANNT[z.app_id]?.name ?? (z.app_id === SCHALE ? 'Arasul' : null),
     stand: z.stand,
     seite: z.seite,
     text: z.text,
@@ -255,7 +263,9 @@ async function suche({ q, limit = 10, personId }) {
       titel: kurz.length > 80 ? `${kurz.slice(0, 79)}…` : kurz || `Meldung ${z.id}`,
       unterzeile: [
         `#${z.id}`,
-        z.app_name ?? mitgeliefert.BEKANNT[z.app_id]?.name ?? z.app_id,
+        z.app_name ??
+          mitgeliefert.BEKANNT[z.app_id]?.name ??
+          (z.app_id === SCHALE ? 'Arasul' : z.app_id),
         z.stand_meldung,
       ]
         .filter(Boolean)

@@ -61,6 +61,14 @@ const MITGELIEFERTE_APPS = Object.freeze(['werkstatt']);
  */
 const ALTE_KENNUNGEN = Object.freeze({ 'entwickler-cockpit': 'werkstatt' });
 
+/**
+ * Die Kennung der Schale selbst (J60, M7): eine Rueckmeldung von der
+ * Startseite oder aus dem Store gilt keiner App, sondern Arasul. Sie steht
+ * unter dieser Kennung in `rueckmeldungen` (dort ohne Fremdschluessel), also
+ * ist sie fuer Pakete vergeben.
+ */
+const SCHALE = 'arasul';
+
 /** Der Stand, in dem eine Version laeuft. Genau zwei, wie in `app_staende`. */
 const Stand = z.enum(['test', 'live'], { error: 'Stand ist „test" oder „live"' });
 
@@ -442,7 +450,7 @@ const AppManifest = z
   .object({
     schema: z.literal(1, { error: 'Nur `"schema": 1` wird verstanden' }),
     id: AppId.refine(
-      v => !MITGELIEFERTE_APPS.includes(v) && !Object.hasOwn(ALTE_KENNUNGEN, v),
+      v => !MITGELIEFERTE_APPS.includes(v) && !Object.hasOwn(ALTE_KENNUNGEN, v) && v !== SCHALE,
       'App-Kennung ist vergeben: unter diesem Namen kommt eine App mit Arasul selbst'
     ),
     name: z.string({ error: 'Name fehlt' }).trim().min(1, 'Name fehlt').max(120),
@@ -822,6 +830,7 @@ module.exports = {
   SymbolErsatzBody,
   MITGELIEFERTE_APPS,
   ALTE_KENNUNGEN,
+  SCHALE,
   ReihenfolgeBody,
   Stand,
   Version,

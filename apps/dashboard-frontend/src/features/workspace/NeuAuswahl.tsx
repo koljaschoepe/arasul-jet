@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { AppSymbol } from '@/components/AppSymbol';
 import { Popup, PopupEintrag, PopupGruppe } from '@marken';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
@@ -29,6 +30,14 @@ export function NeuAuswahl() {
   const setzeNeu = useWorkspaceStore(s => s.setzeNeu);
   const oeffne = useWorkspaceStore(s => s.oeffne);
   const zuletztStand = useWorkspaceStore(s => s.zuletztStand);
+  const ansicht = useWorkspaceStore(s => s.ansicht);
+  // Wechselt die Ansicht auf anderem Weg, geht die Auswahl zu.
+  const vorige = useRef(ansicht);
+  useEffect(() => {
+    if (vorige.current === ansicht) return;
+    vorige.current = ansicht;
+    setzeNeu(false);
+  }, [ansicht, setzeNeu]);
   const { data } = useMeineApps();
   const sortiert = nachJuengsten(zuLeiste(data ?? []));
   const oben = sortiert.slice(0, OBEN);
@@ -48,11 +57,12 @@ export function NeuAuswahl() {
     <Popup
       offen={offen}
       onSchliessen={() => setzeNeu(false)}
-      titel="Neu"
+      titel="Neu aus jeder App"
       leer={sortiert.length === 0}
       leerText="Noch keine App."
       kennzeichen="neu-popup"
     >
+      <p className="px-3 pt-1 pb-2 text-lg font-medium text-foreground">Neu aus jeder App</p>
       {oben.length > 0 && (
         <PopupGruppe titel="Zuletzt angelegt">
           {oben.map(a => (
