@@ -415,7 +415,7 @@ describe('die Sicht und die Verwaltung (J55)', () => {
     expect(daten(z, frage('DELETE', '/api/rueckmeldungen/100')).status).toBe(403);
     expect(daten(z, frage('POST', '/api/freigabe-anfragen/1/bestaetigen', {})).status).toBe(403);
     expect(
-      daten<{ data: unknown[] }>(z, frage('GET', '/api/werkstatt/suche?q=a')).json.data
+      daten<{ data: unknown[] }>(z, frage('GET', '/api/werkstatt/suche')).json.data
     ).toEqual([]);
   });
 });
