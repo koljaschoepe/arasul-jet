@@ -62,6 +62,7 @@ export function NeuAuswahl() {
       leerText="Noch keine App."
       kennzeichen="neu-popup"
     >
+      <p className="px-3 pt-1 pb-2 text-lg font-medium text-foreground">Neu aus jeder App</p>
       {oben.length > 0 && (
         <PopupGruppe titel="Zuletzt angelegt">
           {oben.map(a => (

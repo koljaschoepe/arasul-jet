@@ -5,13 +5,13 @@
 
 .fa-seite {
   box-sizing: border-box;
-  max-width: 100rem;
-  /* Auf breiten Schirmen steht der Inhalt mittig (J62), nicht links am Rand. */
+  /* Mittig und so breit wie Start und Store (J60): bei 1440 stand der
+     Inhalt sonst 24 px links und 8 px rechts vom Rand. Die Kapsel des
+     Rahmens steht seit Klickentwurf 8 in der Glasleiste, der rechte Rand
+     muss nicht mehr mit ihr enden. */
+  max-width: calc(1120px + 2 * clamp(16px, 4vw, 24px));
   margin-inline: auto;
-  /* Rechts endet der Inhalt dort, wo die Kapsel des Rahmens endet (8 px vom
-     Rand der Ansicht): Tabellen und Flächen hörten sonst 16 px vor der
-     rechten Kante der Kopfknöpfe auf (J55). */
-  padding: 10px 8px 32px clamp(16px, 4vw, 24px);
+  padding: 10px clamp(16px, 4vw, 24px) 32px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
