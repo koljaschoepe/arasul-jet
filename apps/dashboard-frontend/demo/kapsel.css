@@ -295,9 +295,60 @@ body[data-demo] {
   }
 }
 
-/* Schmal sitzt das Dock fast randlos: das Glas-X schwebt darüber. */
-@media (max-width: 700px) {
+/* Am Handy kein Dock und kein Glas-X über dem Inhalt (Klickentwurf 8): die
+   Punkte der Demo stehen unten im Menü-Blatt. */
+@media (max-width: 899px) {
   .demo-x {
-    bottom: calc(96px + env(safe-area-inset-bottom));
+    display: none;
   }
+}
+.demo-im-menue {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--foreground);
+}
+.demo-im-menue p {
+  margin: 0 0 6px;
+  padding: 0 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.demo-im-menue > button,
+.demo-im-menue > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.demo-im-menue > button:hover,
+.demo-im-menue > a:hover {
+  background: var(--accent);
+}
+.demo-im-menue > button[data-frage] {
+  color: var(--destructive);
+}
+.demo-im-menue > button:focus-visible,
+.demo-im-menue > a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.demo-im-menue .demo-sprache {
+  justify-self: start;
+  height: 44px;
+  margin: 2px 8px;
+}
+.demo-im-menue .demo-sprache button {
+  height: 40px;
+  min-width: 56px;
+  font-size: 13px;
 }

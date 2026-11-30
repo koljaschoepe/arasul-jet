@@ -75,6 +75,7 @@ import {
   wann,
   type Sprache,
   type StammArt,
+  mitEinheit,
 } from './gemeinsam';
 
 export type { Teil, RanglistenZeile, AuswertungDef } from './auswertung';
@@ -580,7 +581,7 @@ function FachApp({ def }: { def: AppDef }) {
           {liste ? (
             <Kennzahlen>
               {def.kennzahlen(eintraege, ctx).map(k => (
-                <Kennzahl key={k.beschriftung} {...k} />
+                <Kennzahl key={k.beschriftung} {...mitEinheit(k)} />
               ))}
             </Kennzahlen>
           ) : (

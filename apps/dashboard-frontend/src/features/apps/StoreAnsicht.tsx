@@ -8,7 +8,9 @@
  *
  * Die Abteilung kommt aus dem freiwilligen Feld `abteilung` in `app.json`
  * (Kontrakt 15, der Fingerabdruck in `appKontrakt.test.js` hält das fest).
- * Eine App ohne das Feld steht unter „Weitere“.
+ * Eine App ohne das Feld steht unter „Weitere“. Jede App steht genau einmal:
+ * eine neue nur unter „Neu“ (mit ihrer Abteilung), sonst unter ihrer
+ * Abteilung (ohne sie zu wiederholen).
  */
 import { useEffect, useMemo } from 'react';
 import { AppWindow } from '@marken/symbole';
@@ -41,7 +43,11 @@ export function nachAbteilung(apps: LeistenApp[]): [string, LeistenApp[]][] {
   );
 }
 
-function AppKarte({ app }: { app: LeistenApp }) {
+/**
+ * `mitAbteilung`: nur in der Reihe „Neu“. Unter der Überschrift einer
+ * Abteilung stünde sie doppelt (Bildprüfung J62).
+ */
+function AppKarte({ app, mitAbteilung }: { app: LeistenApp; mitAbteilung: boolean }) {
   const oeffne = useWorkspaceStore(s => s.oeffne);
   const zuletztStand = useWorkspaceStore(s => s.zuletztStand);
   const nurTest = !app.staende.includes('live');
@@ -59,7 +65,13 @@ function AppKarte({ app }: { app: LeistenApp }) {
         })
       }
     >
-      {nurTest ? <span className="font-medium text-primary">Im Test</span> : (app.abteilung ?? '')}
+      {nurTest ? (
+        <span className="font-medium text-primary">Im Test</span>
+      ) : mitAbteilung ? (
+        (app.abteilung ?? '')
+      ) : (
+        ''
+      )}
     </Karte>
   );
 }
@@ -85,11 +97,11 @@ function Reihe({
         className={
           liste
             ? 'grid grid-cols-1 gap-ui-2'
-            : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),280px))] gap-ui-2'
+            : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-ui-2'
         }
       >
         {apps.map(a => (
-          <AppKarte key={`${kennung}-${a.id}`} app={a} />
+          <AppKarte key={`${kennung}-${a.id}`} app={a} mitAbteilung={!liste} />
         ))}
       </div>
     </section>
@@ -101,7 +113,8 @@ export function StoreAnsicht() {
   useEffect(() => ersterSchrittSetzen('store'), []);
   const apps = useMemo(() => zuLeiste(data ?? []), [data]);
   const neu = apps.filter(a => istNeu(a));
-  const gruppen = nachAbteilung(apps);
+  // Jede App steht einmal: was unter „Neu“ steht, fehlt in seiner Abteilung.
+  const gruppen = nachAbteilung(apps.filter(a => !istNeu(a)));
 
   return (
     <div

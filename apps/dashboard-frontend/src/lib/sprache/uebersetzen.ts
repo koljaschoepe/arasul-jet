@@ -33,6 +33,24 @@ export function uebersetzeText(roh: string): string | null {
   return kern !== original.replace(/\u00a0/g, ' ') ? roh.replace(original, kern) : null;
 }
 
+/**
+ * Die Werkzeugleiste eines Seitenkopfs (`Kopf` der Bibliothek) nennt sich
+ * „Aktionen: <Titel>“. In einer App, die selbst zweisprachig ist und deshalb
+ * ausgenommen (`data-demo-nicht-uebersetzen`), bliebe das sonst deutsch: ihr
+ * Name kommt aus der Bibliothek, nicht aus der App (J60, Befund aus J62).
+ */
+function werkzeugleisten(wurzel: Element): void {
+  const alle = [
+    ...(wurzel.matches('[role="toolbar"]') ? [wurzel] : []),
+    ...wurzel.querySelectorAll('[role="toolbar"]'),
+  ];
+  for (const e of alle) {
+    const wert = e.getAttribute('aria-label');
+    const neu = wert ? uebersetzeText(wert) : null;
+    if (neu !== null && neu !== wert) e.setAttribute('aria-label', neu);
+  }
+}
+
 function ausgenommen(knoten: Node | null): boolean {
   for (let k: Node | null = knoten; k; k = k.parentNode) {
     if (k.nodeType !== 1) continue;
@@ -65,7 +83,10 @@ function baum(wurzel: Node): void {
   }
   if (wurzel.nodeType !== 1 && wurzel.nodeType !== 9 && wurzel.nodeType !== 11) return;
   if (wurzel.nodeType === 1) {
-    if (ausgenommen(wurzel)) return;
+    if (ausgenommen(wurzel)) {
+      werkzeugleisten(wurzel as Element);
+      return;
+    }
     element(wurzel as Element);
   }
   const doc = wurzel.nodeType === 9 ? (wurzel as Document) : wurzel.ownerDocument;

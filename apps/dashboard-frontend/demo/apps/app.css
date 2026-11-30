@@ -59,10 +59,11 @@
   color: var(--muted-foreground);
 }
 
-/* Eng (am Handy): die Seite beginnt unter der Kapsel des Rahmens, der Titel
-   hat die volle Breite, statt neben Kapsel und Werkzeugen zu verschwinden. */
+/* Eng (am Handy): der Titel hat die volle Breite. Die Kapsel des Rahmens
+   steht seit Klickentwurf 8 in der Glasleiste der Shell, nicht über der
+   Seite; oben braucht es deshalb keinen Platz mehr. */
 .fa-eng {
-  padding-top: 52px;
+  padding-top: 12px;
 }
 .fa-eng .ara-kopf {
   padding-right: 0 !important;

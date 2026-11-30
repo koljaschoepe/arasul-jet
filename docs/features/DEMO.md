@@ -92,7 +92,11 @@ Live geschaltet, rechnet Angebote mit Rabatt.
 oder Englisch, „Zur Website". Unter 1180 px ist es ein Knopf „Demo" mit
 demselben Menü aus Glas. Über einer App sitzt die Zeile in der Kapsel des
 Rahmens, sonst schwebt sie allein an derselben Stelle; der Seitenkopf hält
-den Platz frei.
+den Platz frei. Seit Klickentwurf 8 (J60, 30.11.2026) steht „Demo“ am
+Rechner als Eintrag im Dock, zurück zur Website geht es über das Glas-X unten
+rechts. **Am Handy** gibt es weder Dock noch Glas-X: dieselben Punkte stehen
+als Gruppe „Demo“ unten im Menü-Blatt oben links (`menueSetzen` in
+`kapsel.ts`), neben den Seiten und Apps der Shell.
 
 **Der geführte Weg** (`fuehrung.ts`) beginnt nur über „Kurz zeigen lassen".
 Fünf Schritte: Startseite, „Für Sie", Angebote, Rückmeldung, Werkstatt. Eine

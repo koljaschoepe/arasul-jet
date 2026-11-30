@@ -39,7 +39,7 @@ const def: AppDef = {
   satz: () =>
     t(
       `Kalkulieren, versenden, nachfassen. Ab ${euro(FREIGABE_AB)} gibt die Betriebsleitung frei.`,
-      `Estimate, send, follow up. From ${euro(FREIGABE_AB)} operations management approves.`
+      `Estimate, send, follow up. Quotes of ${euro(FREIGABE_AB)} or more need approval from operations management.`
     ),
   startStand: 'entwurf',
   standBeimAnlegen: f => (Number(f.betrag) >= FREIGABE_AB ? 'freigabe' : 'entwurf'),
@@ -429,7 +429,7 @@ const def: AppDef = {
                   String(l.length),
                   euro(summe(l)),
                   euro(summe(g)),
-                  `${prozent(g.length, ent.length)} %`,
+                  t(`${prozent(g.length, ent.length)} %`, `${prozent(g.length, ent.length)}%`),
                 ];
               }),
           },
