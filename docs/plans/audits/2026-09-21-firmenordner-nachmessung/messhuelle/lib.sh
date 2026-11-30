@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gemeinsames der Nachmessung J33 (zweite Karte). Laeuft AM ORIN, neben dem Produkt.
 #
-# Schutzregel (Kolja, 21.09.2026): nichts am Produkt anfassen. Alles, was diese
+# Schutzregel (der Inhaber, 21.09.2026): nichts am Produkt anfassen. Alles, was diese
 # Messung anlegt, heisst `j33nach-*` (Container, Volumes, Netze) und hat eine
 # RAM- und CPU-Grenze. `wacht` prueft, ob ein Container, der NICHT so heisst,
 # neu gestartet wurde oder nicht mehr gesund ist -- dann bricht die Messung ab.

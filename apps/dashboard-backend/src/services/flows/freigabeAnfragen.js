@@ -3,7 +3,7 @@
  *
  * Ein Flow haelt an und wartet auf einen Menschen. Er nennt dabei KEINE Person:
  * entscheiden darf jeder, dem die App freigegeben ist (`app_members`, Phase
- * C2) -- „ein Rollenmodell je Flow gibt es nicht" (Entscheidung Kolja vom
+ * C2) -- „ein Rollenmodell je Flow gibt es nicht" (Entscheidung des Inhabers vom
  * 27.08.2026). Der Flow beschreibt die Sache, nicht die Zustaendigkeit.
  *
  * ZWEI DINGE HEISSEN HIER „FREIGABE", und sie sind nicht dasselbe:

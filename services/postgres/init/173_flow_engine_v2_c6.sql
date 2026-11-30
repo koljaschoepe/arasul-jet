@@ -7,7 +7,7 @@
 -- ausrollte, musste ihre Flows getrennt davon von Hand nachbauen, und ob
 -- beides zusammenpasste, merkte man beim ersten Lauf.
 --
--- Ab C6 bringt das Paket seine Flows mit (`flows/*.md`, Entscheidung Kolja vom
+-- Ab C6 bringt das Paket seine Flows mit (`flows/*.md`, Entscheidung des Inhabers vom
 -- 27.08.2026). Sie werden beim Einspielen JE APP UND STAND registriert, und
 -- damit ist der Namensraum die App: zwei Apps duerfen beide einen Flow
 -- `bericht` haben, ohne voneinander zu wissen. Ein Flow des Teststandes ist
@@ -87,7 +87,7 @@ COMMENT ON COLUMN public.app_flows.version IS
 --
 -- DIE VIER `extern_`-SPALTEN SIND HEUTE LEER. Sie sind das Datenmodell fuer
 -- "externe Modelle je Flow mit API-Schluessel in der Flow-Ansicht"
--- (Entscheidung Kolja vom 27.08.2026: "spaeter D-Phasen, jetzt nur das
+-- (Entscheidung des Inhabers vom 27.08.2026: "spaeter D-Phasen, jetzt nur das
 -- Datenmodell dafuer"). Sie stehen hier und nicht erst dort, weil die
 -- Ansicht in den D-Phasen entsteht und eine Migration mehr dann nichts
 -- verbessert, aber der Schnitt heute festgelegt werden muss.

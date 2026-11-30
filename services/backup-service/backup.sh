@@ -93,7 +93,7 @@ fi
 # -----------------------------------------------------------------------------
 # Passt der Schluessel zu dem, was schon da ist? (J37, 02.10.2026)
 # -----------------------------------------------------------------------------
-# Anlass: Koljas Sicherung der Belege-App auf den Mac fiel vom 26.09. bis
+# Anlass: die Sicherung des Inhabers der Belege-App auf den Mac fiel vom 26.09. bis
 # 01.10.2026 still aus, 146 Ausfaelle im Log. Die Neuinstallation hatte einen
 # NEUEN Schluessel erzeugt (`config/secrets/` wird beim Werksreset geloescht);
 # was danach lief, war mit dem neuen Schluessel verschluesselt, was auf dem
@@ -489,7 +489,7 @@ if [ -n "$STAND_LOKAL_PLATZ" ]; then
 fi
 
 # -----------------------------------------------------------------------------
-# Der Stand ausserhalb des Geraets (Entscheidung Kolja, 27.08.2026; M5)
+# Der Stand ausserhalb des Geraets (Entscheidung des Inhabers, 27.08.2026; M5)
 # -----------------------------------------------------------------------------
 # Eine Sicherung, die auf derselben Platte liegt wie das Original, ueberlebt
 # genau die Faelle nicht, fuer die es sie gibt: Diebstahl, Feuer, Platte tot.

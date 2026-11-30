@@ -1,5 +1,5 @@
 # Mac. Probe 4b (Nextcloud): derselbe Zweck, aber so wie es geht -- die Kette lesbar machen und
-# jeden Geschwisterordner einzeln SPERREN (das ist das Entziehen nach unten, das Kolja nicht
+# jeden Geschwisterordner einzeln SPERREN (das ist das Entziehen nach unten, das der Inhaber nicht
 # will; gemessen wird, was es kostet und ob der Klient danach den Baum an der echten Stelle legt).
 . "$(dirname "$0")/../mac.sh"
 AD=admin:j33nach-Admin-2026; BEN=ben:j33nach-ben-2026; W=$NCB/remote.php/dav/files; N=0

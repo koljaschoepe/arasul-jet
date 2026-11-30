@@ -36,7 +36,7 @@
  * Geraet ab: sonst schaltete eine Datei jedes Geraet jeder Firma frei. Eine
  * Datei, die an das Geraet einer anderen Firma gebunden ist, ebenso.
  *
- * NACH ABLAUF (Beschluss Kolja vom 30.11.2026, Vertrag Ziffer 4 Abs. 4):
+ * NACH ABLAUF (Beschluss des Inhabers vom 30.11.2026, Vertrag Ziffer 4 Abs. 4):
  * 30 Tage Nachfrist mit Hinweis an den Admin, danach NUR LESEN -- Daten
  * ansehen und exportieren, nichts anlegen oder aendern, keine neuen Apps.
  * Das Geraet faellt dann NICHT auf `community` zurueck (das waere wieder
@@ -83,7 +83,7 @@ const GRACE_PERIOD_DAYS = parseInt(process.env.LICENSE_GRACE_PERIOD_DAYS || '30'
  * loeschen.
  *
  * `maxApps` ZAEHLT JEDE EINGESPIELTE APP, Test- und Livestand zusammen
- * (Entscheidung Kolja vom 30.08.2026, `appStore.pruefeAppGrenze`). Eine App
+ * (Entscheidung des Inhabers vom 30.08.2026, `appStore.pruefeAppGrenze`). Eine App
  * belegt einen Platz, sobald sie am Geraet steht -- sie hat dort ein Image,
  * einen Container, eine Datenbank je Stand und einen Ordner, und das alles
  * kostet das Geraet, ob ein Mitarbeiter sie benutzt oder nicht.

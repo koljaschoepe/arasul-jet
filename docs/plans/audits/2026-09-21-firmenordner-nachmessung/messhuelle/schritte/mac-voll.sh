@@ -1,4 +1,4 @@
-# Mac. Koljas Arbeitsbaum (619 Dateien, 111 MB) mit dem Klienten am Mac ueber das WLAN: hoch, dann in
+# Mac. der Arbeitsbaum des Inhabers (619 Dateien, 111 MB) mit dem Klienten am Mac ueber das WLAN: hoch, dann in
 # einen zweiten Ordner herunter, dann ein Abgleich ohne Aenderung. RAM/CPU des Dienstes schreibt der
 # Orin mit (sampler.sh).   mac-voll.sh oc|nc
 . "$(dirname "$0")/../mac.sh"

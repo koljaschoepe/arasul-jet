@@ -14,7 +14,7 @@
  * ADMINISTRATOR UND MITARBEITER, ausdruecklich beide. Freigeben ist Arbeit und
  * keine Verwaltung; wer die App benutzen darf, darf ihre Freigaben
  * entscheiden. Wer das ist, sagt `app_members` (Phase C2) -- der Flow nennt
- * keine Person und kein Rollenmodell (Entscheidung Kolja vom 27.08.2026).
+ * keine Person und kein Rollenmodell (Entscheidung des Inhabers vom 27.08.2026).
  *
  * NICHT ZU VERWECHSELN mit `/api/freigaben` (routes/admin/freigaben.js): das
  * ist die Freigabe einer APP fuer einen Menschen, ein Admin-Weg. Die beiden

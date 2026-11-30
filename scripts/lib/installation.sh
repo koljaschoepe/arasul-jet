@@ -17,7 +17,7 @@
 #     neues Passwort -- und Geraete-CA, `data/apps`, Flows und Sicherungen
 #     blieben im alten Ordner liegen. Eine halbe Migration, schlimmer als
 #     beides Ganze.
-#   * Koljas Entwicklungsweg. `deploy.yml` trug `/home/arasul/arasul/arasul-jet`
+#   * der Entwicklungsweg des Inhabers. `deploy.yml` trug `/home/arasul/arasul/arasul-jet`
 #     fest im Workflow, der Live-Stapel lief aber aus `/home/arasul/arasul-0.4.0`.
 #     Seit der Installation durch das Kit fehlten dem Checkout die Geheimnisse,
 #     `docker compose up` brach ab, und seit dem 29.08.2026 kam nichts mehr

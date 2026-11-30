@@ -939,7 +939,7 @@ async function waitForJobCompletion(jobId, timeoutMs, req) {
 //   Schlüssel einer APP        (`app_id`+`stand`)  NUR die Flows dieser App
 //                                                  in diesem Stand
 //
-// „Nur eigene Flows" (Entscheidung Kolja vom 27.08.2026) steht deshalb nicht
+// „Nur eigene Flows" (Entscheidung des Inhabers vom 27.08.2026) steht deshalb nicht
 // als Prüfung IN den Routen, sondern in der Auswahl der Quelle: eine App kann
 // den Flow einer anderen nicht einmal benennen, weil sie in einem anderen
 // Namensraum sucht. Eine Prüfung, die man vergessen kann, wäre die schlechtere

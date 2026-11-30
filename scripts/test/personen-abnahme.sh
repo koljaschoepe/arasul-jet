@@ -22,7 +22,7 @@
 #
 # NICHT HIER GEMESSEN, mit Grund: dass der LETZTE Admin sich das Recht nicht
 # entziehen kann. Am Geraet gaebe es nur den Weg, vorher alle anderen Admins
-# zu sperren -- das ist Koljas Arbeitsgeraet. Die Pruefung steht im Backend
+# zu sperren -- das ist das Arbeitsgeraet des Inhabers. Die Pruefung steht im Backend
 # (`benutzerService.setzeVerwaltung`, unter dem Riegel `arasul:letzteradmin`)
 # und ist in `__tests__/unit/benutzer.test.js` belegt.
 #

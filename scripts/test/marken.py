@@ -65,9 +65,14 @@ Was geprueft wird
    oeffentlich wie der Spiegel. Gefragt werden die Dateien, die git kennt;
    ausserhalb eines Checkouts alle unter der Wurzel. Person und Ueberordner
    bleiben bei Punkt 10: sie stehen zu Recht in `CLAUDE.md` und im Journal.
-12. Der Vorname des Inhabers steht nicht in `docs/features/` und `docs/ops/`
-   (dort: „der Inhaber“ oder „Entwickler“), und kein Pfad aus einem
-   Heimordner (`/Users/<name>/`) steht in irgendeiner Datei des Repos.
+12. Der Inhaber bleibt im Repo ungenannt (J59): in keiner Textdatei stehen sein
+   Vorname, sein Nachname, sein GitHub-Konto, ein Pfad aus einem Heimordner
+   (`/Users/<name>/`) oder der Name seines Tailnets. Es heisst „der
+   Inhaber“. Ausnahmen: `LICENSE` und eine Datei `impressum*` (dort steht
+   der Name zu Recht), und die Adresse des Release-Repos
+   (`<konto>/arasul-jet`), weil das Geraet dort die Fassungen holt. Der
+   Waechter prueft sich zu Beginn selbst an einer Probe: schluege er an
+   keiner an, faellt er durch.
 
 Warum Punkt 5 (Phase H2, 29.08.2026)
 ------------------------------------
@@ -550,16 +555,22 @@ INTERN_IM_KOMMENTAR = re.compile(
 )
 # Was nirgends stehen darf, auch nicht im Code: der Kunde, die Person, der
 # Ueberordner.
-INTERN_UEBERALL = re.compile(r"\bF[a]ktum\b|\bKolja\b|Ueberordner|Überordner")
+INTERN_UEBERALL = re.compile(r"\bF[a]ktum\b|\bKol[j]a\b|Ueberordner|Überordner")
 # Der Kundenname, ohne Ansehen von Gross und Klein (Punkt 11). Die Klammer
 # haelt diese Zeile selbst aus dem eigenen Fund.
 KUNDE = re.compile(r"f[a]ktum", re.IGNORECASE)
-# Der Vorname des Inhabers in der Doku fuer Fremde (`docs/features/`,
-# `docs/ops/`): dort heisst er „der Inhaber“ oder „Entwickler“. Und ein
-# Pfad aus dem Heimordner eines Menschen, in jeder Datei des Repos. Die
-# Klammern halten diese Zeilen selbst aus dem eigenen Fund.
-VORNAME = re.compile(r"\bKol[j]a\b|\bKol[j]as\b")
+# Der Inhaber im ganzen Repo (Punkt 12): Vorname (auch klein und mit
+# Genitiv-s), Nachname in beiden Schreibweisen,
+# sein GitHub-Konto, ein Pfad aus dem Heimordner eines Menschen und der Name
+# seines Tailnets. Die Klammern halten diese Zeilen selbst aus dem eigenen
+# Fund. Das Konto darf nur als Teil der Adresse des Release-Repos stehen.
+VORNAME = re.compile(r"(?<![a-z])[Kk]ol[j]a(?![a-z])|(?<![a-z])[Kk]ol[j]as(?![a-z])")
+NACHNAME = re.compile(r"(?<![a-z])Sch(?:oe|ö)p[e](?![a-z])", re.IGNORECASE)
+KONTO = re.compile(r"kol[j]aschoepe(?!/arasul-jet\b)", re.IGNORECASE)
 HEIMPFAD = re.compile(r"/Use[r]s/[a-z][a-z0-9._-]*/")
+TAILNET = re.compile(r"tail746[d]9b")
+# Dateien, in denen der Name stehen darf: das Impressum und die Lizenz.
+PERSON_AUSNAHMEN = re.compile(r"(^|/)(LICENSE[^/]*|[^/]*impressum[^/]*)$", re.IGNORECASE)
 # Ein Gedankenstrich als Trenner. Der Halbgeviertstrich zwischen zwei Ziffern
 # (`2024–2026`) ist ein Bereich und kein Trenner; ` -- ` mit Leerraum auf
 # beiden Seiten ist der Trenner in ASCII, `--primary` ist ein Token.
@@ -695,8 +706,46 @@ def kunde_pruefen(wurzel: Path) -> list[str]:
     return befunde
 
 
+def person_befunde(rel: str, text: str) -> list[str]:
+    """Die Funde einer Datei (Punkt 12); `rel` ist der Pfad ab der Wurzel."""
+    if PERSON_AUSNAHMEN.search(rel):
+        return []
+    muster = (
+        (VORNAME, "nennt den Vornamen -- 'der Inhaber'"),
+        (NACHNAME, "nennt den Nachnamen -- 'der Inhaber'"),
+        (KONTO, "nennt das GitHub-Konto des Inhabers"),
+        (HEIMPFAD, "nennt einen Pfad aus einem Heimordner"),
+        (TAILNET, "nennt den Namen des echten Tailnets -- ein Beispielname"),
+    )
+    befunde: list[str] = []
+    for nr, zeile in enumerate(text.splitlines(), 1):
+        for regel, meldung in muster:
+            if regel.search(zeile):
+                befunde.append(f"{rel}:{nr} {meldung}")
+    return befunde
+
+
+def person_probe() -> list[str]:
+    """Der Waechter an einer absichtlichen Probe: jede Regel muss anschlagen."""
+    proben = (
+        "# Entscheidung " + "Kol" + "ja vom 27.08.2026",
+        "# das ist " + "Kol" + "jas Konto",
+        "const name = 'kol" + "ja';",
+        "Kol" + "ja " + "Sch" + "öpe",
+        "https://github.com/kol" + "jaschoepe/anderes-repo",
+        "cd /Use" + "rs/jemand/Code",
+        "https://arasul.tail746" + "d9b.ts.net",
+    )
+    befunde = [p for p in proben if not person_befunde("probe.txt", p)]
+    if person_befunde("LICENSE", proben[0]):
+        befunde.append("LICENSE")
+    if person_befunde("x.md", "https://github.com/kol" + "jaschoepe/arasul-jet/releases"):
+        befunde.append("Release-Repo")
+    return [f"Probe des Waechters schlaegt nicht an: {p!r}" for p in befunde]
+
+
 def person_pruefen(wurzel: Path) -> list[str]:
-    """Punkt 12: kein Vorname in der Doku fuer Fremde, kein Heimpfad im Repo."""
+    """Punkt 12: der Inhaber bleibt ungenannt, in jeder Textdatei des Repos."""
     try:
         aus = subprocess.run(
             ["git", "-C", str(wurzel), "ls-files", "-z"],
@@ -710,19 +759,15 @@ def person_pruefen(wurzel: Path) -> list[str]:
             for d in wurzel.rglob("*")
             if d.is_file() and not {"node_modules", ".git", "dist"} & set(d.parts)
         ]
-    befunde: list[str] = []
+    befunde = person_probe()
     for datei in sorted(dateien):
-        rel = datei.relative_to(wurzel).as_posix()
+        if not datei.is_file():
+            continue
         try:
             text = datei.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        doku = rel.startswith(("docs/features/", "docs/ops/"))
-        for nr, zeile in enumerate(text.splitlines(), 1):
-            if doku and VORNAME.search(zeile):
-                befunde.append(f"{rel}:{nr} nennt den Vornamen -- 'der Inhaber' oder 'Entwickler'")
-            if HEIMPFAD.search(zeile):
-                befunde.append(f"{rel}:{nr} nennt einen Pfad aus einem Heimordner")
+        befunde.extend(person_befunde(datei.relative_to(wurzel).as_posix(), text))
     return befunde
 
 
@@ -850,7 +895,7 @@ def main() -> int:
     # 11. Der Kundenname steht nirgends im Repo.
     befunde.extend(kunde_pruefen(wurzel))
 
-    # 12. Kein Vorname in der Doku, kein Heimpfad im Repo.
+    # 12. Der Inhaber bleibt ungenannt, in jeder Textdatei.
     befunde.extend(person_pruefen(wurzel))
 
     primitive = sorted((quelle / "primitive").glob("*.tsx"))
@@ -868,7 +913,7 @@ def main() -> int:
             print(f"  FAIL  {b}")
         print("\n  RESULT: FAILED")
         return 1
-    print("  PASS  Buendel, Fassung, Klassen, Grenzen, Rueckfaelle, Farben, Namen, Kontrast, Spiegel, Kundenname, Vorname und Heimpfade stimmen")
+    print("  PASS  Buendel, Fassung, Klassen, Grenzen, Rueckfaelle, Farben, Namen, Kontrast, Spiegel, Kundenname und der ungenannte Inhaber stimmen")
     print("\n  RESULT: PASSED")
     return 0
 

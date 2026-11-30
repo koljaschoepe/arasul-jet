@@ -441,7 +441,7 @@ Aussage.
 Beide sind behoben. Beide wären in einem unbeaufsichtigten Lauf teuer geworden,
 und beide hat kein Mensch gefunden, sondern ein Test mit Attrappen.
 
-## 4. Was bei Kolja liegt
+## 4. Was beim Inhaber liegt
 
 Unverändert aus 023, plus eines:
 
@@ -450,9 +450,9 @@ Unverändert aus 023, plus eines:
 | Tailscale-Schlüssel läuft **22.11.2026** ab                                                  | nur in der Konsole abschaltbar, nicht auf dem Gerät                                                                                                                                                                                                                                                                                    |
 | E2, serielle Warteschlange                                                                   | Umbau am Herzstück des Chats                                                                                                                                                                                                                                                                                                           |
 | Der n8n-Knoten „Arasul LLM" umgeht die GPU-Sperre                                            | drei Wege, alle ändern eine ausgelieferte Integration                                                                                                                                                                                                                                                                                  |
-| **Issue 686 (n8n hinter ein Profil) blockiert laut eigener Beschreibung den ersten Verkauf** | Die Vertragsanlage `drittlizenzen.md` führt n8n bereits als „nicht Bestandteil der Lieferung". Das ist unwahr, solange n8n ohne Profil startet — §444 BGB. Kolja hat am 24.08.2026 entschieden: **erst nach dem Urlaubslauf**, also nach dem 12.09. Das Risiko ist genannt, die Entscheidung steht                                     |
+| **Issue 686 (n8n hinter ein Profil) blockiert laut eigener Beschreibung den ersten Verkauf** | Die Vertragsanlage `drittlizenzen.md` führt n8n bereits als „nicht Bestandteil der Lieferung". Das ist unwahr, solange n8n ohne Profil startet — §444 BGB. Der Inhaber hat am 24.08.2026 entschieden: **erst nach dem Urlaubslauf**, also nach dem 12.09. Das Risiko ist genannt, die Entscheidung steht                                     |
 | Das Gerät fährt im **Entwicklungsmodus**                                                     | `arasul-platform.service` ist weder aktiv noch installiert, die Dienste laufen aus `/home/arasul/arasul/arasul-jet` statt `/opt/arasul`. Der G7-Beleg entsteht damit auf einem Gerät, das **nicht so startet wie ein Kundengerät**. Das gehört in die Formulierung des Gates, sonst belegt der Beleg etwas anderes als sein Titel sagt |
-| Semantische Suche über Dokumente gibt es nicht mehr                                          | Kolja hat am 24.08.2026 „ersatzlos, der Agent sucht" gewählt. Falls ein Kunde danach fragt: der Text liegt vollständig in Postgres, ein GIN-Index auf `document_chunks.chunk_text` wäre der kurze Weg zurück                                                                                                                           |
+| Semantische Suche über Dokumente gibt es nicht mehr                                          | Der Inhaber hat am 24.08.2026 „ersatzlos, der Agent sucht" gewählt. Falls ein Kunde danach fragt: der Text liegt vollständig in Postgres, ein GIN-Index auf `document_chunks.chunk_text` wäre der kurze Weg zurück                                                                                                                           |
 
 ## 5. Die eine Regel, die über allem steht
 

@@ -9,7 +9,7 @@
 # weiterlaeuft. Eine Vorlage, die niemand installiert hat, ist keine Mechanik,
 # sondern eine Behauptung. Sie ist geloescht.
 #
-# Ein Lauf startet, weil Kolja ihn startet, und er startet erst, wenn ein
+# Ein Lauf startet, weil der Inhaber ihn startet, und er startet erst, wenn ein
 # freigegebener Plan existiert (`/plan` schreibt ihn, `/work` fuehrt ihn aus).
 # Impulse kommen aus dem Steuer-Repo, der Plan entsteht HIER — Regel 7.
 #

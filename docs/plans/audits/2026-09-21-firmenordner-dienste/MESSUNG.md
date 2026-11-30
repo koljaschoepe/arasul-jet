@@ -60,7 +60,7 @@ Container, alle `healthy`, keiner neu gestartet.
 
 ## Wie gemessen wurde
 
-**Die Schutzregel** (Kolja, 21.09.2026) und wie sie gehalten wurde:
+**Die Schutzregel** (der Inhaber, 21.09.2026) und wie sie gehalten wurde:
 
 - Alles, was die Messung anlegte, hieß `j33mess-*`: Compose-Projekte, Container,
   Volumes, Netze, die zwei Klienten-Abbilder. Eigene Ports nur auf
@@ -262,7 +262,7 @@ wörtlichsten.
 - **Sicherung und Weg zurück** der Daten des Dienstes (C9).
 - Die **Lizenzfrage** — ob ein AGPL-Dienst als eigener Container in einem
   verkauften Gerät für Arasul in Ordnung ist — gehört zu G5 und bleibt bei
-  Kolja. OpenCloud ist Apache-2.0 und wirft sie nicht auf.
+  der Inhaber. OpenCloud ist Apache-2.0 und wirft sie nicht auf.
 
 ## Empfehlung
 

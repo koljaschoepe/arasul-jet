@@ -535,7 +535,7 @@ async function istNeueApp(appId) {
  * Die Lizenzgrenze fuer die Zahl der Apps.
  *
  * JEDE EINGESPIELTE APP BELEGT EINEN PLATZ, Test- und Livestand zusammen
- * (Entscheidung Kolja vom 30.08.2026). Geprueft wird beim EINSPIELEN, also an
+ * (Entscheidung des Inhabers vom 30.08.2026). Geprueft wird beim EINSPIELEN, also an
  * der Stelle, an der eine App auf das Geraet kommt -- und nur bei einer NEUEN
  * App: eine neue Version einer App, die schon da ist, aendert die Zahl nicht,
  * und ein abgelaufener Schluessel darf kein Update blockieren, das vielleicht

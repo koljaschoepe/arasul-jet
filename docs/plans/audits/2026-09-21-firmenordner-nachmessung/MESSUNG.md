@@ -1,11 +1,11 @@
-# Firmenordner: OpenCloud und Nextcloud mit Koljas Arbeitsbaum und dem Klienten am Mac nachgemessen (J33)
+# Firmenordner: OpenCloud und Nextcloud mit der Arbeitsbaum des Inhabers und dem Klienten am Mac nachgemessen (J33)
 
 Gemessen am 21.09.2026 zwischen 14:01 und 16:03, **neben** dem laufenden Produkt
 am Orin und nie darin; die Klienten liefen auf dem Mac. Auftrag
 `firmenordner-dienst-nachmessen`, zweite Karte zu J33 und Folge der ersten
 Messung ([`../2026-09-21-firmenordner-dienste/MESSUNG.md`](../2026-09-21-firmenordner-dienste/MESSUNG.md),
 PR 760). Seafile ist raus: Blockspeicher, und echte Dateien am Gerät sind seit
-dem 21.09.2026 Ausschlusskriterium. Kolja am selben Tag: Rechte werden nur
+dem 21.09.2026 Ausschlusskriterium. Der Inhaber am selben Tag: Rechte werden nur
 vergeben, nie unterhalb entzogen — damit ist Nextcloud nicht mehr Pflicht.
 
 **Die Annahme** war: mindestens einer der zwei Dienste hält echte Dateien auf
@@ -74,7 +74,7 @@ Modell war entladen, die 49,9 GB gelten ohne. Der größte Wert dieser Messung
 
 ## Wie gemessen wurde
 
-**Die Schutzregel** (Kolja, 21.09.2026) und wie sie gehalten wurde:
+**Die Schutzregel** (der Inhaber, 21.09.2026) und wie sie gehalten wurde:
 
 - Alles, was die Messung anlegte, hieß `j33nach-*`: Compose-Projekte, Container,
   Volumes, Netze. Eigene Ports nur auf `127.0.0.1` (18081 Nextcloud, 18082
@@ -105,11 +105,11 @@ Modell war entladen, die 49,9 GB gelten ohne. Der größte Wert dieser Messung
   Klienten am Mac (Nextcloud stand dabei im Leerlauf). Nie lief unter Last mehr
   als ein Dienst.
 
-**Der Arbeitsbaum:** eine **Kopie** von Koljas Arbeitsbaum des Überordners
+**Der Arbeitsbaum:** eine **Kopie** von der Arbeitsbaum des Inhabers des Überordners
 `arasul` auf dem Mac (Quelle nur gelesen, nie beschrieben; sein Ordner mit
 `.git` blieb unberührt): 3,2 GB im Original, **619 Dateien, 111 MB, 134
 Ordner**, größte Datei 12 MB, 46 Dateien unter `.claude/`. Ausgeschlossen
-(Kolja): `.git`, `node_modules`, Bau-Ordner (`.next`, `.venv`, `__pycache__`,
+(der Inhaber): `.git`, `node_modules`, Bau-Ordner (`.next`, `.venv`, `__pycache__`,
 `dist`, `target`), die vier eingebetteten Produktrepos, `.claude/hooks`,
 `.claude/settings.json` und `settings.local.json`, jede `.env`. **Zusätzlich von
 mir** ausgeschlossen, weil sie Zugangsdaten tragen: `company/access.md` und
@@ -384,7 +384,7 @@ für den Ordner, den es heute gibt.
 [`rohdaten/nc-ebene2.txt`](rohdaten/nc-ebene2.txt),
 [`rohdaten/nc-ebene2b.txt`](rohdaten/nc-ebene2b.txt)):
 
-- **Mit reinem Vergeben geht es nicht** (die Regel, die Kolja am 21.09.2026 für
+- **Mit reinem Vergeben geht es nicht** (die Regel, die der Inhaber am 21.09.2026 für
   richtig hielt): Wurzel des Teamordners für `ben` gesperrt, das Blatt freigegeben
   — dann sieht `ben` **nichts** (`Firma/` leer), der Weg zum Blatt antwortet
   `500`, und auch die Kette lesbar zu geben ändert das nicht (404 überall). Eine
@@ -482,7 +482,7 @@ ein einzeln freigegebener Ordner an seiner echten Stelle im Baum.
 einen Scan, den jemand betreiben muss; (2) das Konto des Geräts liest seine
 eigenen Dateien nicht ohne `sudo`; (3) die einzige Weise, einen Ordner der Ebene 2
 einzeln zu vergeben, ist Entziehen nach unten, und die Regeln decken nur, was
-beim Setzen da war — das ist die Regel, die Kolja am 21.09.2026 gestrichen hat,
+beim Setzen da war — das ist die Regel, die der Inhaber am 21.09.2026 gestrichen hat,
 und die Messung sagt, warum: reines Vergeben ergibt dort **nichts**; (4) 2,1 GB
 Abbild, eine Datenbank, PHP — ein Vielfaches an Betrieb für die fünf Jahre
 unbeaufsichtigt. Die Übersicht der Änderungen (das Protokoll) bleibt bei
@@ -509,14 +509,14 @@ Nextcloud offen.
 Nextcloud mit `user_saml` der einzige Dienst, der das kann — dann mit dem Scan als
 Betrieb, `sudo` am Gerät und dem Bewusstsein, dass ein neuer Ordner erst nach der
 Sperre unsichtbar ist. Die Lizenzfrage (AGPL im verkauften Gerät) gehört zu G5 und
-bleibt bei Kolja; sie spricht ebenfalls für OpenCloud (Apache-2.0).
+bleibt beim Inhaber; sie spricht ebenfalls für OpenCloud (Apache-2.0).
 
 ## Was nicht gemessen wurde
 
 - **Die grafischen Klienten am Mac** (OpenCloud Desktop und Nextcloud Desktop):
   gemessen ist die Kommandozeile aus demselben Paket, dieselbe Abgleichmaschine,
   aber ohne Finder-Anbindung, ohne Auswahl der zu synchronisierenden Ordner, ohne
-  Virtual-Files. Was Kolja beim Ernten mit den grafischen ansehen kann, ist unten
+  Virtual-Files. Was der Inhaber beim Ernten mit den grafischen ansehen kann, ist unten
   aufgeführt.
 - **Windows und Linux als Klient**, mehr als zwei Rechner, Dateien über 12 MB,
   ein Abgleich außerhalb des Heimnetzes.
@@ -535,7 +535,7 @@ bleibt bei Kolja; sie spricht ebenfalls für OpenCloud (Apache-2.0).
 - **Wie schnell ein laufender Klient eine Änderung von außen erreicht:** gemessen
   ist, wann der Dienst sie kennt, nicht wann der Klient sie holt.
 
-## Schritte für die grafischen Klienten (Kolja, beim Ernten)
+## Schritte für die grafischen Klienten (der Inhaber, beim Ernten)
 
 Nichts davon ist Voraussetzung der Entscheidung; es sind die Stellen, an denen
 die grafischen Klienten von der Kommandozeile abweichen können.
@@ -592,4 +592,4 @@ handshake timeout`), einmal mit einem Abbild von 300 MB; eine Wiederholung mit
   ab. Beim Aufräumen sind `rm -r` und `find -delete` durchgegangen; wer die
   Messung wiederholt, sollte das wissen.
 - **Auch dieser Merge startet `dashboard-backend` neu**, wie schon in der ersten
-  Messung gefunden: der PR wartet deshalb auf Kolja.
+  Messung gefunden: der PR wartet deshalb auf den Inhaber.

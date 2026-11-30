@@ -22,6 +22,13 @@ import { ICH_ID, PERSONEN } from './firma';
 /** Die Fassung der Bibliothek, auf der die Apps der Demo stehen. */
 const MARKEN = '6.1.0';
 
+/**
+ * Testdaten, kein echtes Passwort: die Demo hat kein Backend, und die zwei
+ * Startpasswörter sind gespielte Antworten, die jeder im Quelltext lesen kann.
+ */
+const TESTDATEN_STARTPASSWORT_NEUES_KONTO = 'Weide-Kupfer-Tor-4821';
+const TESTDATEN_STARTPASSWORT_ZURUECKGESETZT = 'Mohn-Birke-Anker-3907';
+
 const ASCII: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss', ı: 'i', é: 'e' };
 
 /** `m.kerschner`: erster Buchstabe des Vornamens, Punkt, Nachname. */
@@ -231,7 +238,7 @@ export function verwaltungApi(
         angelegt: jetzt(),
       };
       return [
-        ok(benutzer(konto, sprache), 201, { startpasswort: 'Weide-Kupfer-Tor-4821' }),
+        ok(benutzer(konto, sprache), 201, { startpasswort: TESTDATEN_STARTPASSWORT_NEUES_KONTO }),
         { ...z, konten: [...z.konten, konto] },
       ];
     }
@@ -263,7 +270,7 @@ export function verwaltungApi(
     }
     if (methode === 'PUT' && was === 'passwort') {
       return [
-        ok(null, 200, { startpasswort: 'Mohn-Birke-Anker-3907' }),
+        ok(null, 200, { startpasswort: TESTDATEN_STARTPASSWORT_ZURUECKGESETZT }),
         { ...z, konten: z.konten.map(x => (x.id === id ? { ...x, startpasswort: true } : x)) },
       ];
     }

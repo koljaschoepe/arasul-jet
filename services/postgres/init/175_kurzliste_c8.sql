@@ -10,7 +10,7 @@
 -- Ollama-Modelle und wurden von `/download` und `/load` seit langem einzeln
 -- abgewiesen.
 --
--- Entscheidung Kolja 27.08.2026, festgelegt an `ollama list` am Orin. Vier
+-- Entscheidung des Inhabers 27.08.2026, festgelegt an `ollama list` am Orin. Vier
 -- Modelle bleiben:
 --
 --   hf.co/unsloth/Qwen3.8-27B-GGUF:IQ4_XS   Standard, laeuft heute in den Flows

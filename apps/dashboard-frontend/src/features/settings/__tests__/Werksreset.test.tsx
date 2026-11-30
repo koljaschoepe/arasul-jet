@@ -19,7 +19,7 @@ vi.mock('@/hooks/useApi', () => ({
 
 const logout = vi.fn();
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ logout, user: { username: 'kolja' }, isAuthenticated: true }),
+  useAuth: () => ({ logout, user: { username: 'inhaber' }, isAuthenticated: true }),
 }));
 
 vi.mock('@/contexts/ToastContext', () => ({

@@ -1188,7 +1188,7 @@ Haelfte liegt als `config/public_license_key.pem` im Repo (Ausnahme von
 `*.pem` in `.gitignore`), damit im Artefakt und in jedem Deploy, und
 `compose.app.yaml` reicht sie nur lesbar nach
 `/arasul/config/public_license_key.pem` -- den Pfad, den der Dienst liest. Die
-private Haelfte liegt **nur im macOS-Schluesselbund von Kolja** (Konto
+private Haelfte liegt **nur im macOS-Schluesselbund vom Inhaber** (Konto
 `arasul`, Dienst `Arasul Lizenz privat`, als eine Zeile base64 der PEM-Datei),
 nie im Repo, nie am Geraet. Der Grace-Mode ist gestrichen: ohne Schluessel
 oder mit falscher Signatur antwortet `POST /api/license/activate` mit 400 und
@@ -1603,7 +1603,7 @@ jede App mit Freigaben ein.
 Seit dem Auftrag **sicherung-auf-ssd-mit-code** (02.10.2026, J37) **trägt die
 Sicherung einen Kunden: SSD einstecken, verschlüsselt gesichert, im Frontend
 zurückgeholt, und ein Werksreset macht dank Code keine Sicherung unlesbar.**
-Anlass war Koljas Sicherung der Belege-App auf den Mac, die vom 26.09. bis
+Anlass war die Sicherung des Inhabers der Belege-App auf den Mac, die vom 26.09. bis
 01.10.2026 still ausfiel (146 Ausfälle), weil die Neuinstallation einen neuen
 Schlüssel erzeugte. Die offene Frage, ob `*_latest` auf Klartext zeigt, ist
 beantwortet: am Orin zeigt es auf die verschlüsselte Datei (`Salted__`),
@@ -1681,7 +1681,7 @@ einem HMAC des Containernamens aus `jwt_secret` in der Umgebung der App. Zahlen
 je App, Stand, Name und Ergebnis in `ausgang_zaehler` (Migration 191), auch die
 Aufrufe externer Modelle durch die Plattform; Einstellungen > Verbindungen zeigt
 eingetragen, genutzt, abgewiesen (rot). `verbindungen` ist die Freigabe, keine
-zweite Freigabe daneben (Entscheidung ohne Rückfrage, Kolja war nicht da).
+zweite Freigabe daneben (Entscheidung ohne Rückfrage, der Inhaber war nicht da).
 
 Gemessen nach dem Deploy am Orin mit `scripts/test/ausgang-abnahme.sh` als
 `probe-admin`: **42 von 42**. Probe-App mit `verbindungen [example.org]`: CONNECT

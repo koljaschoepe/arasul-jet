@@ -71,7 +71,7 @@ ALTER TYPE flow_run_status ADD VALUE IF NOT EXISTS 'abgelaufen';
 -- `app_id`/`stand` stehen trotzdem in der Zeile, und zwar nicht als Bequem-
 -- lichkeit: sie sind der NAMENSRAUM. Wer eine Freigabe sehen darf, entscheidet
 -- `app_members` -- „jeder Mitarbeiter, der die App freigegeben hat, darf
--- bestaetigen oder ablehnen" (Entscheidung Kolja vom 27.08.2026). Diese Frage
+-- bestaetigen oder ablehnen" (Entscheidung des Inhabers vom 27.08.2026). Diese Frage
 -- laesst sich mit diesen zwei Spalten in einem JOIN beantworten, ohne den Lauf
 -- dazuzuladen. Ein Rollenmodell je Flow gibt es nicht, und der Flow nennt
 -- keine Person: er fordert eine Freigabe an, kein Gegenzeichnen durch Frau X.

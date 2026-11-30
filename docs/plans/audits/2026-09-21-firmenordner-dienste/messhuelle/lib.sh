@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gemeinsames der Messung J33. Laeuft AM ORIN, neben dem Produkt.
 #
-# Schutzregel (Kolja, 21.09.2026): nichts am Produkt anfassen. Alles, was diese
+# Schutzregel (der Inhaber, 21.09.2026): nichts am Produkt anfassen. Alles, was diese
 # Messung anlegt, heisst `j33mess-*` (Container, Volumes, Netze, Abbild des
 # Klienten) und hat eine RAM-Grenze. Vor und nach jedem Schritt prueft `wacht`,
 # ob ein Container, der NICHT so heisst, neu gestartet wurde oder nicht mehr

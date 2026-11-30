@@ -80,7 +80,7 @@ if [ -z "$A" ] || [ -z "$A_PASS" ] || [ -z "$B" ] || [ -z "$B_PASS" ]; then
 fi
 for wer in "$ARASUL_BENUTZER" "$A" "$B"; do
   if [ "$wer" = "admin" ]; then
-    echo "Nie das Konto admin: das ist Koljas Konto. Probekonten nehmen."
+    echo "Nie das Konto admin: das ist das Konto des Inhabers. Probekonten nehmen."
     exit 2
   fi
 done

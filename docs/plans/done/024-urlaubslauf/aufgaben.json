@@ -123,13 +123,13 @@
     "id": "P4-G1-01",
     "phase": 4,
     "strang": "gate",
-    "titel": "Rest aus dem Feature-Audit 023 sichten und entscheiden, was ohne Kolja machbar ist",
+    "titel": "Rest aus dem Feature-Audit 023 sichten und entscheiden, was ohne den Inhaber machbar ist",
     "abnahme": "bash scripts/test/abnahmen.sh",
     "bedingung": "je uebernommener Aufgabe entweder erledigt und live belegt, oder mit Grund uebersprungen",
     "deckel_minuten": 120,
     "zustand": "offen",
     "versuche": 0,
-    "notiz": "Die Liste steht im abgeschlossenen Plan 023, der am 24.08.2026 aus dem Arbeitsbaum genommen wurde: `git show 4837f70b:docs/plans/done/023-feature-audit/plan.md`, Abschnitt Stand. D9-Positivpfad braucht Koljas API-Schluessel und wird NIE erfragt."
+    "notiz": "Die Liste steht im abgeschlossenen Plan 023, der am 24.08.2026 aus dem Arbeitsbaum genommen wurde: `git show 4837f70b:docs/plans/done/023-feature-audit/plan.md`, Abschnitt Stand. D9-Positivpfad braucht des Inhabers API-Schluessel und wird NIE erfragt."
   },
   {
     "id": "P4-J13-04",
@@ -309,7 +309,7 @@
     "deckel_minuten": 240,
     "zustand": "offen",
     "versuche": 0,
-    "notiz": "Die Doku-Seite selbst gehoert nach `ara-kit`. Was hierher gehoert, ist der Beleg, dass die dreizehn Endpunkte in `routes/external/` sich so verhalten, wie sie beschrieben werden. D9-Positivpfad bleibt aussen vor: er braucht Koljas Schluessel, und der wird NIE erfragt."
+    "notiz": "Die Doku-Seite selbst gehoert nach `ara-kit`. Was hierher gehoert, ist der Beleg, dass die dreizehn Endpunkte in `routes/external/` sich so verhalten, wie sie beschrieben werden. D9-Positivpfad bleibt aussen vor: er braucht des Inhabers Schluessel, und der wird NIE erfragt."
   },
   {
     "id": "P12-ALL-01",
@@ -351,7 +351,7 @@
     "id": "P14-BERICHT-01",
     "phase": 14,
     "strang": "gate",
-    "titel": "Abschlussbericht: was erreicht wurde, was nicht, und was bei Kolja liegt",
+    "titel": "Abschlussbericht: was erreicht wurde, was nicht, und was beim Inhaber liegt",
     "abnahme": "python3 scripts/test/plan-faden.py",
     "bedingung": "eine Seite mit Gate-Stand, offenen Punkten und je Punkt einer Entscheidung oder einem naechsten Schritt",
     "deckel_minuten": 120,

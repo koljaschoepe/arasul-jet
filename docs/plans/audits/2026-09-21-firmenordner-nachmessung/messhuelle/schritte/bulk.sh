@@ -1,4 +1,4 @@
-# Orin. Dauer, RAM und CPU fuer Koljas Arbeitsbaum, nur der Dienst (ohne WLAN dazwischen).
+# Orin. Dauer, RAM und CPU fuer der Arbeitsbaum des Inhabers, nur der Dienst (ohne WLAN dazwischen).
 #   bulk.sh <kandidat> <basis-url> <nutzer:passwort> <fern-ordner> <datenpfad-am-geraet>
 cd ~/j33nach && . ./lib.sh; set +e +o pipefail
 K=$1; URL=$2; AUTH=$3; FERN=$4; DATEN=$5

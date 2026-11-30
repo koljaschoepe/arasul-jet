@@ -3,7 +3,7 @@
 # Modelle am Geraet laden, per SSH und ohne Admin-Passwort (Auftrag J4)
 # =============================================================================
 # Wer einem Kunden ein Modell auf das Geraet legt -- das Ara-Kit, ein Partner,
-# Kolja --, hat am Geraet SSH, aber kein Passwort des Kunden, und das Kit
+# Der Inhaber --, hat am Geraet SSH, aber kein Passwort des Kunden, und das Kit
 # traegt nur einen Schluessel mit `app:deploy`. `POST /api/models/download`
 # verlangt eine Sitzung als Administrator. Deshalb dieser Weg, nach dem Muster
 # von `lizenz-geraet.sh`: der Backend-Container laedt selbst, mit demselben

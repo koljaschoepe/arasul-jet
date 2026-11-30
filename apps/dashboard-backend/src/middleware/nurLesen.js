@@ -1,5 +1,5 @@
 /**
- * Nur lesen nach Ablauf der Lizenz (J63, Beschluss Kolja vom 30.11.2026,
+ * Nur lesen nach Ablauf der Lizenz (J63, Beschluss des Inhabers vom 30.11.2026,
  * Vertrag Endkunde Ziffer 4 Abs. 4).
  *
  * Laeuft die Lizenzdatei ab, arbeitet das Geraet 30 Tage weiter und zeigt dem
