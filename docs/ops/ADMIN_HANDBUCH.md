@@ -633,6 +633,35 @@ Ohne Anmeldung, per SSH am Gerät (so spielt das Ara-Kit sie ein):
 `entfernen` nimmt die Lizenz wieder vom Gerät, wie **DELETE /api/license**:
 danach steht es auf Community (Stand 25.09.2026).
 
+#### Das Abo (seit 30.11.2026)
+
+Arasul kostet 390 € im Monat je Firma (jährlich 3.900 €), ohne Grenze bei
+Apps und Personen. Das Abo kommt als **Lizenzdatei**: Firma, Laufzeit und
+„unbegrenzt“ stehen darin, unterschrieben von Arasul und an Ihr Gerät
+gebunden. Das Gerät prüft die Datei selbst und meldet nichts nach außen.
+
+- **Einspielen und verlängern:** Verwaltung → Gerät → Lizenz, „Einspielen“,
+  dann „Datei wählen“ (oder den Inhalt einfügen). Die neue Datei gilt sofort,
+  ohne Neustart. Spielen Sie die Verlängerung vor dem Ablauf ein, dann gibt es
+  keinen Ausfall. Die Seite zeigt **Firma**, **gültig bis** und darunter, ab
+  wann die Laufzeit gilt.
+- **Eine Datei, die nicht passt,** ändert nichts: falsche Unterschrift, eine
+  Datei für das Gerät einer anderen Firma oder eine Abo-Datei ohne Bindung an
+  ein Gerät lehnt das Gerät mit einem Satz ab, und die bisherige Lizenz bleibt.
+- **Nach dem Ablauf** arbeitet das Gerät noch **30 Tage** weiter. Die
+  Startseite und die Seite Lizenz zeigen dem Administrator, ab welchem Tag es
+  nur noch zum Lesen bereitsteht.
+- **Danach nur lesen** (Vertrag Ziffer 4 Abs. 4): Daten ansehen und
+  exportieren geht weiter, auch eine Sicherung ziehen und sich anmelden. Nichts
+  lässt sich anlegen oder ändern, keine neue App einspielen, kein Flow startet
+  nach Zeitplan, das Terminal bleibt zu. Apps nehmen nur noch lesende Anfragen
+  an; ein Versuch zu schreiben endet mit „Das Gerät steht nur zum Lesen
+  bereit“ (HTTP 403, Code `NUR_LESEN`). Ihre Daten bleiben immer zugänglich.
+  Eine neue Lizenzdatei hebt den Zustand sofort auf.
+
+Wie Arasul die Datei ausstellt und wo der Schlüssel dafür liegt:
+`docs/ops/LIZENZ_SCHLUESSEL.md`.
+
 ### Benutzer anlegen, sperren und löschen
 
 **In der Oberfläche: Verwaltung → Personen.** In der
