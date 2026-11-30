@@ -24,11 +24,18 @@ export interface Belegung {
 export interface LizenzInfo {
   valid: boolean;
   tier: Stufe;
+  /** `abo` seit J63: Firma, Laufzeit, unbegrenzt, an das Gerät gebunden. */
+  art?: 'abo' | 'lizenz';
   graceMode?: boolean;
+  /** Nachfrist vorbei: das Gerät steht nur zum Lesen bereit (J63). */
+  nurLesen?: boolean;
+  abgelaufen?: boolean;
   error?: string;
   warning?: string;
   customer?: string;
+  issuedAt?: string;
   expiresAt?: string;
+  nachfristBis?: string;
   daysRemaining?: number;
   hardwareFingerprint: string;
   nutzung: { stufe: Stufe; konten: Belegung; apps: Belegung };
@@ -47,7 +54,10 @@ export function useLizenzEinspielen() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (licenseKey: string) =>
-      api.post<{ success: boolean; license: { tier: Stufe } }>(
+      api.post<{
+        success: boolean;
+        license: { tier: Stufe; art?: 'abo' | 'lizenz'; expiresAt?: string };
+      }>(
         '/license/activate',
         { licenseKey },
         // Die Meldung steht unter dem Feld, dort, wo sie jemand liest, der

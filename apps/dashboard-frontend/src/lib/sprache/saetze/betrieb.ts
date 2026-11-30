@@ -43,8 +43,12 @@ export const SAETZE_BETRIEB: Record<string, string> = {
   '{}: Adresse kopieren': '{}: copy address',
   'Geräte im Tailnet ({} erreichbar)': 'Devices on the tailnet ({} reachable)',
   'Lizenz eingespielt. Das Gerät steht auf {}.': 'License installed. The device is now on {}.',
-  '{}. Bis dahin gilt sie weiter; danach steht das Gerät auf Community.':
-    '{}. Until then it stays valid; after that the device falls back to Community.',
+  'Lizenz eingespielt. Das Abo gilt bis {}.': 'Licence installed. The subscription runs until {}.',
+  'Laufzeit ab {}': 'Term from {}',
+  '{}. Spielen Sie die neue Lizenzdatei ein, sie gilt sofort.':
+    '{}. Install the new licence file, it takes effect at once.',
+  'Die Lizenz ist abgelaufen. Ab {} steht das Gerät nur zum Lesen bereit.':
+    'The licence has expired. From {} the device is read only.',
   'Kein Name hinterlegt. Die Anmeldeseite zeigt „{}“.': 'No name set. The sign-in page shows “{}”.',
   'Steht über dem Anmeldeformular. Leer zeigt dort „{}“.':
     'Shown above the sign-in form. If left empty, it shows “{}” there.',

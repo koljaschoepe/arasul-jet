@@ -162,6 +162,87 @@ describe('Lizenz', () => {
   });
 });
 
+describe('Lizenz als Abo (J63)', () => {
+  const ABO = {
+    ...LIZENZ,
+    art: 'abo',
+    customer: 'Muster Metallbau GmbH',
+    issuedAt: '2026-12-01T10:00:00.000Z',
+    expiresAt: '2027-11-30T23:59:59.000Z',
+    nurLesen: false,
+    nutzung: {
+      stufe: 'professional',
+      konten: { belegt: 6, grenze: -1 },
+      apps: { belegt: 3, grenze: -1 },
+    },
+  };
+
+  it('zeigt Abo, Firma und Laufzeit', async () => {
+    antworte({ '/license/info': ABO });
+    render(<Lizenz />, { wrapper: huelle });
+    expect(await screen.findByTestId('lizenz-stufe')).toHaveTextContent('Abo');
+    expect(screen.getByText('Muster Metallbau GmbH')).toBeInTheDocument();
+    expect(screen.getByTestId('lizenz-bis')).toHaveTextContent('30.11.2027');
+    expect(screen.getByTestId('lizenz-ab')).toHaveTextContent('Laufzeit ab 1.12.2026');
+    expect(screen.queryByTestId('lizenz-nur-lesen')).not.toBeInTheDocument();
+  });
+
+  it('in der Nachfrist steht der Hinweis, danach nur lesen mit Grund', async () => {
+    antworte({
+      '/license/info': {
+        ...ABO,
+        graceMode: true,
+        warning:
+          'Die Lizenz ist am 30.11.2027 abgelaufen. Bis 30.12.2027 arbeitet das Gerät weiter',
+      },
+    });
+    const { unmount } = render(<Lizenz />, { wrapper: huelle });
+    expect(await screen.findByTestId('lizenz-nachfrist')).toHaveTextContent('30.12.2027');
+    unmount();
+
+    antworte({
+      '/license/info': {
+        ...ABO,
+        valid: false,
+        tier: 'community',
+        nurLesen: true,
+        abgelaufen: true,
+        error: 'Die Lizenz ist am 30.11.2027 abgelaufen. Das Gerät steht nur zum Lesen bereit.',
+        nutzung: { ...ABO.nutzung, stufe: 'community' },
+      },
+    });
+    render(<Lizenz />, { wrapper: huelle });
+    expect(await screen.findByTestId('lizenz-nur-lesen')).toHaveTextContent('nur zum Lesen');
+    expect(screen.queryByTestId('lizenz-abgelehnt')).not.toBeInTheDocument();
+    expect(screen.getByTestId('lizenz-bis')).toHaveTextContent('30.11.2027');
+  });
+
+  it('nimmt eine neue Datei an und spielt ihren Inhalt ein', async () => {
+    const user = userEvent.setup();
+    antworte({ '/license/info': ABO });
+    api.post.mockResolvedValue({
+      success: true,
+      license: { tier: 'professional', art: 'abo', expiresAt: '2028-11-30T23:59:59.000Z' },
+    });
+    render(<Lizenz />, { wrapper: huelle });
+    await user.click(await screen.findByTestId('lizenz-einspielen-oeffnen'));
+    const inhalt = `${'e'.repeat(60)}.${'s'.repeat(60)}`;
+    const datei = new File([`${inhalt}\n`], 'muster.arasul-lizenz', { type: 'text/plain' });
+    await user.upload(screen.getByTestId('lizenz-datei'), datei);
+    expect(await screen.findByTestId('lizenz-dateiname')).toHaveTextContent('muster.arasul-lizenz');
+    expect(screen.getByTestId('lizenz-feld')).toHaveValue(inhalt);
+    await user.click(screen.getByTestId('lizenz-einspielen'));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(
+        '/license/activate',
+        { licenseKey: inhalt },
+        expect.anything()
+      )
+    );
+    expect(toast.success).toHaveBeenCalledWith('Lizenz eingespielt. Das Abo gilt bis 30.11.2028.');
+  });
+});
+
 describe('Fernzugriff', () => {
   it('ein Schalter mit Adresse; Technik erst aufgeklappt', async () => {
     const user = userEvent.setup();

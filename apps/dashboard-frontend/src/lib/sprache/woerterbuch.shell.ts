@@ -780,6 +780,22 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Live- und Testfassung erfüllen': 'Live and test versions do not meet',
   Lizenz: 'Licence',
   'Lizenz eingespielt. Das Gerät steht auf': 'Licence installed. The device is now on',
+  'Lizenz eingespielt. Das Abo gilt bis': 'Licence installed. The subscription runs until',
+  Lizenzdatei: 'Licence file',
+  'Laufzeit ab': 'Term from',
+  Abo: 'Subscription',
+  'Nur lesen': 'Read only',
+  'Datei wählen': 'Choose file',
+  'Diese Datei ist keine Lizenzdatei: sie ist zu groß.':
+    'This is not a licence file: it is too large.',
+  '. Spielen Sie die neue Lizenzdatei ein, sie gilt sofort.':
+    '. Install the new licence file, it takes effect at once.',
+  'Wählen Sie die Lizenzdatei oder fügen Sie ihren Inhalt ein. Sie wird geprüft, bevor sie gilt; eine, die nicht besteht, ändert nichts.':
+    'Choose the licence file or paste its content. It is checked before it applies; one that fails changes nothing.',
+  'Die Lizenz ist abgelaufen. Das Gerät steht nur zum Lesen bereit.':
+    'The licence has expired. The device is read only.',
+  'Die Lizenz ist abgelaufen. Ab': 'The licence has expired. From',
+  'steht das Gerät nur zum Lesen bereit.': 'the device is read only.',
   'Lizenz einspielen': 'Install licence',
   'Logo wählen': 'Choose logo',
   'Lädt herunter': 'Downloading',

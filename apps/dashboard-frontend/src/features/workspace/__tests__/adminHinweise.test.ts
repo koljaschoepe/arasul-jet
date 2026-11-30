@@ -102,6 +102,19 @@ describe('Hinweise für den Administrator', () => {
         ?.text
     ).toMatch(/ausgeschöpft/);
     expect(lizenzHinweis({ ...basis, valid: false, tier: 'community' })).toBeNull();
+    // J63: in der Nachfrist nennt der Hinweis den Tag, ab dem nur lesen gilt,
+    // danach sagt er es.
+    expect(
+      lizenzHinweis({
+        ...basis,
+        graceMode: true,
+        daysRemaining: -3,
+        nachfristBis: '2026-12-25T00:00:00.000Z',
+      })?.text
+    ).toBe('Die Lizenz ist abgelaufen. Ab 25.12.2026 steht das Gerät nur zum Lesen bereit.');
+    expect(
+      lizenzHinweis({ ...basis, valid: false, tier: 'community', nurLesen: true })?.text
+    ).toMatch(/nur zum Lesen/);
     // Seit M5 führt der Hinweis in den Bereich Gerät, zum Abschnitt Lizenz.
     expect(lizenzHinweis({ ...basis, daysRemaining: 3 })?.ziel).toEqual({
       bereich: 'geraet',
