@@ -896,7 +896,14 @@ export function antworte(
       case '/api/werkstatt/suche':
         return [
           ok(
-            sucheMeldungen(z, a.suche.get('q') ?? '', Number(a.suche.get('limit') ?? 10), sprache)
+            rechteVon(z).entwickler
+              ? sucheMeldungen(
+                  z,
+                  a.suche.get('q') ?? '',
+                  Number(a.suche.get('limit') ?? 10),
+                  sprache
+                )
+              : []
           ),
           z,
         ];
@@ -916,6 +923,8 @@ export function antworte(
   // Eine Freigabe in „Für Sie" entschieden (Rückfall der Shell, Kontrakt 12).
   const freigabe = pfad.match(/^\/api\/freigabe-anfragen\/(\d+)\/(bestaetigen|ablehnen)$/);
   if (freigabe && methode === 'POST') {
+    if (!rechteVon(z).verwaltung)
+      return [fehler(403, 'FORBIDDEN', 'Das darf nur, wer freigibt.'), z];
     const id = Number(freigabe[1]);
     for (const app of FACH_APPS) {
       const e = z.bestand[app].find(x => x.id === id);
@@ -997,6 +1006,8 @@ export function antworte(
 
   const einzeln = pfad.match(/^\/api\/rueckmeldungen\/(\d+)$/);
   if (einzeln && (methode === 'PATCH' || methode === 'DELETE')) {
+    if (!rechteVon(z).entwickler)
+      return [fehler(403, 'FORBIDDEN', 'Das Recht in der Werkstatt fehlt.'), z];
     const id = Number(einzeln[1]);
     const m = z.meldungen.find(x => x.id === id);
     if (!m) return [fehler(404, 'NOT_FOUND', 'Diese Rückmeldung gibt es nicht.'), z];

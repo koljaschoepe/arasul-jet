@@ -406,4 +406,16 @@ describe('die Sicht und die Verwaltung (J55)', () => {
     expect(app.json.data.staende.test?.version).toBe('1.5.0');
     expect(app.json.data.staende.live.version).toBe('1.4.0');
   });
+
+  it('die Mitarbeiterin darf Meldungen weder ändern noch löschen noch freigeben', () => {
+    const z = wechseln(anfangsZustand(), 'mitarbeit');
+    expect(
+      daten(z, frage('PATCH', '/api/rueckmeldungen/100', { stand_meldung: 'umgesetzt' })).status
+    ).toBe(403);
+    expect(daten(z, frage('DELETE', '/api/rueckmeldungen/100')).status).toBe(403);
+    expect(daten(z, frage('POST', '/api/freigabe-anfragen/1/bestaetigen', {})).status).toBe(403);
+    expect(
+      daten<{ data: unknown[] }>(z, frage('GET', '/api/werkstatt/suche')).json.data
+    ).toEqual([]);
+  });
 });
