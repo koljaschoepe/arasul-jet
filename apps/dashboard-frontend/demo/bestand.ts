@@ -39,6 +39,12 @@ export interface Schritt {
   am: string;
   wer: number;
   text: Text | string;
+  /**
+   * Was Menschen einander schreiben (`notiz`, Reiter „Notizen“) oder der
+   * Grund für eine Stufe neben dem Ablauf (`grund`, unter „Daten“). Ohne
+   * Angabe ein Schritt des Ablaufs, den die Fach-App nicht als Verlauf zeigt.
+   */
+  art?: 'notiz' | 'grund';
 }
 
 export interface Eintrag {
@@ -527,16 +533,17 @@ function angebote(jetzt: number): Eintrag[] {
       );
     }
     if (e.stand === 'abgelehnt') {
-      verlauf.push(
-        schritt(
+      verlauf.push({
+        art: 'grund',
+        ...schritt(
           Math.max(1, alt - 12) * 24,
           wer,
           r.z() < 0.6
             ? T('Abgelehnt: Kunde hat anders vergeben', 'Declined: customer chose another supplier')
             : T('Abgelehnt: Vorhaben verschoben', 'Declined: project postponed'),
           jetzt
-        )
-      );
+        ),
+      });
     }
     e.verlauf = verlauf;
     e.dateien = [
@@ -1214,8 +1221,41 @@ export function anfangsBestand(jetzt = Date.now()): Bestand {
       e.angelegt_am = e.verlauf[0]?.am ?? e.angelegt_am;
       e.geaendert_am = e.verlauf[e.verlauf.length - 1]?.am ?? e.geaendert_am;
     }
+  // Ein paar Notizen mit @ (J61): die Fach-App zeigt sie im Reiter „Notizen“.
+  for (const [app, liste] of Object.entries(b) as [AppKennung, Eintrag[]][]) {
+    const offen = liste.filter(e => e.stand === STAENDE[app][0]![0] || e.stand === FREIGABE_STAND[app]);
+    offen.slice(0, 3).forEach((e, i) => {
+      const [wer, text] = NOTIZEN[(i + app.length) % NOTIZEN.length]!;
+      const zuletzt = Date.parse(e.verlauf[e.verlauf.length - 1]?.am ?? e.angelegt_am);
+      e.verlauf.push({
+        am: new Date(Math.min(zuletzt + 40 * 60_000, jetzt)).toISOString(),
+        wer,
+        text,
+        art: 'notiz',
+      });
+    });
+  }
   return b;
 }
+
+/** Notizen der Musterfirma: wer schreibt, und was, mit einer Erwähnung. */
+const NOTIZEN: [number, Text][] = [
+  [
+    1,
+    T(
+      '@Miriam Kerschner bitte bis Freitag ansehen, der Kunde wartet.',
+      '@Miriam Kerschner please look at this by Friday, the customer is waiting.'
+    ),
+  ],
+  [2, T('Maße vor Ort geprüft, passt so.', 'Measurements checked on site, all fine.')],
+  [
+    1,
+    T(
+      'Rückfrage beim Kunden läuft, @Thomas Kerschner meldet sich.',
+      'Query with the customer is open, @Thomas Kerschner will get back.'
+    ),
+  ],
+];
 
 /** Ein Text der Daten in der Sprache des Besuchers. */
 export function txt(w: Wert | undefined, sprache: 'de' | 'en'): string {
@@ -1257,6 +1297,19 @@ export const STAENDE: Record<AppKennung, [string, Text][]> = {
     ['genehmigt', T('Genehmigt', 'Approved')],
     ['abgelehnt', T('Abgelehnt', 'Declined')],
   ],
+};
+
+/**
+ * Die Stufen neben dem Ablauf (J61): wer dorthin zieht, nennt einen Grund.
+ * Die übrigen Stände sind der Ablauf, in dieser Reihenfolge; die Stufen legt
+ * fest, wer die App baut, und eine Änderung ist eine neue Fassung.
+ */
+export const AUS_STAENDE: Record<AppKennung, string[]> = {
+  angebote: ['abgelehnt'],
+  wareneingang: ['reklamiert'],
+  wartungsplan: [],
+  pruefprotokolle: ['nacharbeit'],
+  urlaub: ['abgelehnt'],
 };
 
 export function standText(app: AppKennung, stand: string): Text {

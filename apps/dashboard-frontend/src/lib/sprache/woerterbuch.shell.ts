@@ -1534,4 +1534,12 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Zurück zur Startseite': 'Back to home',
   'Fassung: Test. Zu Live wechseln': 'Version: test. Switch to live',
   'Fassung: Live. Zu Test wechseln': 'Version: live. Switch to test',
+  // Bausteine der Fach-App (Bibliothek 6.1.0, J61)
+  'Datei anhängen': 'Attach file',
+  'Foto aufnehmen': 'Take photo',
+  'Noch kein Anhang.': 'No attachment yet.',
+  PDF: 'PDF',
+  Bild: 'Image',
+  'Notiz schreiben, @ erwähnt': 'Write a note, @ mentions',
+  'Noch keine Notiz.': 'No note yet.',
 };

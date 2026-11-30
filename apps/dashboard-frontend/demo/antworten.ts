@@ -549,7 +549,11 @@ function fachApp(
       verlauf.push(schritt({ de: `Stand: ${t.de}`, en: `Status: ${t.en}` }));
     }
     if (typeof koerper.notiz === 'string' && koerper.notiz.trim()) {
-      verlauf.push(schritt(koerper.notiz.trim().slice(0, 500)));
+      // Mit einem Stufenwechsel ist der Satz sein Grund, sonst eine Notiz.
+      verlauf.push({
+        ...schritt(koerper.notiz.trim().slice(0, 500)),
+        art: stand !== e.stand ? 'grund' : 'notiz',
+      });
     }
     let neu: Eintrag = {
       ...e,
@@ -669,11 +673,14 @@ function entscheiden(
     felder: !ja && app === 'urlaub' ? { ...e.felder, notiz: grund.trim() } : e.felder,
     verlauf: [
       ...e.verlauf,
-      schritt(
-        ja
-          ? { de: 'Freigegeben', en: 'Approved' }
-          : { de: `Abgelehnt: ${grund.trim()}`, en: `Declined: ${grund.trim()}` }
-      ),
+      {
+        ...schritt(
+          ja
+            ? { de: 'Freigegeben', en: 'Approved' }
+            : { de: `Abgelehnt: ${grund.trim()}`, en: `Declined: ${grund.trim()}` }
+        ),
+        ...(ja ? {} : { art: 'grund' as const }),
+      },
     ],
     geaendert_am: jetzt(),
   };

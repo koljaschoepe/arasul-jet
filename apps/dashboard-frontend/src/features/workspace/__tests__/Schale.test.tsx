@@ -129,8 +129,35 @@ describe('Dock', () => {
     );
     expect(within(popup).getByText('Weitere')).toBeInTheDocument();
     fireEvent.click(within(popup).getByText('App C'));
-    expect(useWorkspaceStore.getState().ansicht).toMatchObject({ type: 'app', appId: 'app-c' });
+    expect(useWorkspaceStore.getState().ansicht).toMatchObject({
+      type: 'app',
+      appId: 'app-c',
+      ziel: '/?neu=1',
+    });
     expect(useWorkspaceStore.getState().neuOffen).toBe(false);
+  });
+
+  it('merkt sich je Person, wo zuletzt angelegt wurde, und stellt es nach oben (J61)', async () => {
+    window.localStorage.clear();
+    huelle(
+      <>
+        <SchalenDock />
+        <NeuAuswahl />
+      </>
+    );
+    fireEvent.click(screen.getByTestId('dock-plus'));
+    let popup = await screen.findByTestId('neu-popup');
+    fireEvent.click(await within(popup).findByText('Urlaubsantrag'));
+    expect(useWorkspaceStore.getState().ansicht).toMatchObject({ ziel: '/?neu=1' });
+    fireEvent.click(screen.getByTestId('dock-plus'));
+    popup = await screen.findByTestId('neu-popup');
+    const titel = within(popup)
+      .getAllByRole('button')
+      .map(b => b.textContent ?? '');
+    const erster = titel.findIndex(t => t.includes('Urlaubsantrag'));
+    expect(erster).toBeGreaterThanOrEqual(0);
+    expect(erster).toBeLessThan(titel.findIndex(t => t.includes('App C')));
+    window.localStorage.clear();
   });
 
   it('Store öffnet den Store und markiert ihn', () => {

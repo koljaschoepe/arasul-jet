@@ -9,8 +9,10 @@
  * je Sprache und Breite (360, 390, 768, 1440 px) durch die Demo:
  *
  *   Startseite (Firma, Kennzahlen, Freigaben, kein Band, nirgends „Sample")
- *   → je Fach-App: Liste, ein Eintrag angelegt, einer geändert, eine Datei
- *   geöffnet → Werkstatt → geführter Weg (beginnt nicht von selbst)
+ *   → je Fach-App: Kennzahlzeile und Board, eine Karte mit Maus oder Finger
+ *   gezogen, eine mit Grund neben den Ablauf, ein Eintrag angelegt, der
+ *   Datensatz mit Reitern, eine Notiz mit @, ein Anhang und das PDF → wer
+ *   nicht prüfen darf, kommt nicht an der Freigabe vorbei → `?neu=1` → Werkstatt → geführter Weg (beginnt nicht von selbst)
  *   → Zurücksetzen.
  *
  * Gemessen wird: am Handy Menü und Plus oben, kein Dock, kein Glas-X und
@@ -239,7 +241,9 @@ async function bild(seite, name) {
   if (BILDER) await seite.screenshot({ path: path.join(BILDER, `${name}.png`) });
 }
 
-const FACH_APPS = ['angebote', 'wareneingang', 'wartungsplan', 'pruefprotokolle', 'urlaub'];
+const FACH_APPS = process.env.ARASUL_FACH
+  ? process.env.ARASUL_FACH.split(',')
+  : ['angebote', 'wareneingang', 'wartungsplan', 'pruefprotokolle', 'urlaub'];
 
 /** In der Shell zu einer Adresse, wie ein Klick in der Leiste. */
 async function geheZu(seite, pfad) {
@@ -249,12 +253,14 @@ async function geheZu(seite, pfad) {
   }, pfad);
 }
 
-async function rahmenVon(seite, app) {
+async function rahmenVon(seite, app, mit = '') {
   for (let i = 0; i < 60; i += 1) {
-    const f = seite.frames().find(x => pfadVon(x.url()).startsWith(`/apps/${app}/`));
+    const f = seite
+      .frames()
+      .find(x => pfadVon(x.url()).startsWith(`/apps/${app}/`) && x.url().includes(mit));
     if (f) {
       const da = await f
-        .locator('[data-testid^="fa-zeile-"], [data-testid="werkstatt-seite"], main, h1')
+        .locator('[data-testid="fa-board"], [data-testid="werkstatt-seite"], main, h1')
         .first()
         .isVisible()
         .catch(() => false);
@@ -263,6 +269,68 @@ async function rahmenVon(seite, app) {
     await warte(250);
   }
   throw new Error(`App ${app} kommt nicht`);
+}
+
+/**
+ * Eine Karte mit echten Zeiger-Ereignissen ziehen (J61): die Maus über den
+ * Browser, der Finger über die Berührung des Geräts (CDP), mit 400 ms Halten
+ * wie ein Mensch. `mitten` läuft, während die Karte über dem Ziel hängt.
+ */
+/** Der Rahmen einer App, in dem das Formular „Neu“ offen steht (nach `?neu=1`). */
+async function formularRahmen(seite, app) {
+  for (let i = 0; i < 40; i += 1) {
+    for (const f of seite.frames().filter(x => pfadVon(x.url()).startsWith(`/apps/${app}/`)))
+      if (
+        await f
+          .getByTestId('fa-formular')
+          .isVisible()
+          .catch(() => false)
+      )
+        return f;
+    await warte(250);
+  }
+  throw new Error(`${app}: „Neu“ öffnet kein Formular`);
+}
+
+/** Der Kopf einer Stufe: dorthin wird gezogen, am Rechner wie am Handy. */
+const kopf = (rahmen, stufe) => rahmen.locator(`[data-stufe="${stufe}"] .ara-board__kopf`);
+
+async function ziehen(seite, karte, ziel, finger, mitten) {
+  await karte.scrollIntoViewIfNeeded();
+  const a = await karte.boundingBox();
+  await ziel.scrollIntoViewIfNeeded().catch(() => {});
+  const b0 = await ziel.boundingBox();
+  // Nach dem Rollen zum Ziel steht die Karte woanders: noch einmal messen.
+  const a1 = (await karte.boundingBox()) ?? a;
+  const x0 = a1.x + a1.width / 2;
+  const y0 = a1.y + a1.height / 2;
+  const x1 = b0.x + b0.width / 2;
+  const y1 = b0.y + b0.height / 2;
+  let ergebnis;
+  if (finger) {
+    const cdp = await seite.context().newCDPSession(seite);
+    const tp = (x, y) => [{ x, y, id: 1, radiusX: 4, radiusY: 4, force: 1 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(x0, y0) });
+    await warte(520);
+    for (let i = 1; i <= 12; i += 1) {
+      const x = x0 + ((x1 - x0) * i) / 12;
+      const y = y0 + ((y1 - y0) * i) / 12;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(x, y) });
+      await warte(30);
+    }
+    if (mitten) ergebnis = await mitten();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+  } else {
+    await seite.mouse.move(x0, y0);
+    await seite.mouse.down();
+    await seite.mouse.move(x0 + 8, y0 + 4, { steps: 2 });
+    await seite.mouse.move(x1, y1, { steps: 14 });
+    if (mitten) ergebnis = await mitten();
+    await seite.mouse.up();
+  }
+  await warte(350);
+  return ergebnis;
 }
 
 /** Was die Abnahme einträgt: so, wie es im Betrieb stünde. */
@@ -384,15 +452,30 @@ async function weg(browser, basis, sprache, breite) {
   await bild(seite, `${wo.replace(' ', '-')}-1-start`);
   gruen(`${wo}: Startseite`);
 
-  // Je Fach-App: Liste, anlegen, ändern, Datei öffnen
+  // Je Fach-App nach dem Muster (J61): Übersicht mit Kennzahlzeile und Board,
+  // Ziehen mit echten Zeigern, anlegen, Datensatz mit Reitern, Notiz mit @,
+  // Anhang und PDF.
+  const finger = breite < 900;
   for (const app of FACH_APPS) {
     await geheZu(seite, `/workspace/app/${app}`);
-    const rahmen = await rahmenVon(seite, app);
+    let rahmen = await rahmenVon(seite, app);
     await warte(500);
-    // Reiter (J55): Übersicht, Auswertung, Kalender, dann die Liste.
+    const kz = await rahmen
+      .getByTestId('fa-kennzahlen')
+      .innerText()
+      .catch(() => '');
+    if (!/offen|open/.test(kz) || !/überfällig|overdue/.test(kz))
+      rot(`${wo} ${app}: Kennzahlzeile fehlt oder unvollständig („${kz}“)`);
+    const karten = await rahmen.locator('[data-karte]').count();
+    if (karten < 8) rot(`${wo} ${app}: nur ${karten} Karten im Board`);
+    const stufen = await rahmen
+      .locator('[data-testid="fa-board"] [data-stufe]')
+      .evaluateAll(l => l.map(x => x.getAttribute('data-stufe')));
     await ueberlaufApp(seite, rahmen, `${wo} ${app} Übersicht`);
     await bild(seite, `${wo.replace(' ', '-')}-2-${app}-uebersicht`);
-    await rahmen.getByTestId('fa-reiter-auswertung').click();
+
+    // Reiter Auswertung und Kalender, dann zurück zur Übersicht.
+    await rahmen.locator('#ara-reiter-auswertung').click();
     const teile = await rahmen
       .locator('[data-testid="fa-auswertung"] .fa-flaeche')
       .count()
@@ -402,104 +485,216 @@ async function weg(browser, basis, sprache, breite) {
     await warte(300);
     await ueberlaufApp(seite, rahmen, `${wo} ${app} Auswertung`);
     await bild(seite, `${wo.replace(' ', '-')}-2-${app}-auswertung`);
-    if (await rahmen.getByTestId('fa-reiter-kalender').count()) {
-      await rahmen.getByTestId('fa-reiter-kalender').click();
+    if (await rahmen.locator('#ara-reiter-kalender').count()) {
+      await rahmen.locator('#ara-reiter-kalender').click();
       await rahmen.getByTestId('fa-kalender').waitFor({ timeout: 4000 });
       if (!(await rahmen.locator('.fa-termin').count())) rot(`${wo} ${app}: Kalender leer`);
       await warte(300);
       await ueberlaufApp(seite, rahmen, `${wo} ${app} Kalender`);
       await bild(seite, `${wo.replace(' ', '-')}-2-${app}-kalender`);
     }
-    await rahmen.getByTestId('fa-reiter-liste').click();
-    await rahmen.locator('[data-testid^="fa-zeile-"]').first().waitFor();
-    // Mehrfachauswahl: zwei wählen, die Sammelleiste erscheint, aufheben.
-    const wahl = rahmen.locator('[data-testid^="fa-wahl-"]:not([data-testid="fa-wahl-alle"])');
-    await wahl.nth(0).click();
-    await wahl.nth(1).click();
-    if (!(await rahmen.locator('[data-testid="fa-sammel"][data-aktiv]').count()))
-      rot(`${wo} ${app}: keine Sammelleiste nach zwei gewählten`);
-    await rahmen.getByTestId('fa-wahl-alle').click();
-    await rahmen.getByTestId('fa-wahl-alle').click();
-    // Fokus und Zeiger weg und den Farbübergang der Kästchen abwarten, sonst
-    // sieht ein leeres Kästchen im Bild gewählt aus (Prüfer J55).
-    await rahmen.evaluate(() => document.activeElement?.blur());
-    await seite.mouse.move(0, 0);
-    await warte(400);
-    const zeilen = await rahmen.locator('[data-testid^="fa-zeile-"]').count();
-    if (zeilen < 30) rot(`${wo} ${app}: nur ${zeilen} Zeilen`);
-    await ueberlaufApp(seite, rahmen, `${wo} ${app}`);
-    await bild(seite, `${wo.replace(' ', '-')}-2-${app}`);
+    await rahmen.locator('#ara-reiter-uebersicht').click();
+    await rahmen.getByTestId('fa-board').waitFor();
 
-    // Anlegen
-    await rahmen.getByTestId('fa-neu').first().click();
+    // Ziehen: eine Karte der ersten Stufe auf die zweite, mit Maus oder Finger.
+    const [erste, zweite] = stufen;
+    // Am Rechner die erste Karte (unten liegt das Dock darüber), am Handy die
+    // letzte, nah an der nächsten Stufe.
+    const welche = l => (finger ? l.last() : l.first());
+    const karte = welche(rahmen.locator(`[data-stufe="${erste}"] [data-karte]`));
+    const id = await karte.getAttribute('data-karte');
+    await ziehen(seite, karte, kopf(rahmen, zweite), finger, async () => {
+      await bild(seite, `${wo.replace(' ', '-')}-3-${app}-ziehen`);
+    });
+    const ziehenOk = await rahmen
+      .locator(`[data-stufe="${zweite}"] [data-karte="${id}"]`)
+      .waitFor({ timeout: 4000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!ziehenOk) rot(`${wo} ${app}: Karte ${id} nicht von ${erste} nach ${zweite} gezogen`);
+    // In eine Stufe neben dem Ablauf: erst der Grund, dann steht sie dort.
+    const aus = stufen.find(x => ['abgelehnt', 'reklamiert', 'nacharbeit'].includes(x));
+    let ausOk = true;
+    if (aus) {
+      // Aus der Stufe davor: Ablauf und „aus“ stehen nebeneinander.
+      const davor = stufen[stufen.indexOf(aus) - 1];
+      const andere = welche(rahmen.locator(`[data-stufe="${davor}"] [data-karte]`));
+      const id2 = await andere.getAttribute('data-karte');
+      await ziehen(seite, andere, kopf(rahmen, aus), finger);
+      ausOk = await rahmen
+        .locator('#fa-grund')
+        .waitFor({ timeout: 3000 })
+        .then(() => true)
+        .catch(() => false);
+      if (!ausOk) rot(`${wo} ${app}: „${aus}“ fragt nicht nach dem Grund`);
+      else {
+        await warte(300);
+        await bild(seite, `${wo.replace(' ', '-')}-3-${app}-grund`);
+        await rahmen.locator('#fa-grund').fill(sprache === 'en' ? 'Wrong size.' : 'Falsches Maß.');
+        await rahmen.getByTestId('fa-grund-ok').click();
+        ausOk = await rahmen
+          .locator(`[data-stufe="${aus}"] [data-karte="${id2}"]`)
+          .waitFor({ timeout: 4000 })
+          .then(() => true)
+          .catch(() => false);
+        if (!ausOk) rot(`${wo} ${app}: Karte ${id2} steht nicht in ${aus}`);
+      }
+    }
+    await warte(400);
+    await bild(seite, `${wo.replace(' ', '-')}-3-${app}-gezogen`);
+
+    // Anlegen über das Plus der Schale („Neu aus jeder App“; am Rechner im
+    // Dock, am Handy oben rechts): die App öffnet mit `?neu=1` beim Formular,
+    // danach leuchtet die Karte im Board auf.
+    await seite.getByTestId(finger ? 'schale-plus' : 'dock-plus').click();
+    await seite
+      .getByTestId('neu-popup')
+      .getByRole('button', { name: await rahmen.locator('h1').first().innerText() })
+      .click();
+    rahmen = await formularRahmen(seite, app);
     await rahmen.getByTestId('fa-formular').waitFor();
     await formularFuellen(rahmen, app);
     await rahmen.getByTestId('fa-speichern').click();
-    await rahmen
-      .getByTestId('fa-blatt')
-      .waitFor({ timeout: 5000 })
-      .catch(() => rot(`${wo} ${app}: nach dem Anlegen kein Blatt`));
-    if ((await rahmen.locator('[data-testid^="fa-zeile-"]').count()) !== zeilen + 1)
-      rot(`${wo} ${app}: Anlage fehlt in der Liste`);
-    await warte(400);
+    await rahmen.getByTestId('fa-formular').waitFor({ state: 'detached', timeout: 5000 });
+    const neu = rahmen.locator('[data-karte][data-neu="true"]');
+    const angelegt = await neu
+      .waitFor({ timeout: 4000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!angelegt) rot(`${wo} ${app}: angelegte Karte leuchtet nicht im Board`);
     await bild(seite, `${wo.replace(' ', '-')}-3-${app}-angelegt`);
 
-    // Ändern: im Blatt bearbeiten, eine Bemerkung setzen
+    // Der Datensatz: Stufenleiste, eine Hauptaktion, Reiter, kein Verlauf.
+    await (angelegt ? neu : rahmen.locator('[data-karte]').first()).click();
+    await rahmen.getByTestId('fa-blatt').waitFor({ timeout: 5000 });
+    const ds = await rahmen.getByTestId('fa-blatt').evaluate(b => ({
+      stufen: Boolean(b.querySelector('.ara-stufen')),
+      haupt: b.querySelectorAll('.ara-kapsel').length,
+      reiter: [...b.querySelectorAll('[role="tab"]')].map(x => x.id),
+      verlauf: /Verlauf|History/.test(b.innerText),
+    }));
+    if (!ds.stufen) rot(`${wo} ${app}: Datensatz ohne Stufenleiste`);
+    if (ds.haupt > 1) rot(`${wo} ${app}: ${ds.haupt} Hauptaktionen im Datensatz`);
+    if (ds.reiter.join() !== 'ara-reiter-daten,ara-reiter-anhaenge,ara-reiter-notizen')
+      rot(`${wo} ${app}: Reiter ${ds.reiter.join()}`);
+    if (ds.verlauf) rot(`${wo} ${app}: Datensatz zeigt einen Verlauf`);
+    await warte(300);
+    await bild(seite, `${wo.replace(' ', '-')}-4-${app}-datensatz`);
+
+    // Ändern: bearbeiten, eine Bemerkung setzen, sie steht unter „Daten“.
     await rahmen.getByTestId('fa-bearbeiten').click();
     await rahmen.getByTestId('fa-formular').waitFor();
     const notiz = NOTIZ[app][sprache === 'en' ? 1 : 0];
     await rahmen.locator('#feld-notiz').fill(notiz);
     await rahmen.getByTestId('fa-speichern').click();
     await rahmen.getByTestId('fa-formular').waitFor({ state: 'detached', timeout: 5000 });
-    const geaendert = await rahmen.getByTestId('fa-blatt').innerText();
-    if (!geaendert.includes(notiz)) rot(`${wo} ${app}: Änderung nicht im Blatt`);
+    if (!(await rahmen.getByTestId('fa-ds-daten').innerText()).includes(notiz))
+      rot(`${wo} ${app}: Änderung nicht unter „Daten“`);
+
+    // Notiz mit @: die Liste der Personen, Enter setzt den Namen ein.
+    await rahmen.locator('#ara-reiter-notizen').click();
+    const feld = rahmen.getByTestId('fa-notizen').locator('input, textarea').first();
+    await feld.click();
+    await feld.pressSequentially('@Mir', { delay: 30 });
+    await warte(200);
+    await feld.press('Enter');
+    await feld.pressSequentially(sprache === 'en' ? 'please check.' : 'bitte prüfen.', {
+      delay: 10,
+    });
+    await feld.press('Enter');
+    const notizOk = await rahmen
+      .getByTestId('fa-notizen')
+      .getByText(/@Miriam Kerschner/)
+      .first()
+      .waitFor({ timeout: 4000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!notizOk) rot(`${wo} ${app}: Notiz mit @ nicht gespeichert`);
+    await warte(300);
+    await bild(seite, `${wo.replace(' ', '-')}-4-${app}-notizen`);
     await seite.keyboard.press('Escape');
     await warte(300);
 
-    // Datei öffnen: der erste Eintrag mit Datei
+    // Anhang öffnen: der erste Eintrag mit Datei, über die Adresse der App.
     const mitDatei = await rahmen.evaluate(async () => {
       const r = await fetch('api/daten');
       const j = await r.json();
-      const e = j.data.eintraege.find(x => x.dateien.length > 0 && x.verlauf.length > 1);
-      return e ? e.nr : null;
+      const e = j.data.eintraege.find(x => x.dateien.length > 0);
+      return e ? e.id : null;
     });
     if (!mitDatei) {
       rot(`${wo} ${app}: kein Eintrag mit Datei`);
       continue;
     }
-    await rahmen.locator('input[type="search"], input[placeholder]').first().fill(mitDatei);
-    await rahmen.getByTestId(`fa-zeile-${mitDatei}`).click();
-    await rahmen.locator('[data-testid^="fa-datei-"]').first().click();
-    const dok = rahmen.getByTestId('fa-dokument');
-    await dok.waitFor({ timeout: 8000 });
-    const gezeigt = await rahmen
+    await geheZu(
+      seite,
+      `/workspace/app/${app}?ziel=${encodeURIComponent(`/?eintrag=${mitDatei}`)}`
+    );
+    const r2 = await rahmenVon(seite, app, `eintrag=${mitDatei}`);
+    await r2.getByTestId('fa-blatt').waitFor({ timeout: 6000 });
+    await r2.locator('#ara-reiter-anhaenge').click();
+    await warte(300);
+    await bild(seite, `${wo.replace(' ', '-')}-4-${app}-anhaenge`);
+    await r2
+      .locator('[data-testid^="fa-anhaenge-"]:not([data-testid="fa-anhaenge-hinzu"])')
+      .first()
+      .click();
+    await r2.getByTestId('fa-dokument').waitFor({ timeout: 8000 });
+    const gezeigt = await r2
       .locator('[data-testid="fa-dokument"] canvas, [data-testid="fa-dokument"] img')
       .first()
       .waitFor({ timeout: 10000 })
       .then(() => true)
       .catch(() => false);
-    if (!gezeigt) rot(`${wo} ${app}: Datei ${mitDatei} zeigt nichts`);
+    if (!gezeigt) rot(`${wo} ${app}: Anhang zeigt nichts`);
     await warte(700);
     await bild(seite, `${wo.replace(' ', '-')}-4-${app}-datei`);
     await seite.keyboard.press('Escape');
     await warte(250);
-    // Der Vorgang als PDF.
-    await rahmen.getByTestId('fa-pdf').click();
-    const pdf = await rahmen
+    await r2.getByTestId('fa-pdf').click();
+    const pdf = await r2
       .locator('[data-testid="fa-dokument"] canvas')
       .first()
       .waitFor({ timeout: 10000 })
       .then(() => true)
       .catch(() => false);
-    if (!pdf) rot(`${wo} ${app}: PDF des Vorgangs zeigt nichts`);
+    if (!pdf) rot(`${wo} ${app}: PDF des Datensatzes zeigt nichts`);
     await seite.keyboard.press('Escape');
     await warte(250);
     await seite.keyboard.press('Escape');
-    await rahmen.locator('input[type="search"], input[placeholder]').first().fill('');
     gruen(
-      `${wo} ${app}: Reiter, Auswertung ${teile} Teile, Auswahl, Liste ${zeilen}, angelegt, geändert, Datei und PDF`
+      `${wo} ${app}: Kennzahlzeile, Board ${karten} Karten, ${finger ? 'Finger' : 'Maus'} zieht${aus && ausOk ? `, „${aus}“ mit Grund` : ''}, angelegt, Datensatz, Notiz mit @, Anhang und PDF`
     );
   }
+
+  // Wer nicht prüfen darf: hinter der Freigabe ist beim Ziehen alles blass.
+  await geheZu(seite, `/workspace/app/angebote?ziel=${encodeURIComponent('/?rolle=mitarbeit')}`);
+  const mit = await rahmenVon(seite, 'angebote', 'rolle=mitarbeit');
+  const entwurfe = mit.locator('[data-stufe="entwurf"] [data-karte]');
+  const entwurf = finger ? entwurfe.last() : entwurfe.first();
+  const eid = await entwurf.getAttribute('data-karte');
+  const blass = await ziehen(seite, entwurf, kopf(mit, 'freigegeben'), finger, async () => {
+    await bild(seite, `${wo.replace(' ', '-')}-5-mitarbeit-blass`);
+    return mit
+      .locator('[data-stufe][data-blass="true"]')
+      .evaluateAll(l => l.map(x => x.getAttribute('data-stufe')));
+  });
+  if (blass.join() !== 'freigegeben,versendet,angenommen')
+    rot(`${wo} Mitarbeit: blass beim Ziehen ${blass.join() || 'nichts'}`);
+  await warte(400);
+  if (!(await mit.locator(`[data-stufe="entwurf"] [data-karte="${eid}"]`).count()))
+    rot(`${wo} Mitarbeit: Karte ist an der Freigabe vorbei`);
+  else gruen(`${wo} Mitarbeit: hinter der Freigabe blass, Karte gleitet zurück`);
+
+  // Das Plus der Schale: „Neu“ öffnet die App gleich mit dem Formular.
+  await geheZu(seite, `/workspace/app/wartungsplan?ziel=${encodeURIComponent('/?neu=1')}`);
+  // Die App nimmt `neu` gleich wieder aus ihrer Adresse: gesucht wird das Formular.
+  const formularDa = await formularRahmen(seite, 'wartungsplan')
+    .then(() => true)
+    .catch(() => false);
+  if (!formularDa) rot(`${wo}: ?neu=1 öffnet kein Formular`);
+  else gruen(`${wo}: ?neu=1 öffnet „Neu“`);
+  await seite.keyboard.press('Escape');
 
   // Stammdaten (J55): Kunde mit Vorgängen, vom Vorgang in seine App und zurück.
   await geheZu(seite, '/workspace/app/stammdaten');
@@ -517,14 +712,16 @@ async function weg(browser, basis, sprache, breite) {
   await bild(seite, `${wo.replace(' ', '-')}-3-stammdaten-kunde`);
   const nr = (await vorgang.getAttribute('data-testid')).replace('st-vorgang-', '');
   await vorgang.click();
-  const angebote = await rahmenVon(seite, 'angebote');
+  const angebote = await rahmenVon(seite, 'angebote', 'freigabe=');
   const blattDa = await angebote
     .getByTestId('fa-blatt')
     .waitFor({ timeout: 6000 })
     .then(() => true)
     .catch(() => false);
-  if (!blattDa || !(await angebote.getByTestId('fa-blatt').innerText()).includes(nr))
+  if (!blattDa || !(await angebote.getByTestId('fa-blatt-flaeche').innerText()).includes(nr)) {
     rot(`${wo} Stammdaten: ${nr} öffnet nicht in Angebote`);
+    await bild(seite, `${wo.replace(' ', '-')}-9-stammdaten-fehler`);
+  }
   await angebote.getByTestId('fa-stamm-kunde').click();
   await warte(800);
   const zurueck = await rahmenVon(seite, 'stammdaten');
@@ -597,6 +794,15 @@ if (!basis) {
   laufenderServer = server();
   await new Promise(r => laufenderServer.listen(0, '127.0.0.1', r));
   basis = `http://localhost:${laufenderServer.address().port}`;
+}
+// `--nur-server [port]`: nur den Server, zum Ansehen im Browser.
+const nurServer = args.indexOf('--nur-server');
+if (nurServer >= 0) {
+  laufenderServer?.close();
+  const port = Number(args[nurServer + 1]) || 4310;
+  await new Promise(r => server().listen(port, '127.0.0.1', r));
+  console.log(`Demo unter http://localhost:${port}/`);
+  await new Promise(() => {});
 }
 if (BILDER) mkdirSync(BILDER, { recursive: true });
 

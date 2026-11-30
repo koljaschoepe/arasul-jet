@@ -6,7 +6,7 @@
 import { CalendarClock, Check, Play } from '@marken/symbole';
 import type { Eintrag } from '../bestand';
 import { LIEFERANTEN, MASCHINEN, PERSONEN, lieferant, maschine, name } from '../firma';
-import { starten, Mono, StammLink, type AppDef } from './fachapp';
+import { starten, StammLink, type AppDef } from './fachapp';
 import {
   datum,
   imZeitraum,
@@ -46,6 +46,7 @@ const def: AppDef = {
       `${MASCHINEN.length} machines and installations in three halls. Maintenance: Ralf Gerber.`
     ),
   startStand: 'geplant',
+  frist: 'faellig',
   // Offenes nach Fälligkeit zuerst, Erledigtes danach, das jüngste oben.
   ordnen: (a, b) => {
     const offenA = a.stand !== 'erledigt';
@@ -156,130 +157,6 @@ const def: AppDef = {
     dauer: 2,
     art: 'wartung',
   }),
-  spalten: () => [
-    {
-      schluessel: 'nr',
-      titel: t('Nummer', 'Number'),
-      breite: '7rem',
-      wert: e => e.nr,
-      zelle: e => e.nr,
-    },
-    {
-      schluessel: 'maschine',
-      titel: t('Maschine', 'Machine'),
-      breite: '24%',
-      kuerzen: true,
-      wert: e => maschinenText(e),
-      zelle: e => maschinenText(e),
-    },
-    {
-      schluessel: 'aufgabe',
-      titel: t('Aufgabe', 'Task'),
-      kuerzen: true,
-      wert: e => tx(e.felder.aufgabe),
-      zelle: e => tx(e.felder.aufgabe),
-    },
-    {
-      schluessel: 'art',
-      titel: t('Art', 'Type'),
-      breite: '8rem',
-      wert: e => artText(e.felder.art),
-      zelle: e => artText(e.felder.art),
-      inKarte: false,
-    },
-    {
-      schluessel: 'faellig',
-      titel: t('Fällig', 'Due'),
-      breite: '7.5rem',
-      wert: e => String(e.felder.faellig),
-      zelle: e => (
-        <span style={ueberfaellig(e) ? { color: 'var(--destructive)' } : undefined}>
-          <Mono>{datum(e.felder.faellig)}</Mono>
-        </span>
-      ),
-    },
-  ],
-  kennzahlen: liste => {
-    const monate = proMonat(
-      liste,
-      e => (e.felder.erledigt_am ? String(e.felder.erledigt_am) : null),
-      6,
-      { n: () => 1, h: e => Number(e.felder.dauer) || 0 }
-    );
-    const bald = liste.filter(
-      e =>
-        e.stand !== 'erledigt' && tageBis(e.felder.faellig) >= 0 && tageBis(e.felder.faellig) <= 7
-    );
-    const ueber = liste.filter(ueberfaellig);
-    const erledigt = liste.filter(e => e.stand === 'erledigt');
-    const puenktlich = erledigt.filter(
-      e => String(e.felder.erledigt_am) <= String(e.felder.faellig)
-    );
-    return [
-      {
-        beschriftung: t('Fällig in 7 Tagen', 'Due in 7 days'),
-        wert: String(bald.length),
-        fussnote: t(
-          `${liste.filter(e => e.stand === 'in_arbeit').length} in Arbeit`,
-          `${liste.filter(e => e.stand === 'in_arbeit').length} in progress`
-        ),
-      },
-      {
-        beschriftung: t('Überfällig', 'Overdue'),
-        wert: String(ueber.length),
-        fussnote: ueber.length
-          ? t('bitte einplanen', 'please schedule')
-          : t('nichts überfällig', 'nothing overdue'),
-      },
-      {
-        beschriftung: t('Erledigt diesen Monat', 'Done this month'),
-        wert: String(monate[monate.length - 1]!.n),
-        fussnote: t(
-          `${monate[monate.length - 1]!.h} Stunden`,
-          `${monate[monate.length - 1]!.h} hours`
-        ),
-        verlauf: monate.map(m => Number(m.n)),
-      },
-      {
-        beschriftung: t('Termintreue', 'On schedule'),
-        wert: String(
-          erledigt.length ? Math.round((puenktlich.length / erledigt.length) * 100) : 100
-        ),
-        einheit: '%',
-        fussnote: t('bis zum Fälligkeitstag erledigt', 'done by the due date'),
-        verlauf: monate.map(m => Number(m.h)),
-      },
-    ];
-  },
-  diagramm: liste => ({
-    titel: t('Wartungsstunden je Monat', 'Maintenance hours per month'),
-    satz: t(
-      'Erledigt in den letzten sechs Monaten, eigene Leute und Dienstleister.',
-      'Done in the last six months, own staff and service providers.'
-    ),
-    art: 'balken',
-    data: proMonat(liste, e => (e.felder.erledigt_am ? String(e.felder.erledigt_am) : null), 6, {
-      eigen: e => (e.felder.extern ? 0 : Number(e.felder.dauer) || 0),
-      extern: e => (e.felder.extern ? Number(e.felder.dauer) || 0 : 0),
-    }),
-    series: [
-      { key: 'eigen', name: t('Instandhaltung', 'Own staff'), unit: ' h' },
-      { key: 'extern', name: t('Dienstleister', 'Service providers'), unit: ' h' },
-    ],
-  }),
-  naechstes: {
-    titel: t('Als Nächstes fällig', 'Due next'),
-    leer: t('In den nächsten Wochen ist nichts fällig.', 'Nothing is due in the coming weeks.'),
-    liste: liste =>
-      liste
-        .filter(e => e.stand !== 'erledigt')
-        .sort((a, b) => String(a.felder.faellig).localeCompare(String(b.felder.faellig)))
-        .map(e => ({
-          e,
-          satz: `${maschinenText(e)} · ${ueberfaellig(e) ? t(`überfällig seit ${-tageBis(e.felder.faellig)} Tagen`, `overdue by ${-tageBis(e.felder.faellig)} days`) : relativTag(e.felder.faellig)}`,
-          wichtig: ueberfaellig(e),
-        })),
-  },
   schritte: e => {
     switch (e.stand) {
       case 'geplant':

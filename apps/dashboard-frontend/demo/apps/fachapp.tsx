@@ -1,81 +1,80 @@
 /**
- * Die Form jeder Fach-App der Demo (J54, M7): so sähe eine App aus, die das
- * Kit für einen Metallbauer baut. Eine Seite, oben der Seitenkopf mit den
- * Aktionen, darunter Kennzahlen mit Verlauf, eine Auswertung als Diagramm,
- * was als Nächstes ansteht, dann die Liste mit Suche, Filter nach Stand und
- * Sortierung. Ein Klick auf eine Zeile öffnet die Einzelansicht als Blatt
- * (am Rechner rechts daneben, am Handy von unten) mit Feldern, Dateien und
- * Verlauf; dort wird bearbeitet, der Stand geändert, freigegeben, gelöscht.
+ * Die Form jeder Fach-App der Demo, nach dem einen Muster (J61, M7,
+ * Klickentwurf 7 und 8): oben der Seitenkopf, darunter die Reiter
+ * „Übersicht“ (und „Kalender“, wo Termine das Wesentliche sind) und
+ * „Auswertung“. Die Übersicht zeigt eine Zeile Kennzahlen und die Stufen
+ * der App, am Rechner als Board, am Handy als Liste mit den Stufen als
+ * Zwischenüberschrift; jede Karte nur mit Titel und Nummer. Karten lassen
+ * sich frei auf jede Stufe ziehen (Maus sofort, Finger nach 400 ms), eine
+ * Stufe neben dem Ablauf fragt nach dem Grund. Ein Klick öffnet den
+ * Datensatz als Blatt: Stufenleiste, EINE Hauptaktion, Reiter „Daten |
+ * Anhänge | Notizen“, kein Verlauf.
  *
- * Jede App beschreibt nur ihre Fachlichkeit (`AppDef`): Felder, Spalten,
- * Schritte, Kennzahlen, Diagramm. Alles, was sie tut, geht an ihre eigene
- * Schnittstelle (`api/…`); in der Demo antwortet der Service Worker.
+ * Die Stufen legt fest, wer die App baut (`STAENDE`, `AUS_STAENDE`,
+ * `FREIGABE_STAND`); eine Änderung ist eine neue Fassung, und die gibt ein
+ * Admin frei. Mit `?neu=1` in der Adresse öffnet die App gleich „Neu“: so
+ * kommt das Plus der Schale hierher.
+ *
+ * Jede App beschreibt nur ihre Fachlichkeit (`AppDef`). Alles, was sie tut,
+ * geht an ihre eigene Schnittstelle (`api/…`); in der Demo antwortet der
+ * Service Worker.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
+  Anhaenge,
   Badge,
   Bestaetigung,
   Blatt,
-  Button,
-  Checkbox,
-  Datenliste,
+  Board,
   Dialogform,
   Dokumentanzeige,
   Feld,
   Formular,
+  Hauptkapsel,
   Icon,
-  Kennzahl,
-  Kennzahlen,
+  Kennzahlzeile,
   Knopf,
   Kopf,
   Meldung,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
+  Notizen,
+  Reiter as ReiterLeiste,
+  Stufenleiste,
   Werkzeug,
   useSchmalesFenster,
-  type KennzahlProps,
-  type Spalte,
+  type BoardKarte,
+  type BoardStufe,
 } from '@marken';
 import {
-  CalendarDays,
-  ChartColumn,
+  Ban,
   Download,
   FileText,
-  Image as BildSymbol,
-  LayoutDashboard,
-  List as ListIcon,
-  MessageSquarePlus,
-  Paperclip,
   Pencil,
-  Plus,
   Printer,
-  ShieldCheck,
   Trash2,
   type LucideIcon,
 } from '@marken/symbole';
 import type { AppKennung, Eintrag, Wert } from '../bestand';
-import { STAENDE, FREIGABE_STAND } from '../bestand';
-import { name } from '../firma';
-import { Auswertung, DiagrammFlaeche, type AuswertungDef } from './auswertung';
+import { AUS_STAENDE, FREIGABE_STAND, NACH_FREIGABE, STAENDE } from '../bestand';
+import { name, PERSONEN } from '../firma';
+import { Auswertung, type AuswertungDef } from './auswertung';
 import { Druck } from './druck';
 import { Kalender, type KalenderDef } from './kalender';
 import {
   api,
   csvLaden,
   dateiAdresse,
+  heuteIso,
   pdfAdresse,
   SPRACHE,
   stammLaden,
   stammOeffnen,
   t,
+  tagAus,
   tx,
   wann,
   type Sprache,
   type StammArt,
-  mitEinheit,
 } from './gemeinsam';
 
 export type { Teil, RanglistenZeile, AuswertungDef } from './auswertung';
@@ -107,7 +106,7 @@ export interface Schritt {
   text: string;
   symbol: LucideIcon;
   haupt?: boolean;
-  /** Fragt vorher nach einem Satz, der in den Verlauf geht. */
+  /** Fragt vorher nach einem Satz, der als Grund am Eintrag steht. */
   mitGrund?: string;
 }
 
@@ -121,14 +120,6 @@ export interface Diagramm {
   hoehe?: number;
 }
 
-export interface Hinweis {
-  e: Eintrag;
-  satz: string;
-  wichtig?: boolean;
-  /** Wartet auf eine Freigabe: blau, nicht rot (Rot heißt Fehler). */
-  freigabe?: boolean;
-}
-
 export interface AppDef {
   id: AppKennung;
   titel: string;
@@ -138,10 +129,11 @@ export interface AppDef {
   felder: (ctx: Ctx) => FeldDef[];
   titelVon: (e: Eintrag) => string;
   nebenVon: (e: Eintrag) => string;
-  spalten: (ctx: Ctx) => Spalte<Eintrag>[];
-  kennzahlen: (liste: Eintrag[], ctx: Ctx) => KennzahlProps[];
-  diagramm: (liste: Eintrag[], ctx: Ctx) => Diagramm;
-  naechstes: { titel: string; leer: string; liste: (liste: Eintrag[], ctx: Ctx) => Hinweis[] };
+  /**
+   * Das Feld mit der Frist (`JJJJ-MM-TT`): daraus zählt die Kennzahlzeile
+   * „diese Woche“ und „überfällig“.
+   */
+  frist: string;
   schritte: (e: Eintrag, ctx: Ctx) => Schritt[];
   startStand: string;
   vorbelegung: (ctx: Ctx) => Record<string, Wert>;
@@ -149,12 +141,10 @@ export interface AppDef {
   /** Der Stand, mit dem ein neuer Eintrag anlegt wird, aus seinen Feldern. */
   standBeimAnlegen?: (f: Record<string, Wert>) => string;
   csv: (e: Eintrag) => Record<string, string>;
-  /** Die Reihenfolge der Liste, bevor jemand eine Spalte sortiert. */
+  /** Die Reihenfolge der Karten in einer Stufe. */
   ordnen?: (a: Eintrag, b: Eintrag) => number;
   /** Der Reiter „Auswertung" (J55): Zeitraum, Kennzahlen, Diagramme, Tabellen. */
   auswertung: AuswertungDef;
-  /** Filter neben den Ständen, etwa „Abgelaufen" (J55). */
-  zusatzFilter?: { key: string; text: string; pruefe: (e: Eintrag) => boolean }[];
   /** Der Reiter „Kalender" (J55), nur wo Termine das Wesentliche sind. */
   kalender?: KalenderDef;
 }
@@ -183,6 +173,7 @@ const VARIANTE: Record<
   nacharbeit: 'destructive',
 };
 
+/** Der Stand als Marke: nur in den Stammdaten, wo Vorgänge mehrerer Apps zusammenstehen. */
 export function StandMarke({ app, stand }: { app: AppKennung; stand: string }) {
   const text = STAENDE[app].find(([k]) => k === stand)?.[1];
   return <Badge variant={VARIANTE[stand] ?? 'default'}>{text ? text[SPRACHE] : stand}</Badge>;
@@ -219,7 +210,76 @@ export function StammLink({
 const MONO = { fontFamily: 'var(--font-mono)', fontSize: '0.92em' } as const;
 export const Mono = ({ children }: { children: ReactNode }) => <span style={MONO}>{children}</span>;
 
-/** Ein Auftrag aus der Startseite: „neu anlegen" (Schnellzugriff). */
+// ── Stufen ──────────────────────────────────────────────────────────────────
+
+/** Die Stufen einer App: der Ablauf in Reihenfolge, dann die Stufen daneben. */
+export function stufenVon(app: AppKennung): { ablauf: string[]; aus: string[] } {
+  const aus = AUS_STAENDE[app];
+  return {
+    ablauf: STAENDE[app].map(([k]) => k).filter(k => !aus.includes(k)),
+    aus,
+  };
+}
+
+export function stufenName(app: AppKennung, stand: string): string {
+  const text = STAENDE[app].find(([k]) => k === stand)?.[1];
+  return text ? text[SPRACHE] : stand;
+}
+
+/**
+ * Darf diese Person einen Eintrag aus `von` nach `nach` schieben? Wer nicht
+ * prüfen darf, kommt nicht an der Freigabe vorbei (Klickentwurf 7: nichts
+ * vor oder in der Freigabe landet dahinter). Zurück geht immer.
+ */
+export function darfVonNach(
+  app: AppKennung,
+  von: string,
+  nach: string,
+  darfPruefen: boolean
+): boolean {
+  const f = FREIGABE_STAND[app];
+  if (!f || darfPruefen) return true;
+  const { ablauf } = stufenVon(app);
+  const fi = ablauf.indexOf(f);
+  const i = ablauf.indexOf(von);
+  const j = ablauf.indexOf(nach);
+  return !(j > fi && i >= 0 && i <= fi);
+}
+
+/** Offen ist, was weder in der letzten Stufe des Ablaufs noch daneben steht. */
+function offen(app: AppKennung, e: Eintrag): boolean {
+  const { ablauf, aus } = stufenVon(app);
+  return !aus.includes(e.stand) && e.stand !== ablauf[ablauf.length - 1];
+}
+
+/** „offen“, „diese Woche“, „überfällig“: die eine Zeile über dem Board. */
+export function kennzahlenVon(
+  def: Pick<AppDef, 'id' | 'frist'>,
+  liste: Eintrag[],
+  heute = heuteIso()
+): { offen: number; woche: number; ueberfaellig: number } {
+  const montag = tagAus(heute);
+  montag.setDate(montag.getDate() - ((montag.getDay() + 6) % 7));
+  const sonntag = new Date(montag);
+  sonntag.setDate(sonntag.getDate() + 6);
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const [von, bis] = [iso(montag), iso(sonntag)];
+  const offene = liste.filter(e => offen(def.id, e));
+  const frist = (e: Eintrag) => {
+    const w = e.felder[def.frist];
+    return typeof w === 'string' ? w.slice(0, 10) : '';
+  };
+  return {
+    offen: offene.length,
+    woche: offene.filter(e => frist(e) >= von && frist(e) <= bis).length,
+    ueberfaellig: offene.filter(e => frist(e) !== '' && frist(e) < heute).length,
+  };
+}
+
+// ── Neu aus der Schale ──────────────────────────────────────────────────────
+
+/** Ein Auftrag aus der Startseite der Demo: „neu anlegen" (Schnellzugriff). */
 const AUFTRAG = 'arasul-demo-auftrag';
 
 function auftragLesen(app: AppKennung): { felder?: Record<string, Wert> } | null {
@@ -236,9 +296,31 @@ function auftragLesen(app: AppKennung): { felder?: Record<string, Wert> } | null
 }
 
 /**
- * Eng ist die App unter 640 px: dann stehen neben dem Titel nur Symbole, der
- * Satz darunter über die volle Breite. Neben Kapsel und Titel ist am Handy
- * kein Platz für einen Knopf mit Text.
+ * `?neu=1` (J61): das Plus der Schale öffnet die App gleich bei „Neu“. Der
+ * Schlüssel geht danach aus der Adresse, damit Neuladen nicht noch einmal
+ * ein Formular öffnet.
+ */
+function neuAusAdresse(): boolean {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('neu') !== '1') return false;
+  url.searchParams.delete('neu');
+  window.history.replaceState(null, '', url);
+  return true;
+}
+
+/**
+ * Wer prüfen darf, bestimmt am Gerät die Rolle. Die Demo zeigt die Sicht
+ * eines Admins; `?rolle=mitarbeit` zeigt dieselbe App für jemanden, der
+ * nicht freigeben darf (die Spalten hinter der Freigabe stehen beim Ziehen
+ * blass).
+ */
+function darfPruefenAusAdresse(): boolean {
+  return new URLSearchParams(window.location.search).get('rolle') !== 'mitarbeit';
+}
+
+/**
+ * Eng ist die App unter 640 px: dann steht der Satz unter dem Kopf über die
+ * volle Breite.
  */
 function useEng(): boolean {
   const [eng, setEng] = useState(() => window.innerWidth < 640);
@@ -252,12 +334,12 @@ function useEng(): boolean {
 
 type Toast = { art: 'erfolg' | 'fehler' | 'hinweis'; text: string } | null;
 
-export type Reiter = 'uebersicht' | 'liste' | 'kalender' | 'auswertung';
+export type Reiter = 'uebersicht' | 'kalender' | 'auswertung';
 
 /** Der Reiter steht in der Adresse der App (`?ansicht=`), damit Neuladen ihn hält. */
 function reiterAusAdresse(mitKalender: boolean): Reiter {
   const r = new URLSearchParams(window.location.search).get('ansicht');
-  if (r === 'liste' || r === 'auswertung') return r;
+  if (r === 'auswertung') return r;
   if (r === 'kalender' && mitKalender) return r;
   return 'uebersicht';
 }
@@ -270,22 +352,38 @@ function reiterInAdresse(r: Reiter): void {
   window.history.replaceState(null, '', url);
 }
 
+/** So viele Karten zeigt eine Stufe, bevor „N weitere“ kommt. */
+const JE_STUFE = 8;
+
+/** Was gerade nach einem Grund fragt: ein Schritt, eine gezogene Karte oder eine Ablehnung. */
+type GrundFrage = {
+  e: Eintrag;
+  nach: string;
+  titel: string;
+  frage: string;
+  pflicht: boolean;
+  /** Eine Ablehnung der Freigabe: geht als Entscheidung, nicht als Stand. */
+  ablehnen?: boolean;
+};
+
 function FachApp({ def }: { def: AppDef }) {
   const [liste, setListe] = useState<Eintrag[] | null>(null);
   const [fassung, setFassung] = useState<{ version: string; stand: 'live' | 'test' } | null>(null);
   const [reiter, setReiter] = useState<Reiter>(() => reiterAusAdresse(Boolean(def.kalender)));
-  const [filter, setFilter] = useState<string>('alle');
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
-  const [markiert, setMarkiert] = useState<Set<number>>(() => new Set());
   const [formular, setFormular] = useState<{
     e: Eintrag | null;
     vorbelegt?: Record<string, Wert>;
   } | null>(null);
-  const [loeschen, setLoeschen] = useState<Eintrag[] | null>(null);
-  const [grund, setGrund] = useState<{ e: Eintrag; schritt: Schritt | 'ablehnen' } | null>(null);
+  const [loeschen, setLoeschen] = useState<Eintrag | null>(null);
+  const [grund, setGrund] = useState<GrundFrage | null>(null);
   const [druck, setDruck] = useState<Eintrag[] | null>(null);
   const [toast, setToast] = useState<Toast>(null);
+  const [aufgeklappt, setAufgeklappt] = useState<Set<string>>(() => new Set());
+  const [hervor, setHervor] = useState<string | null>(null);
+  const [darfPruefen] = useState(darfPruefenAusAdresse);
   const uhr = useRef<number | undefined>(undefined);
+  const leuchten = useRef<number | undefined>(undefined);
   const ctx: Ctx = useMemo(
     () => ({ sp: SPRACHE, fassung: fassung?.version, stand: fassung?.stand ?? 'live' }),
     [fassung]
@@ -293,6 +391,7 @@ function FachApp({ def }: { def: AppDef }) {
   const eng = useEng();
   // Die Fassung nennt die Seite nur in der Testfassung; im Alltag interessiert sie niemanden.
   const satz = `${def.satz(ctx)}${fassung?.stand === 'test' ? ` ${t('Testfassung', 'Test version')} ${fassung.version}.` : ''}`;
+  const { ablauf, aus } = stufenVon(def.id);
 
   const wechseln = useCallback((r: Reiter) => {
     setReiter(r);
@@ -303,6 +402,12 @@ function FachApp({ def }: { def: AppDef }) {
     setToast({ art, text });
     window.clearTimeout(uhr.current);
     uhr.current = window.setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const aufleuchten = useCallback((id: number) => {
+    setHervor(String(id));
+    window.clearTimeout(leuchten.current);
+    leuchten.current = window.setTimeout(() => setHervor(null), 1600);
   }, []);
 
   const laden = useCallback(async () => {
@@ -317,14 +422,16 @@ function FachApp({ def }: { def: AppDef }) {
       .fassung()
       .then(setFassung)
       .catch(() => setFassung(null));
+    const neu = neuAusAdresse();
     void laden().then(eintraege => {
       // Aus „Für Sie" auf der Startseite oder aus den Stammdaten: die App öffnet beim Vorgang.
-      // Dazu ein Treffer der Suche (`?eintrag=<id>`, J58): derselbe Weg zur Einzelansicht.
+      // Dazu ein Treffer der Suche (`?eintrag=<id>`, J58): derselbe Weg zum Datensatz.
       const abfrage = new URLSearchParams(window.location.search);
       const vorgang = Number(abfrage.get('freigabe') ?? abfrage.get('eintrag'));
       if (vorgang && eintraege.some(e => e.id === vorgang)) setGewaehlt(vorgang);
       const auftrag = auftragLesen(def.id);
       if (auftrag) setFormular({ e: null, vorbelegt: auftrag.felder });
+      else if (neu) setFormular({ e: null });
     });
     const beiSpeicher = (ev: StorageEvent) => {
       if (ev.key === AUFTRAG) {
@@ -357,32 +464,82 @@ function FachApp({ def }: { def: AppDef }) {
     () => (liste && def.ordnen ? [...liste].sort(def.ordnen) : (liste ?? [])),
     [liste, def]
   );
-  const gezeigt = useMemo(() => {
-    if (filter === 'alle') return eintraege;
-    const zusatz = def.zusatzFilter?.find(z => z.key === filter);
-    return eintraege.filter(e => (zusatz ? zusatz.pruefe(e) : e.stand === filter));
-  }, [eintraege, filter, def]);
   const auswahl = eintraege.find(e => e.id === gewaehlt) ?? null;
-  const gewaehlte = eintraege.filter(e => markiert.has(e.id));
 
-  const standSetzen = async (e: Eintrag, s: Schritt, notiz?: string) => {
+  /** Einen Eintrag in eine Stufe setzen; über die Freigabe als Entscheidung. */
+  const setzen = async (e: Eintrag, nach: string, satzDazu?: string, ablehnen?: boolean) => {
+    const f = FREIGABE_STAND[def.id];
+    const regel = NACH_FREIGABE[def.id];
     try {
-      const neu = await api.aendern(e.id, { stand: s.nach, notiz });
+      let neu: Eintrag;
+      if (ablehnen) {
+        neu = (await api.freigabe(e.id, 'nein', satzDazu)).eintrag;
+      } else if (f && e.stand === f && regel && nach === regel.ja) {
+        neu = (await api.freigabe(e.id, 'ja')).eintrag;
+      } else {
+        neu = await api.aendern(e.id, { stand: nach, notiz: satzDazu || undefined });
+      }
       uebernehmen(neu);
-      melden('erfolg', `${e.nr}: ${s.text}.`);
-    } catch (f) {
-      melden('fehler', (f as Error).message);
+      aufleuchten(neu.id);
+      melden(
+        'erfolg',
+        ablehnen
+          ? t(`${e.nr} abgelehnt.`, `${e.nr} declined.`)
+          : t(
+              `${e.nr} steht jetzt in ${stufenName(def.id, neu.stand)}.`,
+              `${e.nr} is now in ${stufenName(def.id, neu.stand)}.`
+            )
+      );
+    } catch (fe) {
+      melden('fehler', (fe as Error).message);
     }
   };
 
+  /** Ein Schritt aus dem Datensatz: mit Grund, wenn er einen verlangt. */
   const schrittAusfuehren = (e: Eintrag, s: Schritt) => {
-    if (s.mitGrund) setGrund({ e, schritt: s });
-    else void standSetzen(e, s);
+    if (s.mitGrund || aus.includes(s.nach)) {
+      setGrund({
+        e,
+        nach: s.nach,
+        titel: s.text,
+        frage: s.mitGrund ?? t('Was ist der Grund?', 'What is the reason?'),
+        pflicht: aus.includes(s.nach),
+      });
+    } else void setzen(e, s.nach);
   };
 
-  const exportieren = (welche: Eintrag[]) => {
-    const zeilen = welche.map(def.csv);
-    const kopf = Object.keys(zeilen[0] ?? def.csv(eintraege[0]!));
+  /** Eine Karte wurde auf eine Stufe gezogen. */
+  const verschieben = (karte: BoardKarte, stufe: BoardStufe) => {
+    const e = eintraege.find(x => String(x.id) === karte.id);
+    if (!e || e.stand === stufe.id) return;
+    const f = FREIGABE_STAND[def.id];
+    const regel = NACH_FREIGABE[def.id];
+    const name = stufenName(def.id, stufe.id);
+    if (f && e.stand === f && regel && stufe.id === regel.nein) {
+      setGrund({
+        e,
+        nach: stufe.id,
+        titel: t('Ablehnen', 'Decline'),
+        frage: t('Warum lehnen Sie ab?', 'Why are you declining?'),
+        pflicht: true,
+        ablehnen: true,
+      });
+    } else if (stufe.aus) {
+      const schritt = def.schritte(e, ctx).find(s => s.nach === stufe.id && s.mitGrund);
+      setGrund({
+        e,
+        nach: stufe.id,
+        titel: t(`${e.nr} nach ${name}`, `${e.nr} to ${name}`),
+        frage: schritt?.mitGrund?.replace(/\s*\((freiwillig|optional)\)$/, '') ??
+          t('Was ist der Grund?', 'What is the reason?'),
+        pflicht: true,
+      });
+    } else void setzen(e, stufe.id);
+  };
+
+  const exportieren = () => {
+    const zeilen = eintraege.map(def.csv);
+    const kopf = Object.keys(zeilen[0] ?? {});
     csvLaden(
       `${def.titel.toLowerCase().replace(/[^a-zäöü0-9]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.csv`,
       kopf,
@@ -391,471 +548,163 @@ function FachApp({ def }: { def: AppDef }) {
     melden(
       'erfolg',
       t(
-        `${welche.length} Einträge als CSV exportiert.`,
-        `${welche.length} entries exported as CSV.`
+        `${zeilen.length} Einträge als CSV exportiert.`,
+        `${zeilen.length} entries exported as CSV.`
       )
     );
   };
 
-  // ── Mehrfachauswahl ──────────────────────────────────────────────────────
-  const markieren = (id: number, an: boolean) =>
-    setMarkiert(m => {
-      const neu = new Set(m);
-      if (an) neu.add(id);
-      else neu.delete(id);
-      return neu;
-    });
-  const alleGezeigtMarkiert = gezeigt.length > 0 && gezeigt.every(e => markiert.has(e.id));
-  const sammelSchritte = useMemo(() => {
-    const [erste, ...rest] = gewaehlte;
-    if (!erste) return [];
-    return def
-      .schritte(erste, ctx)
-      .filter(
-        s => !s.mitGrund && rest.every(e => def.schritte(e, ctx).some(x => x.nach === s.nach))
-      );
-  }, [gewaehlte, def, ctx]);
-  const alleWarten =
-    gewaehlte.length > 0 && gewaehlte.every(e => FREIGABE_STAND[def.id] === e.stand);
+  const zahlen = useMemo(() => kennzahlenVon(def, eintraege), [def, eintraege]);
 
-  /** Eine Aktion für jeden gewählten Eintrag, nacheinander, dann eine Meldung. */
-  const sammeln = async (
-    tun: (e: Eintrag) => Promise<Eintrag | null>,
-    satzFertig: (n: number) => string
-  ) => {
-    let n = 0;
-    for (const e of gewaehlte) {
-      try {
-        const neu = await tun(e);
-        if (neu) uebernehmen(neu);
-        n += 1;
-      } catch (f) {
-        melden('fehler', `${e.nr}: ${(f as Error).message}`);
-        return;
-      }
-    }
-    setMarkiert(new Set());
-    melden('erfolg', satzFertig(n));
-  };
-
-  const wahlSpalte: Spalte<Eintrag> = {
-    schluessel: 'wahl',
-    titel: '',
-    breite: '2.25rem',
-    inKarteOben: true,
-    zelle: e => (
-      // Ein Klick hier öffnet nicht die Zeile.
-      // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-      <span className="fa-wahl" onClick={ev => ev.stopPropagation()}>
-        <Checkbox
-          checked={markiert.has(e.id)}
-          onCheckedChange={an => markieren(e.id, an === true)}
-          aria-label={t(`${e.nr} auswählen`, `Select ${e.nr}`)}
-          data-testid={`fa-wahl-${e.nr}`}
-        />
-      </span>
-    ),
-  };
-
-  const spalten: Spalte<Eintrag>[] = [
-    wahlSpalte,
-    ...def.spalten(ctx),
-    {
-      schluessel: 'stand',
-      titel: t('Stand', 'Status'),
-      breite: '8.5rem',
-      wert: e => STAENDE[def.id].findIndex(([k]) => k === e.stand),
-      zelle: e => <StandMarke app={def.id} stand={e.stand} />,
-      inKarteOben: true,
-    },
-    {
-      schluessel: 'aktionen',
-      titel: t('Aktionen', 'Actions'),
-      breite: '7rem',
-      ausrichtung: 'rechts',
-      // Am Handy keine Knöpfe in der Karte: ein Tipp öffnet das Blatt mit
-      // allen Aktionen, und „31.250 € ·" mit Symbolen dahinter las sich wie
-      // ein abgebrochener Satz (Prüfer J55).
-      inKarte: false,
-      zelle: e => <ZeilenAktionen e={e} />,
-    },
-  ];
-
-  function ZeilenAktionen({ e }: { e: Eintrag }) {
-    const haupt = def.schritte(e, ctx).find(s => s.haupt);
-    return (
-      // Ein Klick hier öffnet nicht die Zeile.
-      // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-      <span className="fa-zeilenaktionen" onClick={ev => ev.stopPropagation()}>
-        {haupt && (
-          <Werkzeug
-            symbol={<Icon symbol={haupt.symbol} />}
-            beschriftung={`${haupt.text}: ${e.nr}`}
-            onClick={() => schrittAusfuehren(e, haupt)}
-          />
-        )}
-        <Werkzeug
-          symbol={<Icon symbol={Pencil} />}
-          beschriftung={t(`${e.nr} bearbeiten`, `Edit ${e.nr}`)}
-          onClick={() => setFormular({ e })}
-        />
-        <Werkzeug
-          symbol={<Icon symbol={Trash2} />}
-          beschriftung={t(`${e.nr} löschen`, `Delete ${e.nr}`)}
-          onClick={() => setLoeschen([e])}
-        />
-      </span>
+  // Je Stufe höchstens JE_STUFE Karten, bis jemand „N weitere“ wählt; eine
+  // eben angelegte oder verschobene Karte steht trotzdem da.
+  const karten: BoardKarte[] = [];
+  const boardStufen: BoardStufe[] = [...ablauf, ...aus].map(k => {
+    const alle = eintraege.filter(e => e.stand === k);
+    const gezeigt = aufgeklappt.has(k)
+      ? alle
+      : alle.filter((e, i) => i < JE_STUFE || String(e.id) === hervor);
+    karten.push(
+      ...gezeigt.map(e => ({
+        id: String(e.id),
+        stufe: e.stand,
+        titel: def.titelVon(e),
+        nummer: e.nr,
+      }))
     );
-  }
+    return {
+      id: k,
+      titel: stufenName(def.id, k),
+      aus: aus.includes(k) || undefined,
+      mehr: alle.length > gezeigt.length ? alle.length - gezeigt.length : undefined,
+    };
+  });
 
-  const diagramm = liste ? def.diagramm(eintraege, ctx) : null;
-  const hinweise = liste ? def.naechstes.liste(eintraege, ctx).slice(0, 5) : [];
-  const zaehler = (stand: string) => eintraege.filter(e => e.stand === stand).length;
-  const zuletzt = useMemo(
-    () =>
-      eintraege
-        .flatMap(e => e.verlauf.map(s => ({ e, s })))
-        .sort((a, b) => b.s.am.localeCompare(a.s.am))
-        .slice(0, 6),
-    [eintraege]
-  );
+  const reiterEintraege = [
+    { id: 'uebersicht', titel: t('Übersicht', 'Overview') },
+    ...(def.kalender ? [{ id: 'kalender', titel: t('Kalender', 'Calendar') }] : []),
+    { id: 'auswertung', titel: t('Auswertung', 'Report') },
+  ];
 
   return (
     <div className={eng ? 'fa-seite fa-eng' : 'fa-seite'}>
       <Kopf
         titel={def.titel}
         beschreibung={eng ? undefined : satz}
+        // „Neu“ kommt über das Plus der Schale (`?neu=1`), nicht über ein
+        // zweites Plus hier (Klickentwurf 7 und 8, Prüfer J61).
         werkzeuge={
           <>
-            {eng && (
-              <Werkzeug
-                symbol={<Icon symbol={Plus} />}
-                beschriftung={def.neuText}
-                onClick={() => setFormular({ e: null })}
-                data-testid="fa-neu"
-              />
-            )}
             <Werkzeug
               symbol={<Icon symbol={Download} />}
-              beschriftung={t('Liste als CSV exportieren', 'Export list as CSV')}
-              onClick={() => exportieren(gezeigt)}
+              beschriftung={t('Als CSV exportieren', 'Export as CSV')}
+              onClick={exportieren}
               data-testid="fa-export"
             />
           </>
         }
-        aktionen={
-          eng ? undefined : (
-            <Button variant="solid" onClick={() => setFormular({ e: null })} data-testid="fa-neu">
-              <Icon symbol={Plus} />
-              {def.neuText}
-            </Button>
-          )
-        }
       />
       {eng && <p className="fa-satz fa-satz-oben">{satz}</p>}
 
-      <Tabs value={reiter} onValueChange={v => wechseln(v as Reiter)} className="fa-reiter">
-        <TabsList aria-label={t('Ansichten', 'Views')} className="fa-nicht-drucken">
-          <TabsTrigger value="uebersicht" data-testid="fa-reiter-uebersicht">
-            <Icon symbol={LayoutDashboard} groesse="klein" />
-            {t('Übersicht', 'Overview')}
-          </TabsTrigger>
-          <TabsTrigger value="liste" data-testid="fa-reiter-liste">
-            <Icon symbol={ListIcon} groesse="klein" />
-            {t('Liste', 'List')}
-            <span className="fa-reiter-zahl">{eintraege.length || ''}</span>
-          </TabsTrigger>
-          {def.kalender && (
-            <TabsTrigger value="kalender" data-testid="fa-reiter-kalender">
-              <Icon symbol={CalendarDays} groesse="klein" />
-              {t('Kalender', 'Calendar')}
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="auswertung" data-testid="fa-reiter-auswertung">
-            <Icon symbol={ChartColumn} groesse="klein" />
-            {t('Auswertung', 'Report')}
-          </TabsTrigger>
-        </TabsList>
+      <div className="fa-reiter fa-nicht-drucken">
+        <ReiterLeiste
+          eintraege={reiterEintraege}
+          aktiv={reiter}
+          onWaehlen={id => wechseln(id as Reiter)}
+          beschriftung={t('Ansichten', 'Views')}
+        />
+      </div>
 
-        <TabsContent value="uebersicht" className="fa-tab">
-          {liste ? (
-            <Kennzahlen>
-              {def.kennzahlen(eintraege, ctx).map(k => (
-                <Kennzahl key={k.beschriftung} {...mitEinheit(k)} />
-              ))}
-            </Kennzahlen>
-          ) : (
-            <div className="fa-platzhalter" />
-          )}
-
-          {diagramm && (
-            <div className="fa-reihe">
-              <section className="fa-flaeche" aria-labelledby={`${def.id}-diagramm`}>
-                <DiagrammFlaeche d={diagramm} kennung={`${def.id}-diagramm`} />
-              </section>
-              <section className="fa-flaeche" aria-labelledby={`${def.id}-naechstes`}>
-                <h2 id={`${def.id}-naechstes`} className="fa-abschnitt">
-                  {def.naechstes.titel}
-                </h2>
-                {hinweise.length === 0 ? (
-                  <p className="fa-satz">{def.naechstes.leer}</p>
-                ) : (
-                  <ul className="fa-hinweise">
-                    {hinweise.map(h => (
-                      <li key={h.e.id}>
-                        <button
-                          type="button"
-                          onClick={() => setGewaehlt(h.e.id)}
-                          data-wichtig={h.wichtig ? 'ja' : undefined}
-                          data-freigabe={h.freigabe ? 'ja' : undefined}
-                        >
-                          <span className="fa-hinweis-titel">
-                            {h.e.nr} {def.titelVon(h.e)}
-                          </span>
-                          <span className="fa-hinweis-satz">{h.satz}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            </div>
-          )}
-
-          {liste && (
-            <div className="fa-reihe fa-reihe-gleich">
-              <section className="fa-flaeche" aria-labelledby={`${def.id}-staende`}>
-                <h2 id={`${def.id}-staende`} className="fa-abschnitt">
-                  {t('Nach Stand', 'By status')}
-                </h2>
-                <p className="fa-satz">
+      <div
+        className="fa-tab"
+        role="tabpanel"
+        aria-labelledby={`ara-reiter-${reiter}`}
+        data-testid={`fa-tab-${reiter}`}
+      >
+        {reiter === 'uebersicht' &&
+          (liste ? (
+            <>
+              <Kennzahlzeile
+                kennzeichen="fa-kennzahlen"
+                beschriftung={t('Kennzahlen', 'Key figures')}
+                eintraege={[
+                  { zahl: zahlen.offen, text: t('offen', 'open') },
+                  { zahl: zahlen.woche, text: t('diese Woche', 'this week') },
+                  {
+                    zahl: zahlen.ueberfaellig,
+                    text: t('überfällig', 'overdue'),
+                    warnung: zahlen.ueberfaellig > 0,
+                  },
+                ]}
+              />
+              {eintraege.length === 0 ? (
+                <p className="fa-satz fa-leer">
                   {t(
-                    `${eintraege.length} Einträge. Ein Klick zeigt sie in der Liste.`,
-                    `${eintraege.length} entries. Click to see them in the list.`
+                    'Noch leer. Legen Sie den ersten Eintrag über das Plus an.',
+                    'Nothing here yet. Create the first entry with the plus.'
                   )}
                 </p>
-                <ol className="fa-rangliste">
-                  {STAENDE[def.id].map(([k, text]) => (
-                    <li key={k}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFilter(k);
-                          wechseln('liste');
-                        }}
-                      >
-                        <span className="fa-rang-name">{text[SPRACHE]}</span>
-                        <span className="fa-rang-wert">{zaehler(k)}</span>
-                        <span className="fa-rang-balken" aria-hidden="true">
-                          <span
-                            style={{
-                              width: `${Math.max(1, (zaehler(k) / Math.max(1, eintraege.length)) * 100)}%`,
-                            }}
-                          />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-              <section className="fa-flaeche" aria-labelledby={`${def.id}-zuletzt`}>
-                <h2 id={`${def.id}-zuletzt`} className="fa-abschnitt">
-                  {t('Zuletzt geändert', 'Recently changed')}
-                </h2>
-                <ul className="fa-hinweise">
-                  {zuletzt.map(({ e, s }, i) => (
-                    <li key={`${e.id}-${s.am}-${i}`}>
-                      <button type="button" onClick={() => setGewaehlt(e.id)}>
-                        <span className="fa-hinweis-titel">
-                          {e.nr} · {tx(s.text)}
-                        </span>
-                        <span className="fa-hinweis-satz">
-                          {def.titelVon(e)} · {name(s.wer)} · {wann(s.am)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="liste" className="fa-tab">
-          <section className="fa-liste" aria-label={t('Liste', 'List')}>
-            <div
-              className="fa-filter"
-              role="group"
-              aria-label={t('Nach Stand filtern', 'Filter by status')}
-            >
-              <button
-                type="button"
-                aria-pressed={filter === 'alle'}
-                onClick={() => setFilter('alle')}
-                data-treffer-selbst=""
-              >
-                {t('Alle', 'All')} <span>{eintraege.length}</span>
-              </button>
-              {STAENDE[def.id].map(([k, text]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={filter === k}
-                  onClick={() => setFilter(filter === k ? 'alle' : k)}
-                  data-treffer-selbst=""
-                >
-                  {text[SPRACHE]} <span>{zaehler(k)}</span>
-                </button>
-              ))}
-              {def.zusatzFilter?.map(z => (
-                <button
-                  key={z.key}
-                  type="button"
-                  aria-pressed={filter === z.key}
-                  onClick={() => setFilter(filter === z.key ? 'alle' : z.key)}
-                  data-treffer-selbst=""
-                >
-                  {z.text} <span>{eintraege.filter(z.pruefe).length}</span>
-                </button>
-              ))}
-            </div>
-
-            <div
-              className="fa-sammel"
-              data-aktiv={gewaehlte.length ? 'ja' : undefined}
-              data-testid="fa-sammel"
-            >
-              <label className="fa-sammel-alle">
-                <Checkbox
-                  checked={alleGezeigtMarkiert ? true : gewaehlte.length ? 'indeterminate' : false}
-                  onCheckedChange={an =>
-                    setMarkiert(an === true ? new Set(gezeigt.map(e => e.id)) : new Set())
-                  }
-                  data-testid="fa-wahl-alle"
+              ) : (
+                <Board
+                  kennzeichen="fa-board"
+                  beschriftung={t(`${def.titel} nach Stufe`, `${def.titel} by stage`)}
+                  stufen={boardStufen}
+                  karten={karten}
+                  beiVerschieben={verschieben}
+                  beiOeffnen={k => setGewaehlt(Number(k.id))}
+                  darfNach={(k, s) => {
+                    const e = eintraege.find(x => String(x.id) === k.id);
+                    return !e || darfVonNach(def.id, e.stand, s.id, darfPruefen);
+                  }}
+                  beiMehr={s => setAufgeklappt(a => new Set(a).add(s.id))}
+                  hervorheben={hervor}
+                  leerText={t('Leer', 'Empty')}
+                  mehrText={n => t(`${n} weitere`, `${n} more`)}
                 />
-                {gewaehlte.length
-                  ? t(`${gewaehlte.length} ausgewählt`, `${gewaehlte.length} selected`)
-                  : t(`Alle ${gezeigt.length} auswählen`, `Select all ${gezeigt.length}`)}
-              </label>
-              {gewaehlte.length > 0 && (
-                <div className="fa-knoepfe">
-                  {alleWarten && (
-                    <Button
-                      size="sm"
-                      variant="solid"
-                      data-testid="fa-sammel-freigeben"
-                      onClick={() =>
-                        void sammeln(
-                          async e => (await api.freigabe(e.id, 'ja')).eintrag,
-                          n => t(`${n} freigegeben.`, `${n} approved.`)
-                        )
-                      }
-                    >
-                      <Icon symbol={ShieldCheck} />
-                      {t('Alle freigeben', 'Approve all')}
-                    </Button>
-                  )}
-                  {!alleWarten &&
-                    sammelSchritte.map(s => (
-                      <Button
-                        key={s.nach}
-                        size="sm"
-                        variant={s.haupt ? 'solid' : 'default'}
-                        data-testid={`fa-sammel-${s.nach}`}
-                        onClick={() =>
-                          void sammeln(
-                            e => api.aendern(e.id, { stand: s.nach }),
-                            n => `${s.text}: ${n} ${n === 1 ? def.einzahl : def.titel}.`
-                          )
-                        }
-                      >
-                        <Icon symbol={s.symbol} />
-                        {s.text}
-                      </Button>
-                    ))}
-                  <Button size="sm" onClick={() => setDruck(gewaehlte)}>
-                    <Icon symbol={Printer} />
-                    {t('Drucken', 'Print')}
-                  </Button>
-                  <Button size="sm" onClick={() => exportieren(gewaehlte)}>
-                    <Icon symbol={Download} />
-                    CSV
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => setLoeschen(gewaehlte)}
-                    data-testid="fa-sammel-loeschen"
-                  >
-                    <Icon symbol={Trash2} />
-                    {t('Löschen', 'Delete')}
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setMarkiert(new Set())}>
-                    {t('Auswahl aufheben', 'Clear selection')}
-                  </Button>
-                </div>
               )}
-            </div>
+            </>
+          ) : (
+            <div className="fa-platzhalter" />
+          ))}
 
-            <Datenliste
-              daten={gezeigt}
-              spalten={spalten}
-              kennung={e => String(e.id)}
-              beschriftung={t(`${def.titel}, neueste zuerst`, `${def.titel}, newest first`)}
-              laedt={!liste}
-              filter
-              filterPlatzhalter={t('Suchen: Nummer, Name, Text', 'Search: number, name, text')}
-              leer={{
-                titel: t('Hier steht noch nichts.', 'Nothing here yet.'),
-                beschreibung: t('Legen Sie den ersten Eintrag an.', 'Create the first entry.'),
-                aktion: (
-                  <Button variant="solid" onClick={() => setFormular({ e: null })}>
-                    {def.neuText}
-                  </Button>
-                ),
-              }}
-              leerGefiltert={t(
-                'Kein Eintrag passt zu Suche und Filter.',
-                'No entry matches search and filter.'
-              )}
-              aufZeile={e => setGewaehlt(e.id)}
-              gewaehlt={gewaehlt === null ? null : String(gewaehlt)}
-              zeilenKennzeichen={e => `fa-zeile-${e.nr}`}
-            />
+        {reiter === 'kalender' && def.kalender && (
+          <section className="fa-flaeche">
+            <Kalender def={def.kalender} liste={eintraege} oeffnen={setGewaehlt} />
           </section>
-        </TabsContent>
-
-        {def.kalender && (
-          <TabsContent value="kalender" className="fa-tab">
-            <section className="fa-flaeche">
-              <Kalender def={def.kalender} liste={eintraege} oeffnen={setGewaehlt} />
-            </section>
-          </TabsContent>
         )}
 
-        <TabsContent value="auswertung" className="fa-tab">
-          {liste && (
-            <Auswertung
-              appId={def.id}
-              titel={def.titel}
-              def={def.auswertung}
-              liste={eintraege}
-              ctx={ctx}
-              oeffnen={setGewaehlt}
-            />
-          )}
-        </TabsContent>
-      </Tabs>
+        {reiter === 'auswertung' && liste && (
+          <Auswertung
+            appId={def.id}
+            titel={def.titel}
+            def={def.auswertung}
+            liste={eintraege}
+            ctx={ctx}
+            oeffnen={setGewaehlt}
+          />
+        )}
+      </div>
 
-      <Einzelansicht
+      <Datensatz
         def={def}
         ctx={ctx}
         e={auswahl}
+        darfPruefen={darfPruefen}
         schliessen={() => setGewaehlt(null)}
         bearbeiten={e => setFormular({ e })}
-        loeschen={e => setLoeschen([e])}
+        loeschen={setLoeschen}
         schritt={schrittAusfuehren}
-        ablehnen={e => setGrund({ e, schritt: 'ablehnen' })}
+        freigeben={e => void setzen(e, NACH_FREIGABE[def.id]?.ja ?? e.stand)}
+        ablehnen={e =>
+          setGrund({
+            e,
+            nach: NACH_FREIGABE[def.id]?.nein ?? e.stand,
+            titel: t('Ablehnen', 'Decline'),
+            frage: t('Warum lehnen Sie ab?', 'Why are you declining?'),
+            pflicht: true,
+            ablehnen: true,
+          })
+        }
         drucken={e => setDruck([e])}
         uebernehmen={uebernehmen}
         melden={melden}
@@ -871,7 +720,8 @@ function FachApp({ def }: { def: AppDef }) {
           gespeichert={(e, neu) => {
             uebernehmen(e);
             setFormular(null);
-            setGewaehlt(e.id);
+            aufleuchten(e.id);
+            if (neu && reiter !== 'uebersicht') wechseln('uebersicht');
             melden(
               'erfolg',
               neu
@@ -885,23 +735,14 @@ function FachApp({ def }: { def: AppDef }) {
       <Bestaetigung
         offen={loeschen !== null}
         beiSchliessen={() => setLoeschen(null)}
-        titel={
-          loeschen && loeschen.length > 1
-            ? t(`${loeschen.length} Einträge löschen?`, `Delete ${loeschen.length} entries?`)
-            : t(`${def.einzahl} löschen?`, `Delete ${def.einzahl.toLowerCase()}?`)
-        }
+        titel={t(`${def.einzahl} löschen?`, `Delete ${def.einzahl.toLowerCase()}?`)}
         frage={
-          loeschen?.length === 1
+          loeschen
             ? t(
-                `${loeschen[0]!.nr} „${def.titelVon(loeschen[0]!)}" wird mit Dateien und Verlauf gelöscht.`,
-                `${loeschen[0]!.nr} “${def.titelVon(loeschen[0]!)}” is deleted with its files and history.`
+                `${loeschen.nr} „${def.titelVon(loeschen)}" wird mit Anhängen und Notizen gelöscht.`,
+                `${loeschen.nr} “${def.titelVon(loeschen)}” is deleted with its attachments and notes.`
               )
-            : loeschen
-              ? t(
-                  `${loeschen.map(e => e.nr).join(', ')} werden mit Dateien und Verlauf gelöscht.`,
-                  `${loeschen.map(e => e.nr).join(', ')} are deleted with their files and history.`
-                )
-              : ''
+            : ''
         }
         jaText={t('Löschen', 'Delete')}
         neinText={t('Abbrechen', 'Cancel')}
@@ -909,49 +750,25 @@ function FachApp({ def }: { def: AppDef }) {
         beiBestaetigen={async () => {
           if (!loeschen) return;
           const weg = loeschen;
-          for (const e of weg) await api.loeschen(e.id);
-          const ids = new Set(weg.map(e => e.id));
-          setListe(l => (l ? l.filter(x => !ids.has(x.id)) : l));
-          setMarkiert(m => new Set([...m].filter(id => !ids.has(id))));
-          if (gewaehlt !== null && ids.has(gewaehlt)) setGewaehlt(null);
+          await api.loeschen(weg.id);
+          setListe(l => (l ? l.filter(x => x.id !== weg.id) : l));
+          if (gewaehlt === weg.id) setGewaehlt(null);
           setLoeschen(null);
-          melden(
-            'erfolg',
-            weg.length === 1
-              ? t(`${weg[0]!.nr} gelöscht.`, `${weg[0]!.nr} deleted.`)
-              : t(`${weg.length} Einträge gelöscht.`, `${weg.length} entries deleted.`)
-          );
+          melden('erfolg', t(`${weg.nr} gelöscht.`, `${weg.nr} deleted.`));
           bescheidGeben();
         }}
       />
 
       {grund && (
         <GrundDialog
-          titel={grund.schritt === 'ablehnen' ? t('Ablehnen', 'Decline') : grund.schritt.text}
-          frage={
-            grund.schritt === 'ablehnen'
-              ? t(
-                  'Warum lehnen Sie ab? Der Satz steht im Verlauf.',
-                  'Why are you declining? The sentence goes into the history.'
-                )
-              : (grund.schritt.mitGrund ?? '')
-          }
-          pflicht={grund.schritt === 'ablehnen'}
+          titel={grund.titel}
+          frage={grund.frage}
+          pflicht={grund.pflicht}
           schliessen={() => setGrund(null)}
-          bestaetigen={async satz => {
-            const { e, schritt } = grund;
+          bestaetigen={satzDazu => {
+            const g = grund;
             setGrund(null);
-            if (schritt === 'ablehnen') {
-              try {
-                const r = await api.freigabe(e.id, 'nein', satz);
-                uebernehmen(r.eintrag);
-                melden('erfolg', t(`${e.nr} abgelehnt.`, `${e.nr} declined.`));
-              } catch (f) {
-                melden('fehler', (f as Error).message);
-              }
-            } else {
-              await standSetzen(e, schritt, satz || undefined);
-            }
+            void setzen(g.e, g.nach, satzDazu, g.ablehnen);
           }}
         />
       )}
@@ -978,16 +795,23 @@ function druckFertig(setzen: (x: null) => void): () => void {
   return f;
 }
 
-// ── Einzelansicht ───────────────────────────────────────────────────────────
+// ── Datensatz ───────────────────────────────────────────────────────────────
 
-function Einzelansicht({
+type DsReiter = 'daten' | 'anhaenge' | 'notizen';
+
+/** Die Namen, die man in einer Notiz mit @ erwähnen kann. */
+const PERSONEN_NAMEN = PERSONEN.map(p => name(p.id));
+
+function Datensatz({
   def,
   ctx,
   e,
+  darfPruefen,
   schliessen,
   bearbeiten,
   loeschen,
   schritt,
+  freigeben,
   ablehnen,
   drucken,
   uebernehmen,
@@ -996,10 +820,12 @@ function Einzelansicht({
   def: AppDef;
   ctx: Ctx;
   e: Eintrag | null;
+  darfPruefen: boolean;
   schliessen: () => void;
   bearbeiten: (e: Eintrag) => void;
   loeschen: (e: Eintrag) => void;
   schritt: (e: Eintrag, s: Schritt) => void;
+  freigeben: (e: Eintrag) => void;
   ablehnen: (e: Eintrag) => void;
   drucken: (e: Eintrag) => void;
   uebernehmen: (e: Eintrag) => void;
@@ -1012,19 +838,31 @@ function Einzelansicht({
     art: 'pdf' | 'bild';
     adresse?: string;
   } | null>(null);
-  const [notiz, setNotiz] = useState('');
-  const eingabe = useRef<HTMLInputElement>(null);
+  const [bereich, setBereich] = useState<DsReiter>('daten');
   const [letzte, setLetzte] = useState<Eintrag | null>(e);
+  const offenId = e?.id;
   useEffect(() => {
     if (e) setLetzte(e);
-    setNotiz('');
   }, [e]);
+  // Ein anderer Datensatz fängt bei „Daten“ an.
+  useEffect(() => {
+    if (offenId !== undefined) setBereich('daten');
+  }, [offenId]);
   const x = e ?? letzte;
-  const wartet = x && FREIGABE_STAND[def.id] === x.stand;
+  if (!x) return null;
 
-  const hochladen = (liste: FileList | null) => {
-    const f = liste?.[0];
-    if (!f || !x) return;
+  const { ablauf, aus } = stufenVon(def.id);
+  const wartet = FREIGABE_STAND[def.id] === x.stand;
+  const schritte = def.schritte(x, ctx).filter(s => !(wartet && s.nach === x.stand));
+  const haupt = wartet ? null : schritte.find(s => s.haupt);
+  const neben = wartet ? [] : schritte.filter(s => s !== haupt);
+  const notizen = x.verlauf.filter(s => s.art === 'notiz');
+  const grund = [...x.verlauf].reverse().find(s => s.art === 'grund');
+  const nebenAblauf = aus.includes(x.stand);
+
+  const hochladen = (liste: FileList) => {
+    const f = liste[0];
+    if (!f) return;
     if (f.size > 2_000_000) {
       melden('fehler', t('Die Datei ist größer als 2 MB.', 'The file is larger than 2 MB.'));
       return;
@@ -1041,145 +879,121 @@ function Einzelansicht({
     leser.readAsDataURL(f);
   };
 
+  const felder = def
+    .felder(ctx)
+    .filter(f => x.felder[f.key] !== null && x.felder[f.key] !== undefined && x.felder[f.key] !== '');
+
+  const bereiche: { id: DsReiter; titel: string; zahl?: number }[] = [
+    { id: 'daten', titel: t('Daten', 'Details') },
+    { id: 'anhaenge', titel: t('Anhänge', 'Attachments'), zahl: x.dateien.length },
+    { id: 'notizen', titel: t('Notizen', 'Notes'), zahl: notizen.length },
+  ];
+
+  let hauptAktion: ReactNode = null;
+  if (wartet && darfPruefen) {
+    hauptAktion = (
+      <>
+        <Hauptkapsel onKlick={() => freigeben(x)} kennzeichen="fa-freigeben">
+          {t('Freigeben', 'Approve')}
+        </Hauptkapsel>
+        <Werkzeug
+          symbol={<Icon symbol={Ban} />}
+          beschriftung={t('Ablehnen', 'Decline')}
+          onClick={() => ablehnen(x)}
+          data-testid="fa-ablehnen"
+        />
+      </>
+    );
+  } else if (haupt) {
+    hauptAktion = (
+      <Hauptkapsel onKlick={() => schritt(x, haupt)} kennzeichen="fa-haupt">
+        {haupt.text}
+      </Hauptkapsel>
+    );
+  }
+
   return (
     <>
       <Blatt
         offen={e !== null}
         beiSchliessen={schliessen}
         oben={
-          x && (
-            <span className="fa-blatt-nr">
-              {x.nr} <StandMarke app={def.id} stand={x.stand} />
-            </span>
-          )
+          <span className="fa-blatt-nr">
+            {x.nr}
+            {wartet
+              ? ` · ${darfPruefen ? t('wartet auf Ihre Freigabe', 'waiting for your approval') : t('wartet auf Freigabe', 'waiting for approval')}`
+              : ''}
+          </span>
         }
-        titel={x ? def.titelVon(x) : ''}
-        beschreibung={x ? def.nebenVon(x) : undefined}
+        titel={def.titelVon(x)}
+        beschreibung={def.nebenVon(x)}
         breite="breit"
         kennzeichen="fa-blatt-flaeche"
-        fuss={
-          x &&
-          (wartet ? (
-            <>
-              <Button
-                variant="solid"
-                data-testid="fa-freigeben"
-                onClick={async () => {
-                  try {
-                    const r = await api.freigabe(x.id, 'ja');
-                    uebernehmen(r.eintrag);
-                    melden('erfolg', t(`${x.nr} freigegeben.`, `${x.nr} approved.`));
-                  } catch (f) {
-                    melden('fehler', (f as Error).message);
-                  }
-                }}
-              >
-                {t('Freigeben', 'Approve')}
-              </Button>
-              <Button onClick={() => ablehnen(x)}>{t('Ablehnen', 'Decline')}</Button>
-            </>
-          ) : (
-            <>
-              {def
-                .schritte(x, ctx)
-                .filter(s => !(wartet && s.nach === x.stand))
-                .map(s => (
-                  <Button
-                    key={s.nach}
-                    variant={s.haupt && !wartet ? 'solid' : 'default'}
-                    size="sm"
-                    onClick={() => schritt(x, s)}
-                  >
-                    <Icon symbol={s.symbol} />
-                    {s.text}
-                  </Button>
-                ))}
-              <Button size="sm" onClick={() => bearbeiten(x)} data-testid="fa-bearbeiten">
-                <Icon symbol={Pencil} />
-                {t('Bearbeiten', 'Edit')}
-              </Button>
-              <Button size="sm" variant="destructive" onClick={() => loeschen(x)}>
-                <Icon symbol={Trash2} />
-                {t('Löschen', 'Delete')}
-              </Button>
-            </>
-          ))
-        }
       >
-        {x && (
-          <div className="fa-blatt-inhalt" data-testid="fa-blatt">
-            {wartet && (
-              <div className="fa-freigabe" data-testid="fa-freigabe">
-                <Meldung
-                  art="hinweis"
-                  titel={t('Wartet auf Ihre Freigabe', 'Waiting for your approval')}
-                >
-                  {t(
-                    'Bei einer Ablehnung nennen Sie kurz den Grund, er steht danach im Verlauf.',
-                    'If you decline, give a short reason; it is kept in the history.'
-                  )}
-                </Meldung>
-                {/* Freigeben und Ablehnen stehen unten im Fuß des Blatts, in
-                    Daumenreichweite; die übrigen Aktionen hier. */}
-                <div className="fa-knoepfe">
-                  {def
-                    .schritte(x, ctx)
-                    .filter(s => !(wartet && s.nach === x.stand))
-                    .map(s => (
-                      <Button
-                        key={s.nach}
-                        variant={s.haupt && !wartet ? 'solid' : 'default'}
-                        size="sm"
-                        onClick={() => schritt(x, s)}
-                      >
-                        <Icon symbol={s.symbol} />
-                        {s.text}
-                      </Button>
-                    ))}
-                  <Button size="sm" onClick={() => bearbeiten(x)} data-testid="fa-bearbeiten">
-                    <Icon symbol={Pencil} />
-                    {t('Bearbeiten', 'Edit')}
-                  </Button>
-                  <Button size="sm" variant="destructive" onClick={() => loeschen(x)}>
-                    <Icon symbol={Trash2} />
-                    {t('Löschen', 'Delete')}
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            <div className="fa-knoepfe fa-vorgang-knoepfe">
-              <Button
-                size="sm"
-                onClick={() =>
-                  setDatei({
-                    id: 'pdf',
-                    name: `${x.nr}.pdf`,
-                    art: 'pdf',
-                    adresse: pdfAdresse(x.id),
-                  })
-                }
-                data-testid="fa-pdf"
-              >
-                <Icon symbol={FileText} />
-                PDF
-              </Button>
-              <Button size="sm" onClick={() => drucken(x)} data-testid="fa-drucken">
-                <Icon symbol={Printer} />
-                {t('Drucken', 'Print')}
-              </Button>
+        <div className="fa-blatt-inhalt" data-testid="fa-blatt">
+          <div className="ara-ds fa-ds">
+            <Stufenleiste
+              stufen={ablauf.map(k => stufenName(def.id, k))}
+              aktuell={ablauf.indexOf(x.stand)}
+              aus={nebenAblauf ? stufenName(def.id, x.stand) : undefined}
+            />
+            <div className="ara-ds__aktionen">
+              {hauptAktion}
+              {neben.map(s => (
+                <Werkzeug
+                  key={s.nach}
+                  symbol={<Icon symbol={s.symbol} />}
+                  beschriftung={s.text}
+                  onClick={() => schritt(x, s)}
+                  data-testid={`fa-schritt-${s.nach}`}
+                />
+              ))}
+              <span className="ara-ds__rechts">
+                <Werkzeug
+                  symbol={<Icon symbol={Pencil} />}
+                  beschriftung={t('Bearbeiten', 'Edit')}
+                  onClick={() => bearbeiten(x)}
+                  data-testid="fa-bearbeiten"
+                />
+                <Werkzeug
+                  symbol={<Icon symbol={FileText} />}
+                  beschriftung={t('Als PDF ansehen', 'View as PDF')}
+                  onClick={() =>
+                    setDatei({ id: 'pdf', name: `${x.nr}.pdf`, art: 'pdf', adresse: pdfAdresse(x.id) })
+                  }
+                  data-testid="fa-pdf"
+                />
+                <Werkzeug
+                  symbol={<Icon symbol={Printer} />}
+                  beschriftung={t('Drucken', 'Print')}
+                  onClick={() => drucken(x)}
+                  data-testid="fa-drucken"
+                />
+                <Werkzeug
+                  symbol={<Icon symbol={Trash2} />}
+                  beschriftung={t('Löschen', 'Delete')}
+                  onClick={() => loeschen(x)}
+                  data-testid="fa-loeschen"
+                />
+              </span>
             </div>
+          </div>
 
-            <dl className="fa-felder">
-              {def
-                .felder(ctx)
-                .filter(
-                  f =>
-                    x.felder[f.key] !== null &&
-                    x.felder[f.key] !== undefined &&
-                    x.felder[f.key] !== ''
-                )
-                .map(f => (
+          <ReiterLeiste
+            eintraege={bereiche}
+            aktiv={bereich}
+            onWaehlen={id => setBereich(id as DsReiter)}
+            beschriftung={t('Bereiche', 'Sections')}
+          />
+          <div
+            className="fa-ds-inhalt"
+            role="tabpanel"
+            aria-labelledby={`ara-reiter-${bereich}`}
+            data-testid={`fa-ds-${bereich}`}
+          >
+            {bereich === 'daten' && (
+              <dl className="fa-felder">
+                {felder.map(f => (
                   <div key={f.key}>
                     <dt>{f.titel}</dt>
                     <dd>
@@ -1192,96 +1006,63 @@ function Einzelansicht({
                     </dd>
                   </div>
                 ))}
-            </dl>
-
-            <section aria-labelledby="fa-dateien">
-              <div className="fa-zeile">
-                <h3 id="fa-dateien" className="fa-abschnitt">
-                  {t('Dateien', 'Files')} <Mono>{x.dateien.length}</Mono>
-                </h3>
-                <Button size="sm" onClick={() => eingabe.current?.click()}>
-                  <Icon symbol={Paperclip} />
-                  {t('Datei anhängen', 'Attach file')}
-                </Button>
-                <input
-                  ref={eingabe}
-                  type="file"
-                  accept="application/pdf,image/*"
-                  hidden
-                  onChange={ev => {
-                    hochladen(ev.target.files);
-                    ev.target.value = '';
-                  }}
-                />
-              </div>
-              {x.dateien.length === 0 ? (
-                <p className="fa-satz">
-                  {t(
-                    'Noch keine Datei. PDF oder Bild bis 2 MB.',
-                    'No file yet. PDF or image up to 2 MB.'
-                  )}
-                </p>
-              ) : (
-                <ul className="fa-dateiliste">
-                  {x.dateien.map(d => (
-                    <li key={d.id}>
-                      <button
-                        type="button"
-                        className="fa-datei"
-                        onClick={() => setDatei({ id: d.id, name: tx(d.name), art: d.art })}
-                        data-testid={`fa-datei-${d.id}`}
-                      >
-                        <Icon symbol={d.art === 'pdf' ? FileText : BildSymbol} />
-                        <span className="fa-datei-name">{tx(d.name)}</span>
-                        <span className="fa-datei-wann">
-                          {name(d.wer)} · {wann(d.am)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section aria-labelledby="fa-verlauf">
-              <h3 id="fa-verlauf" className="fa-abschnitt">
-                {t('Verlauf', 'History')}
-              </h3>
-              <ol className="fa-verlauf">
-                {[...x.verlauf].reverse().map((s, i) => (
-                  <li key={`${s.am}-${i}`}>
-                    <span className="fa-verlauf-text">{tx(s.text)}</span>
-                    <span className="fa-verlauf-wer">
-                      {name(s.wer)} · {wann(s.am)}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <form
-                className="fa-notiz"
-                onSubmit={async ev => {
-                  ev.preventDefault();
-                  if (!notiz.trim()) return;
-                  uebernehmen(await api.aendern(x.id, { notiz }));
-                  setNotiz('');
+                {nebenAblauf && grund && (
+                  <div>
+                    <dt>{t('Grund', 'Reason')}</dt>
+                    <dd>{tx(grund.text)}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            {bereich === 'anhaenge' && (
+              <Anhaenge
+                kennzeichen="fa-anhaenge"
+                anhaenge={x.dateien.map(d => ({
+                  id: d.id,
+                  name: tx(d.name),
+                  art: d.art,
+                  vorschau: d.art === 'bild' ? dateiAdresse(x.id, d.id) : undefined,
+                  unterzeile: `${name(d.wer)} · ${wann(d.am)}`,
+                }))}
+                beiOeffnen={a =>
+                  setDatei({ id: a.id, name: a.name, art: a.art === 'pdf' ? 'pdf' : 'bild' })
+                }
+                beiHinzufuegen={hochladen}
+                hinzufuegenText={t('Datei anhängen', 'Attach file')}
+                fotoText={t('Foto aufnehmen', 'Take photo')}
+                leerText={t(
+                  'Noch kein Anhang. PDF oder Bild bis 2 MB.',
+                  'No attachment yet. PDF or image up to 2 MB.'
+                )}
+              />
+            )}
+            {bereich === 'notizen' && (
+              <Notizen
+                kennzeichen="fa-notizen"
+                notizen={notizen.map((s, i) => ({
+                  id: `${s.am}-${i}`,
+                  wer: name(s.wer),
+                  wann: wann(s.am),
+                  text: tx(s.text),
+                }))}
+                personen={PERSONEN_NAMEN}
+                beiSenden={async text => {
+                  try {
+                    uebernehmen(await api.aendern(x.id, { notiz: text }));
+                  } catch (fe) {
+                    melden('fehler', (fe as Error).message);
+                  }
                 }}
-              >
-                <input
-                  value={notiz}
-                  onChange={ev => setNotiz(ev.target.value)}
-                  placeholder={t('Notiz zum Verlauf hinzufügen', 'Add a note to the history')}
-                  aria-label={t('Notiz zum Verlauf', 'Note for the history')}
-                />
-                <Button size="sm" type="submit" disabled={!notiz.trim()}>
-                  <Icon symbol={MessageSquarePlus} />
-                  {t('Notieren', 'Add')}
-                </Button>
-              </form>
-            </section>
+                platzhalter={t('Notiz schreiben, @ erwähnt', 'Write a note, @ mentions')}
+                sendenText={t('Senden', 'Send')}
+                leerText={t('Noch keine Notiz.', 'No note yet.')}
+                beschriftung={t('Notiz', 'Note')}
+              />
+            )}
           </div>
-        )}
+        </div>
       </Blatt>
-      {datei && x && (
+      {datei && (
         <Dialogform
           offen
           beiSchliessen={() => setDatei(null)}

@@ -147,37 +147,6 @@ export function proMonat(
   return aus.map(a => a.zeile);
 }
 
-/** Wochen um heute: `zurueck` Wochen davor bis `voraus` danach. */
-export function proWoche(
-  liste: Eintrag[],
-  tagVon: (e: Eintrag) => string | null,
-  zurueck: number,
-  voraus: number,
-  reihen: Record<string, (e: Eintrag) => number>
-): { x: number; name: string; [reihe: string]: number | string }[] {
-  const montag = tagAus(heuteIso());
-  montag.setDate(montag.getDate() - ((montag.getDay() + 6) % 7));
-  const aus = Array.from({ length: zurueck + voraus + 1 }, (_, i) => {
-    const beginn = new Date(montag);
-    beginn.setDate(beginn.getDate() + (i - zurueck) * 7);
-    const zeile: { x: number; name: string; [reihe: string]: number | string } = {
-      x: i,
-      name: `${t('KW', 'Wk')} ${kalenderwoche(beginn)}`,
-    };
-    for (const r of Object.keys(reihen)) zeile[r] = 0;
-    return { zeile, beginn: beginn.getTime() };
-  });
-  for (const e of liste) {
-    const iso = tagVon(e);
-    if (!iso) continue;
-    const ms = tagAus(iso).getTime();
-    const ziel = aus.find(a => ms >= a.beginn && ms < a.beginn + 7 * 86_400_000);
-    if (!ziel) continue;
-    for (const [r, f] of Object.entries(reihen)) ziel.zeile[r] = Number(ziel.zeile[r]) + f(e);
-  }
-  return aus.map(a => a.zeile);
-}
-
 export function kalenderwoche(d: Date): number {
   const x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const tag = x.getUTCDay() || 7;

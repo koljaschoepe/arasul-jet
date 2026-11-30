@@ -474,6 +474,32 @@ unverändert aus. **Wirkung auf bestehende Apps:** `belege` 0.3.0 liest
 `?freigabe=` nicht und trägt das Feld nicht; ihre Freigaben gehen ab diesem
 Stand in Arasul auf.
 
+## „Neu“ aus dem Plus und die Stufen einer Fach-App (J61, M7, 30.11.2026)
+
+**`?neu=1`.** Das Plus der Shell (im Dock, am Handy oben rechts) öffnet die
+Auswahl „Neu aus jeder App“: oben die drei Apps, in denen diese Person zuletzt
+über „Neu“ angelegt hat (im Browser gemerkt, je Person), darunter alle
+weiteren. Ein Eintrag lädt den Rahmen auf `/apps/<id>/?neu=1` (Test:
+`/apps/<id>/test/?neu=1`). **Eine App, die das kennt, öffnet gleich ihr
+Formular „Neu“** und nimmt den Schlüssel danach aus ihrer Adresse, damit
+Neuladen nicht noch einmal ein Formular öffnet. Eine App, die ihn nicht kennt,
+zeigt einfach ihre Startseite; nichts bricht. Darum ist das **keine neue
+Kontraktfassung**: kein Feld im Manifest, keine Route am Gerät, nur eine Regel
+wie `?freigabe=`. Ein Vorgang (`?freigabe=`) erbt `neu` nicht.
+
+**Die Stufen einer Fach-App** (Board am Rechner, Liste mit Stufen am Handy,
+Datensatz mit Stufenleiste; Bausteine `Board`, `Stufenleiste`, `Kennzahlzeile`,
+`Anhaenge`, `Notizen` ab Bibliothek 6.1.0) stehen im **Code der App**, nicht im
+Manifest: der Ablauf in Reihenfolge, die Stufen daneben (`aus`, etwa
+„Abgelehnt“, sie fragen beim Ziehen nach dem Grund) und die Stufe der Freigabe
+(wer nicht prüfen darf, zieht nichts an ihr vorbei, `darfNach`). Wer die App
+baut, legt sie fest; eine Änderung ist eine neue Fassung, und die schaltet ein
+Admin live (Fassungen, Live schalten). Das ist der kleinste Vertrag: das Gerät
+muss die Stufen nicht kennen, um die App zu betreiben, und ein Feld im
+Manifest hieße eine neue Kontraktfassung ohne Not. Erst wenn das Gerät selbst
+nach Stufen fragen müsste (etwa eine Auswertung über Apps hinweg), gehört es
+ins Manifest.
+
 ## Die Suchroute: Datensätze in der Suche des Geräts (J58, M7, 29.11.2026)
 
 Die Suche im Kopf der Shell findet nicht nur Apps, Befehle und Konto, sondern
@@ -504,7 +530,16 @@ Kontraktfassung** (die Zahl bleibt 15, nur ein Satz in `app_json.regeln`).
 `/apps/<id>/test/api/suche`) antwortet
 
 ```json
-{ "data": [{ "titel": "Angebot Treppe Sudhaus", "unterzeile": "AN-26-087 · Hallmann", "art": "Angebot", "pfad": "/?nr=17" }] }
+{
+  "data": [
+    {
+      "titel": "Angebot Treppe Sudhaus",
+      "unterzeile": "AN-26-087 · Hallmann",
+      "art": "Angebot",
+      "pfad": "/?nr=17"
+    }
+  ]
+}
 ```
 
 - Höchstens zehn Treffer. Ein `q` unter zwei Zeichen (nach dem Kürzen) ergibt
