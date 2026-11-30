@@ -358,8 +358,20 @@ const NOTIZ = {
 async function formularFuellen(rahmen, app) {
   const heute = new Date().toISOString().slice(0, 10);
   const felder = rahmen.locator(
-    '[data-testid="fa-formular"] input, [data-testid="fa-formular"] select'
+    '[data-testid="fa-formular"] input:not([data-testid="fa-position"] input), [data-testid="fa-formular"] select'
   );
+  // Positionen (J61): zwei Zeilen mit Menge und Preis, die Summe rechnet mit.
+  const zeilen = rahmen.getByTestId('fa-position');
+  if ((await zeilen.count()) >= 2) {
+    for (let i = 0; i < 2; i += 1) {
+      const eingaben = zeilen.nth(i).locator('input');
+      await eingaben.nth(0).fill(i ? 'Montage' : 'Fertigung');
+      await eingaben.nth(1).fill(String(i + 2));
+      await eingaben.nth(2).fill('100');
+    }
+    const summe = await rahmen.getByTestId('fa-pos-summe').innerText();
+    if (!/500/.test(summe)) rot(`Positionen: Summe ${summe} statt 500`);
+  }
   for (let i = 0; i < (await felder.count()); i += 1) {
     const f = felder.nth(i);
     const id = await f.getAttribute('id');
@@ -581,7 +593,11 @@ async function weg(browser, basis, sprache, breite) {
     }));
     if (!ds.stufen) rot(`${wo} ${app}: Datensatz ohne Stufenleiste`);
     if (ds.haupt > 1) rot(`${wo} ${app}: ${ds.haupt} Hauptaktionen im Datensatz`);
-    if (ds.reiter.join() !== 'ara-reiter-daten,ara-reiter-anhaenge,ara-reiter-notizen')
+    const erwartet =
+      app === 'angebote'
+        ? 'ara-reiter-daten,ara-reiter-positionen,ara-reiter-anhaenge,ara-reiter-notizen'
+        : 'ara-reiter-daten,ara-reiter-anhaenge,ara-reiter-notizen';
+    if (ds.reiter.join() !== erwartet)
       rot(`${wo} ${app}: Reiter ${ds.reiter.join()}`);
     if (ds.verlauf) rot(`${wo} ${app}: Datensatz zeigt einen Verlauf`);
     await warte(300);
