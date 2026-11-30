@@ -1816,6 +1816,7 @@ button.ara-karte:focus-visible {
   font-weight: 500;
   line-height: 1.35;
   overflow-wrap: break-word;
+  /* Lange Wörter trennen mit Strich statt mitten im Wort zu brechen. */
   -webkit-hyphens: auto;
   hyphens: auto;
   -webkit-box-orient: vertical;
@@ -1913,6 +1914,9 @@ button.ara-karte:focus-visible {
     min-width: 0;
     font-size: 15px;
     -webkit-line-clamp: 1;
+    /* Eine Zeile mit Auslassung: ein Trennstrich davor sähe kaputt aus. */
+    -webkit-hyphens: manual;
+    hyphens: manual;
   }
   .ara-board__nummer {
     flex: none;

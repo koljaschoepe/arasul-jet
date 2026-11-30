@@ -36,23 +36,27 @@ Wareneingang (`package-check`), Wartungsplan (`wrench`), Prüfprotokolle
 (`clipboard-check`), Urlaubsanträge (`calendar-days`), Stammdaten
 (`book-user`, J55) und die Werkstatt (`hammer`).
 
-Die fünf Fach-Apps haben dieselbe Form (J55): Seitenkopf mit „… anlegen" und
-CSV-Export, darunter **Reiter**. _Übersicht_: vier Kennzahlen mit Verlauf, ein
-Diagramm, was als Nächstes ansteht, die Verteilung nach Stand (ein Klick
-filtert die Liste) und was zuletzt geändert wurde. _Liste_: rund 40 Einträge,
-Filter nach Stand, Suche, Sortierung, je Zeile die nächste Aktion, Bearbeiten
-und Löschen, dazu **Mehrfachauswahl** mit Sammelaktion (der Schritt, den alle
-gewählten gemeinsam haben, „Alle freigeben", Drucken, CSV, Löschen).
-_Kalender_ (nur Urlaub und Wartung): der Monat als Raster, am Handy als Liste
-der Tage. _Auswertung_: Zeitraum (3, 6, 12 Monate, dieses Jahr), Kennzahlen
-dafür, ein Diagramm je Monat, Ranglisten und Tabellen, Export aller Teile als
-eine CSV und Drucken; leere Monate am Anfang fallen weg („Erfasst seit …,
-als die App eingeführt wurde"). Ein Klick auf eine Zeile öffnet die
-Einzelansicht als Blatt (am Rechner daneben, am Handy von unten) mit **PDF**
-und **Drucken**, Feldern, Dateien und Verlauf: bearbeiten, Stand ändern,
-freigeben oder ablehnen (mit Satz), Notiz, Datei anhängen, löschen mit
-Rückfrage. Das Formular prüft Pflichtfelder und fachliche Regeln (gültig bis
-nach dem Datum, Resturlaub, Bestellnummer).
+Die fünf Fach-Apps folgen **einem Muster** (J61, Klickentwurf 7 und 8):
+Seitenkopf mit CSV-Export, darunter die Reiter _Übersicht_, _Kalender_ (nur
+Urlaub und Wartung) und _Auswertung_. Die _Übersicht_ zeigt die Kennzahlen als
+eine Zeile („offen“, „diese Woche“, „überfällig“ aus der Frist der App) und die
+Stufen der App, am Rechner als **Board**, am Handy als Liste mit den Stufen als
+Zwischenüberschrift; jede Karte nur mit Titel und Nummer, je Stufe acht und
+„N weitere“. Karten lassen sich frei auf jede Stufe ziehen (Maus sofort, Finger
+nach 400 ms); eine Stufe neben dem Ablauf („Abgelehnt“, „Reklamiert“,
+„Nacharbeit“, `AUS_STAENDE` in `bestand.ts`) fragt nach dem Grund, wer nicht
+prüfen darf, kommt nicht an der Freigabe vorbei (zum Ansehen:
+`?rolle=mitarbeit` an der Adresse der App, etwa über `?ziel=`). Ein Klick öffnet
+den **Datensatz** als Blatt (am Rechner daneben, am Handy von unten): Nummer und
+Titel, die Stufenleiste, EINE Hauptaktion als Kapsel (bei einer Freigabe
+„Freigeben“, Ablehnen als Icon mit Pflichtgrund), Bearbeiten, PDF, Drucken und
+Löschen als Icons, darunter die Reiter _Daten_ (Felder als Liste, bei einer
+Stufe neben dem Ablauf ihr Grund), _Anhänge_ (Raster, Datei anhängen, Foto
+aufnehmen) und _Notizen_ (mit @ erwähnen). Einen Verlauf zeigt der Datensatz
+nicht. „Neu“ kommt über das Plus der Schale: die App öffnet mit `?neu=1` beim
+Formular, danach leuchtet die Karte im Board auf. Das Formular prüft
+Pflichtfelder und fachliche Regeln (gültig bis nach dem Datum, Resturlaub,
+Bestellnummer).
 
 **Stammdaten** (J55): Kunden, Lieferanten, Maschinen und Personen als Reiter,
 je Liste mit Suche und Sortierung, je Satz eine Einzelansicht mit drei
@@ -148,9 +152,13 @@ ARASUL_DEMO_URL=https://arasul-demo.vercel.app node demo/abnahme.mjs   # gegen d
 ```
 
 Die Abnahme geht je Sprache (der Browser meldet `de-DE` oder `en-US`) bei 360, 390, 768 und 1440 px durch die
-Startseite, jede Fach-App (Übersicht, Auswertung mit mindestens drei Teilen,
-Kalender, Mehrfachauswahl, ein Eintrag angelegt, einer geändert, eine Datei
-und das PDF geöffnet), die Stammdaten (Kunde mit Vorgängen, zum Angebot und
+Startseite, jede Fach-App (Kennzahlzeile und Board, Auswertung mit mindestens
+drei Teilen, Kalender, eine Karte mit echten Zeiger-Ereignissen gezogen, am
+Rechner mit der Maus, am Handy mit dem Finger über CDP und 400 ms Halten, eine
+in die Stufe neben dem Ablauf mit Grund, ein Eintrag über das Plus der Schale
+angelegt, der Datensatz mit Stufenleiste, einer Hauptaktion und drei Reitern
+ohne Verlauf, eine Notiz mit @, ein Anhang und das PDF), die Sperre hinter der
+Freigabe für Nicht-Prüfende, `?neu=1`, die Stammdaten (Kunde mit Vorgängen, zum Angebot und
 zurück), die Werkstatt, die Einstellungen, den geführten Weg und
 „Zurücksetzen". Sie ist rot bei waagrechtem Überlauf, einer fremden Herkunft
 im Netzwerk, einer Anfrage an `/api/…`, die den Server erreicht, einem Fehler

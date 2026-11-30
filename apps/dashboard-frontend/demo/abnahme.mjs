@@ -528,6 +528,8 @@ async function weg(browser, basis, sprache, breite) {
         .catch(() => false);
       if (!ausOk) rot(`${wo} ${app}: „${aus}“ fragt nicht nach dem Grund`);
       else {
+        await warte(300);
+        await bild(seite, `${wo.replace(' ', '-')}-3-${app}-grund`);
         await rahmen.locator('#fa-grund').fill(sprache === 'en' ? 'Wrong size.' : 'Falsches Maß.');
         await rahmen.getByTestId('fa-grund-ok').click();
         ausOk = await rahmen
