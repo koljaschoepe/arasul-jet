@@ -38,7 +38,7 @@
 
 const db = require('../../database');
 const logger = require('../../utils/logger');
-const { NotFoundError } = require('../../utils/errors');
+const { NotFoundError, NurLesenError } = require('../../utils/errors');
 const zeitplan = require('./zeitplan');
 
 const { MIN, ZEITZONE } = zeitplan;
@@ -166,7 +166,13 @@ async function startLauf({ appId, flowName }, deps = {}) {
     argumente = require('./runFlow').resolveArguments,
     starten = require('./flowRunner').starten,
     wem = besitzer,
+    nurLesen = () => require('../app/licenseService').istNurLesen(),
   } = deps;
+  // NUR LESEN (J63): nach Ablauf der Lizenz und der Nachfrist startet der
+  // Zeitplaner nichts; der Termin steht mit diesem Grund als nicht gestartet da.
+  if (await nurLesen()) {
+    throw new NurLesenError();
+  }
   const userId = await wem(appId);
   if (!userId) {
     throw new NotFoundError('Es gibt kein aktives Admin-Konto, dem der Lauf gehören könnte');

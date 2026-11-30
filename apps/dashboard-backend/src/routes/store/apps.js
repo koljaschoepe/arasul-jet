@@ -18,6 +18,7 @@ const express = require('express');
 const router = express.Router();
 const { requireAuth, requireRole } = require('../../middleware/auth');
 const { ausweisOderSitzung } = require('../../middleware/ausweis');
+const { pruefeMethode } = require('../../middleware/nurLesen');
 const { asyncHandler } = require('../../middleware/errorHandler');
 const { validateBody, validateParams, validateQuery } = require('../../middleware/validate');
 const {
@@ -160,6 +161,11 @@ router.get(
   validateParams(AppParams),
   validateQuery(ZugangQuery),
   asyncHandler(async (req, res) => {
+    // NUR LESEN (J63): nach Ablauf der Lizenz und der Nachfrist laesst die
+    // Forward-Auth nur lesende Anfragen an das Backend einer App durch.
+    // Traefik nennt die Methode der eigentlichen Anfrage in
+    // `X-Forwarded-Method`; die Anfrage an diese Route selbst ist immer GET.
+    await pruefeMethode(req.headers['x-forwarded-method']);
     const data = await appZugang.pruefe({
       benutzerId: req.user.id,
       appId: req.params.id,

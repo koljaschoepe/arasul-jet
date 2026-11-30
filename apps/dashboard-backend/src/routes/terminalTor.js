@@ -19,6 +19,7 @@ const logger = require('../utils/logger');
 const { asyncHandler } = require('../middleware/errorHandler');
 const { tokenOderNull } = require('../services/auth/forwardAuth');
 const terminal = require('../services/terminal/terminal');
+const licenseService = require('../services/app/licenseService');
 
 // GET /intern/terminal/tor — Forward-Auth vor `/terminal/` (compose/compose.terminal.yaml).
 //
@@ -48,6 +49,15 @@ router.get(
       origin: req.headers.origin,
       host: req.headers['x-forwarded-host'] || req.headers.host,
     });
+    // NUR LESEN (J63): eine Shell am Geraet legt an und aendert, also
+    // bleibt die Tuer zu, solange die Lizenz abgelaufen ist.
+    if (urteil.status === 200 && (await licenseService.istNurLesen())) {
+      logger.debug('Terminal-Tor: 403 nur lesen');
+      return res
+        .status(403)
+        .type('text/plain; charset=utf-8')
+        .send('Das Gerät steht nur zum Lesen bereit, weil die Lizenz abgelaufen ist.');
+    }
     if (urteil.status !== 200) {
       logger.debug(`Terminal-Tor: ${urteil.status} ${urteil.grund}`);
       return res.status(urteil.status).type('text/plain; charset=utf-8').send(urteil.grund);

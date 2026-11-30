@@ -27,6 +27,24 @@
  * BEVOR sie auf die Platte kommt: was nicht besteht, hinterlaesst keine Datei.
  * Der Grace-Mode, der bleibt, ist ein anderer: eine abgelaufene Lizenz
  * laeuft `LICENSE_GRACE_PERIOD_DAYS` lang weiter -- geprueft, nur abgelaufen.
+ *
+ * DAS ABO (J63, 30.11.2026). Seit dem Beschluss vom 24.11.2026 kauft eine
+ * Firma ein Abo (390 Euro im Monat), und das Geraet prueft dafuer eine
+ * signierte Datei mit `art: "abo"`: Firma (`customer`), Laufzeit (`issued_at`
+ * bis `expires_at`), unbegrenzt Apps und Nutzer, und PFLICHTGEMAESS an ein
+ * Geraet gebunden (`hardware_id`). Eine Abo-Datei ohne Bindung lehnt das
+ * Geraet ab: sonst schaltete eine Datei jedes Geraet jeder Firma frei. Eine
+ * Datei, die an das Geraet einer anderen Firma gebunden ist, ebenso.
+ *
+ * NACH ABLAUF (Beschluss Kolja vom 30.11.2026, Vertrag Ziffer 4 Abs. 4):
+ * 30 Tage Nachfrist mit Hinweis an den Admin, danach NUR LESEN -- Daten
+ * ansehen und exportieren, nichts anlegen oder aendern, keine neuen Apps.
+ * Das Geraet faellt dann NICHT auf `community` zurueck (das waere wieder
+ * Schreiben mit drei Konten), sondern meldet `nurLesen: true`, und
+ * `middleware/nurLesen.js` haelt jeden schreibenden Weg an. Die Daten bleiben
+ * immer zugaenglich. Kein Aufruf nach aussen, an keiner Stelle dieses
+ * Dienstes: geprueft wird nur gegen den oeffentlichen Schluessel am Geraet
+ * und die Uhr des Geraets.
  */
 
 const crypto = require('crypto');
@@ -101,6 +119,13 @@ const FEATURE_TIERS = {
  * eine Lizenz, die weniger erlaubt als gar keine.
  */
 const GRENZEN_AUS_NUTZLAST = ['maxApps', 'maxUsers'];
+
+/** Ein Tag als `TT.MM.JJJJ`, in UTC -- so schreibt das Signierwerkzeug ihn. */
+function tag(datum) {
+  const d = new Date(datum);
+  const zwei = n => String(n).padStart(2, '0');
+  return `${zwei(d.getUTCDate())}.${zwei(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
+}
 
 class LicenseService {
   constructor() {
@@ -308,25 +333,65 @@ class LicenseService {
 
       // Parse payload
       const license = JSON.parse(payloadBuffer.toString('utf8'));
+      const abo = license.art === 'abo';
 
-      // Check hardware fingerprint
+      // DAS ABO IST AN EIN GERAET GEBUNDEN (J63). Ohne `hardware_id`
+      // schaltete eine Abo-Datei jedes Geraet frei, auch das einer fremden
+      // Firma; also gilt sie nicht. Fail-closed wie J32: was nicht passt,
+      // ist abgelehnt, nicht durchgewunken.
+      if (abo) {
+        if (typeof license.customer !== 'string' || !license.customer.trim()) {
+          return abgelehnt('Die Abo-Lizenz nennt keine Firma. Das Gerät bleibt community.');
+        }
+        if (typeof license.hardware_id !== 'string' || !license.hardware_id) {
+          return abgelehnt(
+            'Die Abo-Lizenz ist an kein Gerät gebunden und gilt deshalb nicht. ' +
+              'Bitte eine an dieses Gerät gebundene Datei anfordern.'
+          );
+        }
+      }
+
+      // Check hardware fingerprint -- die Datei einer FREMDEN FIRMA ist an
+      // deren Geraet gebunden und besteht hier nicht.
       const fingerprint = await this.getHardwareFingerprint();
       if (license.hardware_id && license.hardware_id !== fingerprint) {
-        return abgelehnt('License is bound to a different device', {
-          expectedDevice: license.hardware_id,
-          currentDevice: fingerprint,
-        });
+        return abgelehnt(
+          `Die Lizenz gehört zu einem anderen Gerät${
+            license.customer ? ` (ausgestellt für ${license.customer})` : ''
+          }. Für dieses Gerät gilt sie nicht.`,
+          {
+            expectedDevice: license.hardware_id,
+            currentDevice: fingerprint,
+          }
+        );
       }
 
       // Check expiry
       const now = new Date();
       const expiresAt = new Date(license.expires_at);
+      if (Number.isNaN(expiresAt.getTime())) {
+        return abgelehnt('Die Lizenz nennt kein gültiges Ablaufdatum. Das Gerät bleibt community.');
+      }
       const graceDeadline = new Date(expiresAt.getTime() + GRACE_PERIOD_DAYS * 86400_000);
 
+      // NACH DER NACHFRIST: NUR LESEN (Beschluss 30.11.2026). Die Lizenz ist
+      // echt, nur abgelaufen; das Geraet faellt nicht auf community, sondern
+      // haelt jedes Schreiben an (`middleware/nurLesen.js`).
       if (now > graceDeadline) {
         return abgelehnt(
-          `License expired on ${expiresAt.toISOString().split('T')[0]} (grace period ended)`,
-          { expiredAt: license.expires_at }
+          `Die Lizenz ist am ${tag(expiresAt)} abgelaufen, die Nachfrist endete am ` +
+            `${tag(graceDeadline)}. Das Gerät steht nur zum Lesen bereit: Daten ansehen ` +
+            'und exportieren geht, anlegen und ändern erst mit einer neuen Lizenz.',
+          {
+            nurLesen: true,
+            abgelaufen: true,
+            art: abo ? 'abo' : 'lizenz',
+            customer: license.customer,
+            issuedAt: license.issued_at,
+            expiresAt: license.expires_at,
+            expiredAt: license.expires_at,
+            nachfristBis: graceDeadline.toISOString(),
+          }
         );
       }
 
@@ -343,7 +408,9 @@ class LicenseService {
       // selbst nennen -- sonst kennte die bezahlte Stufe nur -1, und ob eine
       // Lizenz eine Grenze wirklich hebt, liesse sich nie von oben messen. Die
       // Zahl ist unterschrieben wie alles andere darin.
-      const features = { ...FEATURE_TIERS[tier] };
+      // Das Abo heisst "unbegrenzt Apps und Nutzer" (Beschluss 24.11.2026);
+      // nennt die Datei trotzdem eine Grenze, gilt die signierte Zahl.
+      const features = abo ? { ...UNBEGRENZT, priority: 1 } : { ...FEATURE_TIERS[tier] };
       for (const schluessel of GRENZEN_AUS_NUTZLAST) {
         if (license[schluessel] === undefined) {
           continue;
@@ -363,22 +430,37 @@ class LicenseService {
       return {
         valid: true,
         graceMode: isExpired,
+        nurLesen: false,
+        art: abo ? 'abo' : 'lizenz',
         tier,
         features,
         customer: license.customer,
         issuedAt: license.issued_at,
         expiresAt: license.expires_at,
+        nachfristBis: graceDeadline.toISOString(),
         daysRemaining: isExpired
           ? -Math.ceil((now - expiresAt) / 86400_000)
           : Math.ceil((expiresAt - now) / 86400_000),
         warning: isExpired
-          ? `License expired, grace period ends ${graceDeadline.toISOString().split('T')[0]}`
+          ? `Die Lizenz ist am ${tag(expiresAt)} abgelaufen. Bis ${tag(graceDeadline)} ` +
+            'arbeitet das Gerät weiter, danach steht es nur zum Lesen bereit'
           : undefined,
       };
     } catch (error) {
       logger.error(`License validation error: ${error.message}`);
       return abgelehnt(error.message);
     }
+  }
+
+  /**
+   * Steht das Geraet nur zum Lesen bereit? Wahr genau dann, wenn eine echt
+   * signierte Lizenz hier liegt, deren Nachfrist vorbei ist (J63). Ein
+   * Geraet ohne Lizenzdatei ist `community`, nicht nur lesen.
+   * @returns {Promise<boolean>}
+   */
+  async istNurLesen() {
+    const lizenz = await this.validateLicense();
+    return lizenz.nurLesen === true;
   }
 
   /**
@@ -411,6 +493,16 @@ class LicenseService {
    */
   async activateLicense(licenseKey) {
     const result = await this._pruefeLizenz(licenseKey.trim());
+    if (result.abgelaufen) {
+      // Eine Datei, deren Nachfrist schon vorbei ist, verlaengert nichts;
+      // sie kommt nicht auf die Platte, und was vorher galt, gilt weiter.
+      return {
+        success: false,
+        error:
+          `Diese Lizenz ist am ${tag(result.expiresAt)} abgelaufen und verlängert nichts. ` +
+          'Bitte die neue Lizenzdatei einspielen.',
+      };
+    }
     if (!result.valid && !result.graceMode) {
       return { success: false, error: result.error };
     }
@@ -487,6 +579,11 @@ class LicenseService {
     ]);
     return {
       stufe: lizenz.tier,
+      // J63, additiv fuer `lizenz-geraet.sh status`: Abo oder nicht, bis
+      // wann, und ob das Geraet nur zum Lesen bereitsteht.
+      art: lizenz.art || null,
+      bis: lizenz.expiresAt || null,
+      nurLesen: lizenz.nurLesen === true,
       konten: { belegt: konten.rows[0].n, grenze: lizenz.features.maxUsers },
       apps: { belegt: apps.rows[0].n, grenze: lizenz.features.maxApps },
     };

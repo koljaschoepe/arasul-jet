@@ -475,6 +475,7 @@ jest.mock('../../src/utils/logger', () => ({
 jest.mock('../../src/utils/auditLog', () => ({ logSecurityEvent: jest.fn() }));
 jest.mock('../../src/services/app/licenseService', () => ({
   checkLimit: jest.fn().mockResolvedValue({ allowed: true, limit: -1, current: 0 }),
+  istNurLesen: jest.fn().mockResolvedValue(false),
 }));
 // Die Datenbank je App (H7) legt im Cluster an und fragt `pg_database`. Das
 // hat mit den Wegen dieser Datei nichts zu tun -- gemessen wird hier, dass
@@ -1023,6 +1024,29 @@ describe('GET /api/apps/:id/zugang: die Forward-Auth vor dem Backend einer App',
       .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] });
     const ja = await request(verwaltung()).get('/api/apps/urlaub/zugang?stand=test');
     expect(ja.status).toBe(200);
+  });
+
+  test('nur lesen (J63): schreibende Anfragen an die App halten an, lesende gehen', async () => {
+    auth.__setUser(MITARBEITER);
+    licenseService.istNurLesen.mockResolvedValue(true);
+    try {
+      const nein = await request(verwaltung())
+        .get('/api/apps/urlaub/zugang')
+        .set('X-Forwarded-Method', 'POST');
+      expect(nein.status).toBe(403);
+      expect(nein.body.error.code).toBe('NUR_LESEN');
+      expect(nein.headers['x-arasul-user']).toBeUndefined();
+
+      db.query
+        .mockResolvedValueOnce({ rows: [{ stand: 'live' }] })
+        .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] });
+      const ja = await request(verwaltung())
+        .get('/api/apps/urlaub/zugang')
+        .set('X-Forwarded-Method', 'GET');
+      expect(ja.status).toBe(200);
+    } finally {
+      licenseService.istNurLesen.mockResolvedValue(false);
+    }
   });
 
   test('ein unbekannter Stand ist 400, bevor irgendetwas passiert', async () => {
