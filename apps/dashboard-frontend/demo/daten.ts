@@ -61,7 +61,7 @@ export interface DemoSchaltung {
 
 export interface DemoZustand {
   /** 4 seit J55 (Stammdaten, Aufträge, Bestand eines Jahres); ein älterer Stand im Browser fängt neu an. */
-  fassung: 4;
+  fassung: 5;
   theme: 'light' | 'dark' | 'system';
   reihenfolge: string[];
   apps: DemoApp[];
@@ -142,7 +142,7 @@ function bildschirmfoto(titel: string, zeilen: string[]): string {
 export function anfangsZustand(jetzt = Date.now()): DemoZustand {
   const bestand = anfangsBestand(jetzt);
   return {
-    fassung: 4,
+    fassung: 5,
     theme: 'light',
     reihenfolge: [],
     naechsteId: 130,

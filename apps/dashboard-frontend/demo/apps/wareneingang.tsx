@@ -22,13 +22,11 @@ import {
   imZeitraum,
   isoIn,
   proMonat,
-  proWoche,
   prozent,
   relativTag,
   stammOeffnen,
   t,
   tagAus,
-  tageBis,
   tx,
   zahl,
 } from './gemeinsam';
@@ -50,6 +48,7 @@ const def: AppDef = {
       'What is coming, what has arrived, what is checked and stored. Gate 2, Murat Yıldız.'
     ),
   startStand: 'erwartet',
+  frist: 'erwartet',
   standBeimAnlegen: f => (f.eingang ? 'eingegangen' : 'erwartet'),
   titelVon: e => (artikel(e) ? tx(artikel(e)!.name) : String(e.felder.artikel)),
   nebenVon: e => `${lieferant(Number(e.felder.lieferant)).name} · ${menge(e)}`,
@@ -164,147 +163,6 @@ const def: AppDef = {
       aus.eingang = t('Liegt in der Zukunft.', 'Is in the future.');
     }
     return aus;
-  },
-  spalten: () => [
-    {
-      schluessel: 'nr',
-      titel: t('Nummer', 'Number'),
-      breite: '7.5rem',
-      wert: e => e.nr,
-      zelle: e => e.nr,
-    },
-    {
-      schluessel: 'lieferant',
-      titel: t('Lieferant', 'Supplier'),
-      breite: '24%',
-      kuerzen: true,
-      wert: e => lieferant(Number(e.felder.lieferant)).name,
-      zelle: e => lieferant(Number(e.felder.lieferant)).name,
-    },
-    {
-      schluessel: 'artikel',
-      titel: t('Artikel', 'Item'),
-      kuerzen: true,
-      wert: e => (artikel(e) ? tx(artikel(e)!.name) : ''),
-      zelle: e => (artikel(e) ? tx(artikel(e)!.name) : ''),
-    },
-    {
-      schluessel: 'menge',
-      titel: t('Menge', 'Qty'),
-      ausrichtung: 'rechts',
-      breite: '7rem',
-      wert: e => Number(e.felder.menge),
-      zelle: e => <Mono>{menge(e)}</Mono>,
-    },
-    {
-      schluessel: 'auftrag',
-      titel: t('Auftrag', 'Order'),
-      breite: '7rem',
-      wert: e => String(e.felder.auftrag ?? ''),
-      zelle: e => <Mono>{e.felder.auftrag ? String(e.felder.auftrag) : '–'}</Mono>,
-      inKarte: false,
-    },
-    {
-      schluessel: 'erwartet',
-      titel: t('Termin', 'Date'),
-      breite: '6.5rem',
-      wert: e => String(e.felder.eingang ?? e.felder.erwartet),
-      zelle: e => <Mono>{datum(e.felder.eingang ?? e.felder.erwartet)}</Mono>,
-    },
-  ],
-  kennzahlen: liste => {
-    const wochen = proWoche(
-      liste,
-      e => (e.felder.eingang ? String(e.felder.eingang) : null),
-      7,
-      0,
-      {
-        n: () => 1,
-        rekl: e => (e.stand === 'reklamiert' ? 1 : 0),
-      }
-    );
-    // Am Wochenende zählt der nächste Werktag als „heute" für das Tor.
-    const bisWerktag = [1, 0, 0, 0, 0, 0, 2][new Date().getDay()]!;
-    const heute = liste.filter(
-      e => e.stand === 'erwartet' && tageBis(e.felder.erwartet) <= bisWerktag
-    );
-    const eingegangen = liste.filter(e => e.felder.eingang);
-    const puenktlich = eingegangen.filter(
-      e => String(e.felder.eingang) <= String(e.felder.erwartet)
-    );
-    const rekl = liste.filter(e => e.stand === 'reklamiert');
-    return [
-      {
-        beschriftung: bisWerktag
-          ? t('Montag erwartet', 'Expected on Monday')
-          : t('Heute erwartet', 'Expected today'),
-        wert: String(heute.length),
-        fussnote: t(
-          `${liste.filter(e => e.stand === 'erwartet').length} unterwegs`,
-          `${liste.filter(e => e.stand === 'erwartet').length} on the way`
-        ),
-        verlauf: wochen.map(w => Number(w.n)),
-      },
-      {
-        beschriftung: t('Zu prüfen', 'To check'),
-        wert: String(liste.filter(e => e.stand === 'eingegangen').length),
-        fussnote: t('angenommen, nicht geprüft', 'received, not checked'),
-      },
-      {
-        beschriftung: t('Liefertreue', 'On-time delivery'),
-        wert: String(
-          eingegangen.length ? Math.round((puenktlich.length / eingegangen.length) * 100) : 100
-        ),
-        einheit: '%',
-        fussnote: t('am erwarteten Tag oder früher', 'on the expected day or earlier'),
-      },
-      {
-        beschriftung: t('Reklamationen', 'Complaints'),
-        wert: String(rekl.length),
-        fussnote: t('offen beim Lieferanten', 'open with supplier'),
-        verlauf: wochen.map(w => Number(w.rekl)),
-      },
-    ];
-  },
-  diagramm: liste => ({
-    titel: t('Lieferungen je Woche', 'Deliveries per week'),
-    satz: t(
-      'Eingegangen in den letzten zehn Wochen, dazu die erwarteten.',
-      'Received in the last ten weeks, plus those expected.'
-    ),
-    art: 'balken',
-    data: proWoche(liste, e => String(e.felder.eingang ?? e.felder.erwartet), 9, 1, {
-      eingegangen: e => (e.felder.eingang ? 1 : 0),
-      erwartet: e => (e.felder.eingang ? 0 : 1),
-    }),
-    series: [
-      { key: 'eingegangen', name: t('Eingegangen', 'Received') },
-      { key: 'erwartet', name: t('Erwartet', 'Expected') },
-    ],
-  }),
-  naechstes: {
-    titel: t('Als Nächstes am Tor', 'Next at the gate'),
-    leer: t('Heute und morgen kommt nichts.', 'Nothing arrives today or tomorrow.'),
-    liste: liste =>
-      liste
-        .filter(
-          e => e.stand === 'erwartet' || e.stand === 'eingegangen' || e.stand === 'reklamiert'
-        )
-        .sort((a, b) => String(a.felder.erwartet).localeCompare(String(b.felder.erwartet)))
-        .map(e => ({
-          e,
-          satz:
-            e.stand === 'eingegangen'
-              ? t(
-                  `angenommen, prüfen · ${lieferant(Number(e.felder.lieferant)).name}`,
-                  `received, check · ${lieferant(Number(e.felder.lieferant)).name}`
-                )
-              : e.stand === 'reklamiert'
-                ? t('reklamiert, Ersatz offen', 'complaint, replacement pending')
-                : `${relativTag(e.felder.erwartet)} · ${lieferant(Number(e.felder.lieferant)).name} · ${menge(e)}`,
-          wichtig:
-            e.stand === 'reklamiert' || (e.stand === 'erwartet' && tageBis(e.felder.erwartet) < 0),
-        })),
   },
   schritte: e => {
     switch (e.stand) {

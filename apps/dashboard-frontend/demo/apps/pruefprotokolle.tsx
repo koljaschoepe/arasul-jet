@@ -12,7 +12,6 @@ import {
   imZeitraum,
   isoIn,
   mindestens,
-  proWoche,
   proMonat,
   prozent,
   stammOeffnen,
@@ -50,6 +49,7 @@ const def: AppDef = {
       'Inspections per order and part to EN 1090, execution class EXC2. Welding supervisor: Elena Fischer.'
     ),
   startStand: 'offen',
+  frist: 'datum',
   standBeimAnlegen: f => (f.ergebnis ? 'freigabe' : 'offen'),
   titelVon: e => tx(e.felder.bauteil),
   nebenVon: e => `${auftragText(e)} · ${artText(e.felder.pruefart)}`,
@@ -216,165 +216,6 @@ const def: AppDef = {
       );
     }
     return aus;
-  },
-  spalten: () => [
-    {
-      schluessel: 'nr',
-      titel: t('Nummer', 'Number'),
-      breite: '7rem',
-      wert: e => e.nr,
-      zelle: e => e.nr,
-    },
-    {
-      schluessel: 'auftrag',
-      titel: t('Auftrag', 'Order'),
-      breite: '26%',
-      kuerzen: true,
-      wert: e => auftragText(e),
-      zelle: e => auftragText(e),
-    },
-    {
-      schluessel: 'bauteil',
-      titel: t('Bauteil', 'Part'),
-      kuerzen: true,
-      wert: e => tx(e.felder.bauteil),
-      zelle: e => tx(e.felder.bauteil),
-    },
-    {
-      schluessel: 'pruefart',
-      titel: t('Prüfung', 'Inspection'),
-      breite: '15rem',
-      kuerzen: true,
-      wert: e => artText(e.felder.pruefart),
-      zelle: e => artText(e.felder.pruefart),
-      inKarte: false,
-    },
-    {
-      schluessel: 'ergebnis',
-      titel: t('Ergebnis', 'Result'),
-      breite: '8rem',
-      wert: e => String(e.felder.ergebnis ?? ''),
-      zelle: e => (
-        <span style={e.felder.ergebnis === 'nio' ? { color: 'var(--destructive)' } : undefined}>
-          {e.felder.ergebnis ? ergebnisText(e.felder.ergebnis) : '–'}
-        </span>
-      ),
-    },
-    {
-      schluessel: 'datum',
-      titel: t('Datum', 'Date'),
-      breite: '6.5rem',
-      wert: e => String(e.felder.datum),
-      zelle: e => <Mono>{datum(e.felder.datum)}</Mono>,
-      inKarte: false,
-    },
-  ],
-  kennzahlen: liste => {
-    const monate = proMonat(liste, e => String(e.felder.datum), 6, {
-      n: () => 1,
-      nio: e => (e.felder.ergebnis === 'nio' ? 1 : 0),
-    });
-    const geprueft = liste.filter(e => e.felder.ergebnis);
-    const nio = geprueft.filter(e => e.felder.ergebnis === 'nio');
-    return [
-      {
-        beschriftung: t('Zur Freigabe', 'For approval'),
-        wert: String(liste.filter(e => e.stand === 'freigabe').length),
-        fussnote: t('bei Ihnen', 'with you'),
-      },
-      {
-        beschriftung: t('Offene Prüfungen', 'Open inspections'),
-        wert: String(liste.filter(e => e.stand === 'offen').length),
-        fussnote: t('eingeplant, nicht geprüft', 'planned, not inspected'),
-      },
-      {
-        beschriftung: t('Fehlerquote', 'Failure rate'),
-        wert: String(geprueft.length ? Math.round((nio.length / geprueft.length) * 100) : 0),
-        einheit: '%',
-        fussnote: t(
-          `${nio.length} von ${geprueft.length} nicht in Ordnung`,
-          `${nio.length} of ${geprueft.length} failed`
-        ),
-        verlauf: monate.map(m =>
-          Number(m.n) ? Math.round((Number(m.nio) / Number(m.n)) * 100) : 0
-        ),
-      },
-      {
-        beschriftung: t('Diesen Monat', 'This month'),
-        wert: String(monate[monate.length - 1]!.n),
-        fussnote: t(
-          `Prüfungen, ${liste.filter(e => e.stand === 'nacharbeit').length} in Nacharbeit`,
-          `inspections, ${liste.filter(e => e.stand === 'nacharbeit').length} in rework`
-        ),
-        verlauf: monate.map(m => Number(m.n)),
-      },
-    ];
-  },
-  diagramm: liste => {
-    const wochen = proWoche(
-      liste,
-      e => (e.felder.ergebnis ? String(e.felder.datum) : null),
-      11,
-      0,
-      {
-        io: e => (e.felder.ergebnis === 'io' || e.felder.ergebnis === 'auflage' ? 1 : 0),
-        nio: e => (e.felder.ergebnis === 'nio' ? 1 : 0),
-      }
-    );
-    // Erst ab der Woche, in der die App eingeführt wurde (J55): leere Wochen
-    // davor sähen aus wie verlorene Protokolle.
-    const ab = Math.max(
-      0,
-      wochen.findIndex(w => Number(w.io) + Number(w.nio) > 0)
-    );
-    const data = wochen.slice(ab).map((w, x) => ({ ...w, x }));
-    return {
-      titel: t('Ergebnisse je Woche', 'Results per week'),
-      satz: ab
-        ? t(
-            `Geprüfte Bauteile seit Einführung der App in ${data[0]!.name}; davor auf Papier.`,
-            `Parts inspected since the app was introduced in ${data[0]!.name}; before that on paper.`
-          )
-        : t(
-            'Geprüfte Bauteile der letzten zwölf Wochen.',
-            'Parts inspected in the last twelve weeks.'
-          ),
-      art: 'balken',
-      data,
-      series: [
-        { key: 'io', name: t('In Ordnung', 'Passed') },
-        { key: 'nio', name: t('Nicht in Ordnung', 'Failed') },
-      ],
-    };
-  },
-  naechstes: {
-    titel: t('Wartet auf Sie', 'Waiting for you'),
-    leer: t('Kein Protokoll wartet.', 'No report is waiting.'),
-    liste: liste =>
-      liste
-        .filter(e => ['freigabe', 'nacharbeit', 'offen'].includes(e.stand))
-        .sort(
-          (a, b) =>
-            ['freigabe', 'nacharbeit', 'offen'].indexOf(a.stand) -
-            ['freigabe', 'nacharbeit', 'offen'].indexOf(b.stand)
-        )
-        .map(e => ({
-          e,
-          satz:
-            e.stand === 'freigabe'
-              ? t(
-                  `zur Freigabe · ${ergebnisText(e.felder.ergebnis)} · ${auftragText(e)}`,
-                  `for approval · ${ergebnisText(e.felder.ergebnis)} · ${auftragText(e)}`
-                )
-              : e.stand === 'nacharbeit'
-                ? t(`Nacharbeit · ${auftragText(e)}`, `rework · ${auftragText(e)}`)
-                : t(
-                    `zu prüfen · ${name(Number(e.felder.pruefer))}`,
-                    `to inspect · ${name(Number(e.felder.pruefer))}`
-                  ),
-          wichtig: e.stand === 'nacharbeit',
-          freigabe: e.stand === 'freigabe',
-        })),
   },
   schritte: e => {
     switch (e.stand) {

@@ -25,17 +25,6 @@
   background: var(--muted);
 }
 
-.fa-reihe {
-  display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: 16px;
-}
-@media (max-width: 860px) {
-  .fa-reihe {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .fa-flaeche {
   background: var(--card);
   border: 1px solid var(--border);
@@ -118,12 +107,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.fa-liste {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-
 .fa-filter {
   display: flex;
   flex-wrap: wrap;
@@ -163,12 +146,6 @@
   }
 }
 
-.fa-zeilenaktionen {
-  display: inline-flex;
-  gap: 2px;
-  justify-content: flex-end;
-}
-
 /* Die Einzelansicht steht im Blatt der Bibliothek (`Blatt`, am Rechner
    daneben unter der Kapsel, am Handy von unten mit Griff); hier nur ihr
    Inneres. */
@@ -191,15 +168,6 @@
 .fa-knoepfe-ende {
   justify-content: flex-end;
   margin-top: 12px;
-}
-
-.fa-freigabe {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--primary) 7%, var(--card));
-  border: 1px solid color-mix(in srgb, var(--primary) 25%, var(--border));
 }
 
 .fa-felder {
@@ -226,113 +194,6 @@
   }
 }
 
-.fa-zeile {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.fa-dateiliste {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-.fa-datei {
-  all: unset;
-  box-sizing: border-box;
-  cursor: pointer;
-  width: 100%;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 10px;
-  align-items: center;
-  padding: 8px 10px;
-  min-height: 44px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--primary);
-}
-.fa-datei:hover {
-  background: var(--accent);
-}
-.fa-datei:focus-visible {
-  outline: 2px solid var(--ring);
-}
-.fa-datei svg {
-  grid-row: span 2;
-}
-.fa-datei-name {
-  font-size: 13px;
-  color: var(--foreground);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fa-datei-wann {
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-
-.fa-verlauf {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0 0 0 14px;
-  border-left: 2px solid var(--border);
-  display: grid;
-  gap: 10px;
-}
-.fa-verlauf li {
-  display: grid;
-  gap: 1px;
-  position: relative;
-}
-.fa-verlauf li::before {
-  content: '';
-  position: absolute;
-  left: -19px;
-  top: 5px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--card);
-  border: 2px solid var(--primary);
-}
-.fa-verlauf-text {
-  font-size: 13px;
-}
-.fa-verlauf-wer {
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-
-.fa-notiz {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-.fa-notiz input {
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0 10px;
-  font: inherit;
-  font-size: 13px;
-  background: var(--background);
-  color: var(--foreground);
-}
-@media (pointer: coarse) {
-  .fa-notiz input {
-    height: 44px;
-  }
-}
 
 .fa-formular {
   display: grid;
@@ -393,7 +254,7 @@
   }
 }
 
-/* ── Reiter (J55): Übersicht, Liste, Kalender, Auswertung ──────────────── */
+/* ── Reiter: Übersicht, Kalender, Auswertung (J55, J61) ─────────────────── */
 
 .fa-reiter {
   gap: 16px;
@@ -411,14 +272,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
   font-weight: 400;
-}
-.fa-reihe-gleich {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-@media (max-width: 860px) {
-  .fa-reihe-gleich {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Rangliste: Name, Wert, ein Balken in Blau; darunter ein leiser Satz. */
@@ -481,53 +334,23 @@
   color: var(--muted-foreground);
 }
 
-/* ── Mehrfachauswahl ────────────────────────────────────────────────────── */
+/* ── Das Muster (J61): Kennzahlzeile, Board, Datensatz ─────────────────── */
 
-.fa-wahl {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px;
-  margin: -4px;
+/* Die Kennzahlzeile steht dicht über dem Board, nicht mit dem Abstand der Seite. */
+.fa-tab > .ara-kz {
+  margin-bottom: -6px;
 }
-.fa-sammel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  min-height: 32px;
-  padding: 0 4px;
+.fa-leer {
+  padding: 24px 0;
+  text-align: center;
 }
-.fa-sammel[data-aktiv] {
-  position: sticky;
-  top: 8px;
-  z-index: 5;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--primary) 8%, var(--card));
-  border: 1px solid color-mix(in srgb, var(--primary) 25%, var(--border));
-  box-shadow: var(--shadow-sm);
+/* Kopf des Datensatzes im Blatt: Stufenleiste und Aktionen; Nummer und Titel
+   trägt das Blatt selbst. */
+.fa-ds {
+  gap: 14px;
 }
-@media (max-width: 639px) {
-  .fa-sammel[data-aktiv] {
-    top: 52px;
-  }
-}
-.fa-sammel-alle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  cursor: pointer;
-  color: var(--muted-foreground);
-}
-.fa-sammel[data-aktiv] @media (max-width: 639px) {
-  .fa-sammel[data-aktiv] {
-    top: 52px;
-  }
-}
-.fa-sammel-alle {
-  color: var(--foreground);
-  font-weight: 500;
+.fa-ds-inhalt {
+  min-width: 0;
 }
 
 /* Ein Stammsatz im Feld einer Einzelansicht: ein Verweis, kein Knopf. */
@@ -546,9 +369,6 @@
 .fa-stammlink:focus-visible {
   outline: 2px solid var(--ring);
   border-radius: 4px;
-}
-.fa-vorgang-knoepfe {
-  margin-top: -6px;
 }
 
 /* ── Auswertung ─────────────────────────────────────────────────────────── */
