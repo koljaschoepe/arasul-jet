@@ -208,11 +208,18 @@ describe('Lizenz als Abo (J63)', () => {
         nurLesen: true,
         abgelaufen: true,
         error: 'Die Lizenz ist am 30.11.2027 abgelaufen. Das Gerät steht nur zum Lesen bereit.',
-        nutzung: { ...ABO.nutzung, stufe: 'community' },
+        nutzung: {
+          stufe: 'community',
+          konten: { belegt: 6, grenze: 3 },
+          apps: { belegt: 3, grenze: 3 },
+        },
       },
     });
     render(<Lizenz />, { wrapper: huelle });
     expect(await screen.findByTestId('lizenz-nur-lesen')).toHaveTextContent('nur zum Lesen');
+    // Nicht „6 von 3": im Zustand nur lesen gilt keine Grenze der Stufe community.
+    expect(screen.getByTestId('lizenz-konten')).toHaveTextContent(/^6$/);
+    expect(screen.getByText('genutzt, nur lesen')).toBeInTheDocument();
     expect(screen.queryByTestId('lizenz-abgelehnt')).not.toBeInTheDocument();
     expect(screen.getByTestId('lizenz-bis')).toHaveTextContent('30.11.2027');
   });
