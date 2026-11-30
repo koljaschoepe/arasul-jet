@@ -352,3 +352,41 @@ body[data-demo] {
   min-width: 56px;
   font-size: 13px;
 }
+
+/* Der Umschalter der Sicht (J55): zwei lange Knöpfe, 44 px Trefferfläche, umbrechbar. */
+.demo-sprache.demo-sicht {
+  display: flex;
+  flex-wrap: wrap;
+  height: auto;
+  margin: 2px 0;
+  justify-self: stretch;
+}
+.demo-sprache.demo-sicht button,
+.demo-im-menue .demo-sprache.demo-sicht button {
+  flex: 1 1 auto;
+  height: 44px;
+  min-width: 0;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.demo-konto-sicht {
+  display: grid;
+  gap: 8px;
+  max-width: 480px;
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--foreground);
+}
+.demo-konto-sicht h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.demo-konto-sicht p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}

@@ -26,9 +26,12 @@ import {
   type Wert,
 } from './bestand';
 import { dateiErzeugen } from './dokumente';
+import { fehler, jetzt, ok } from './antwortform';
 import { sucheApp } from './suche';
-import { ICH, FIRMA, type DemoApp, type DemoZustand, type Sprache } from './daten';
-import { kunde, name, person, stammUebernehmen, type Text } from './firma';
+import { betriebApi } from './betrieb';
+import { benutzername, freigabeStand, rechteVon, sichtId, verwaltungApi } from './verwaltung';
+import { FIRMA, type DemoApp, type DemoZustand, type Sprache } from './daten';
+import { ICH_ID, kunde, name, person, stammUebernehmen, type Text } from './firma';
 
 export interface Anfrage {
   methode: string;
@@ -51,32 +54,42 @@ export interface Antwort {
 const WERKSTATT = 'werkstatt';
 const LOGO_STAND = 'km-1';
 
-const jetzt = () => new Date().toISOString();
-const ok = (data: unknown, status = 200): Antwort => ({
-  status,
-  json: { data, timestamp: jetzt() },
-});
-const fehler = (status: number, code: string, message: string): Antwort => ({
-  status,
-  json: { error: { code, message }, timestamp: jetzt() },
-});
-
-function profil(z: DemoZustand, _sprache: Sprache) {
+/** Die angemeldete Person der Sicht: Miriam als Entwicklerin und Admin, sonst Petra. */
+function wer(z: DemoZustand) {
+  const id = sichtId(z.sicht);
+  const p = person(id);
   return {
-    id: ICH.id,
-    username: ICH.username,
+    id,
+    username: benutzername(p.vorname, p.nachname),
+    vorname: p.vorname,
+    nachname: p.nachname,
+    kuerzel: p.kuerzel,
+    funktion: p.aufgabe,
+    anzeigeName: name(id),
+  };
+}
+
+/** Wer gerade fragt; `antworte` setzt es mit jeder Anfrage aus der Sicht im Zustand. */
+let aktuell = { id: ICH_ID, username: 'm.kerschner', anzeigeName: 'Miriam Kerschner' };
+
+function profil(z: DemoZustand, sprache: Sprache) {
+  const ich = wer(z);
+  const rechte = rechteVon(z);
+  return {
+    id: ich.id,
+    username: ich.username,
     email: null,
-    role: 'mitarbeiter' as const,
+    role: rechte.verwaltung ? ('admin' as const) : ('mitarbeiter' as const),
     passwortWechselNoetig: false,
     theme: z.theme,
-    vorname: ICH.vorname,
-    nachname: ICH.nachname,
-    funktion: ICH.funktion.de,
-    kuerzel: ICH.kuerzel,
+    vorname: ich.vorname,
+    nachname: ich.nachname,
+    funktion: ich.funktion[sprache],
+    kuerzel: ich.kuerzel,
     hatBild: false,
     // Das Terminal gehört dem Gerät, nicht der Demo (J62): kein Eintrag in Leiste und Suche.
     entwickler: false,
-    anzeigeName: ICH.anzeigeName,
+    anzeigeName: ich.anzeigeName,
   };
 }
 
@@ -92,7 +105,11 @@ const STORE: Record<string, { abteilung: string; tage: number }> = {
 
 /** `GET /api/apps/meine`: die fünf Fach-Apps, Test samt, und die Werkstatt. */
 function meineApps(z: DemoZustand, sprache: Sprache) {
-  const apps = z.apps.map(a => ({
+  // Wer nicht verwaltet, sieht die Apps, die für ihn freigegeben sind; Test nur als Tester.
+  const alle = rechteVon(z).verwaltung;
+  const ich = sichtId(z.sicht);
+  const sichtbar = z.apps.filter(a => alle || freigabeStand(z, a.id, ich) !== null);
+  const apps = sichtbar.map(a => ({
     id: a.id,
     name: a.name.de,
     beschreibung: a.beschreibung.de,
@@ -106,14 +123,15 @@ function meineApps(z: DemoZustand, sprache: Sprache) {
       api: `/apps/${a.id}/api/`,
       suche: true,
     },
-    test: a.test
-      ? {
-          version: a.test.version,
-          pfad: `/apps/${a.id}/test/`,
-          api: `/apps/${a.id}/test/api/`,
-          suche: true,
-        }
-      : null,
+    test:
+      a.test && (alle || freigabeStand(z, a.id, ich) === 'test')
+        ? {
+            version: a.test.version,
+            pfad: `/apps/${a.id}/test/`,
+            api: `/apps/${a.id}/test/api/`,
+            suche: true,
+          }
+        : null,
   }));
   return [
     ...apps,
@@ -286,14 +304,14 @@ function mitBestand(z: DemoZustand, app: AppKennung, liste: Eintrag[]): DemoZust
   return { ...z, bestand: { ...z.bestand, [app]: liste } };
 }
 
-const schritt = (text: Schritt['text']): Schritt => ({ am: jetzt(), wer: ICH.id, text });
+const schritt = (text: Schritt['text']): Schritt => ({ am: jetzt(), wer: aktuell.id, text });
 
 /** Die Dateien, die ein Stand mit sich bringt: Lieferschein, Protokoll, Antrag. */
 function dateienNachziehen(app: AppKennung, e: Eintrag): Eintrag {
   const hat = (id: string) => e.dateien.some(d => d.id === id);
   const neu: Datei[] = [];
   const datei = (id: string, vorlage: Datei['vorlage'], name: Datei['name']) =>
-    neu.push({ id, name, art: 'pdf', vorlage, am: jetzt(), wer: ICH.id });
+    neu.push({ id, name, art: 'pdf', vorlage, am: jetzt(), wer: aktuell.id });
   if (app === 'angebote' && !hat('angebot')) datei('angebot', 'angebot', `${e.nr}.pdf`);
   if (app === 'wareneingang' && e.stand !== 'erwartet' && !hat('lieferschein')) {
     datei('lieferschein', 'lieferschein', {
@@ -403,7 +421,7 @@ function stammFelder(
 function stammApi(a: Anfrage, z: DemoZustand, rest: string): [Antwort, DemoZustand] {
   const koerper = (a.koerper ?? {}) as Record<string, unknown>;
   if (a.methode === 'GET' && rest === 'daten') {
-    return [ok({ stamm: z.stamm, bestand: z.bestand, ich: ICH.id }), z];
+    return [ok({ stamm: z.stamm, bestand: z.bestand, ich: aktuell.id }), z];
   }
   if (a.methode === 'GET' && rest === 'stamm') return [ok(z.stamm), z];
 
@@ -471,7 +489,7 @@ function fachApp(
   const koerper = (a.koerper ?? {}) as Record<string, unknown>;
 
   if (rest === 'daten' && a.methode === 'GET') {
-    return [ok({ eintraege: liste, ich: ICH.id }), z];
+    return [ok({ eintraege: liste, ich: aktuell.id }), z];
   }
 
   if (rest === 'eintraege' && a.methode === 'POST') {
@@ -595,7 +613,7 @@ function fachApp(
       art: data.startsWith('data:application/pdf') ? 'pdf' : 'bild',
       data,
       am: jetzt(),
-      wer: ICH.id,
+      wer: aktuell.id,
     };
     const neu: Eintrag = {
       ...e,
@@ -751,10 +769,10 @@ function freigabeAnfragen(z: DemoZustand, sprache: Sprache) {
         benannt: false,
         app_name: demoApp.name.de,
         entscheider: null,
-        kreis: [ICH.username],
+        kreis: [aktuell.username],
         stufe: null,
         stufe_bezeichnung: null,
-        liegt_bei: ICH.username,
+        liegt_bei: aktuell.username,
         liegt_seit: seit,
         felder: null,
         original: null,
@@ -792,6 +810,7 @@ export function antworte(
 ): [Antwort, DemoZustand] {
   const { methode, pfad } = a;
   const koerper = (a.koerper ?? {}) as Record<string, unknown>;
+  aktuell = wer(z);
   // Kunden, Lieferanten, Maschinen im Stand dieses Besuchs, auch für die PDF.
   stammUebernehmen(z.stamm);
 
@@ -814,6 +833,13 @@ export function antworte(
     }
     if (app.id === 'stammdaten') return stammApi(a, z, appApi[3]!);
     return fachApp(a, z, app.id, appApi[3]!, sprache);
+  }
+
+  const verwaltet = verwaltungApi(a, z, sprache);
+  if (verwaltet) return verwaltet;
+  if (rechteVon(z).verwaltung) {
+    const betrieb = betriebApi(a, z, sprache);
+    if (betrieb) return [betrieb, z];
   }
 
   if (methode === 'GET') {
@@ -844,21 +870,22 @@ export function antworte(
       case '/api/apps/reihenfolge':
         return [ok(z.reihenfolge), z];
       case '/api/freigabe-anfragen':
-        return [ok(freigabeAnfragen(z, sprache)), z];
+        return [ok(rechteVon(z).verwaltung ? freigabeAnfragen(z, sprache) : []), z];
       case '/api/freigabe-anfragen/bei-anderen':
       case '/api/freigabe-anfragen/eingereicht':
       case '/api/ausweise':
         return [ok([]), z];
       case '/api/terminal':
-        return [ok({ an: false, entwickler: true, linuxNutzer: null }), z];
+        return [ok({ an: false, entwickler: rechteVon(z).entwickler, linuxNutzer: null }), z];
       case '/api/profil':
         return [ok(profil(z, sprache)), z];
       case '/api/werkstatt/ich':
-        return [ok({ recht: true }), z];
+        return [ok({ recht: rechteVon(z).entwickler }), z];
       case '/api/rueckmeldungen':
         return [
           ok(
             [...z.meldungen]
+              .filter(m => rechteVon(z).entwickler || m.person?.id === aktuell.id)
               .sort((x, y) => y.erstellt_am.localeCompare(x.erstellt_am))
               .map(m => meldungAussen(z, m, sprache))
           ),
@@ -957,7 +984,7 @@ export function antworte(
             text,
             bild: typeof koerper.bild === 'string' ? koerper.bild : null,
             markierung: markierung ?? null,
-            person: { id: ICH.id, anzeigeName: ICH.anzeigeName },
+            person: { id: aktuell.id, anzeigeName: aktuell.anzeigeName },
             stand_meldung: 'neu',
             grund: null,
             stand_geaendert_am: null,

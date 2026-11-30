@@ -66,6 +66,8 @@ const breiteArg = args.indexOf('--breite');
 const NUR_BREITE = breiteArg >= 0 ? Number(args[breiteArg + 1]) : null;
 
 const befunde = [];
+/** Antworten mit Fehlerstatus aus `/api/`, für `ARASUL_FEHLWEGE=1`. */
+const fehlWege = new Set();
 const rot = text => {
   befunde.push(text);
   console.log(`ROT    ${text}`);
@@ -414,6 +416,10 @@ async function weg(browser, basis, sprache, breite) {
   });
   const seite = await kontext.newPage();
   const wo = `${sprache} ${breite}`;
+  seite.on('response', r => {
+    if (r.status() >= 400 && /\/api\//.test(r.url()))
+      fehlWege.add(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+  });
   seite.on('console', m => {
     if (m.type() === 'error' && !/404 \(Not Found\)/.test(m.text()))
       rot(`${wo}: Konsole: ${m.text().slice(0, 200)}`);
@@ -782,6 +788,162 @@ async function weg(browser, basis, sprache, breite) {
   await kontext.close();
 }
 
+// ── Die Sicht des Entwicklers und Admins (J55) ─────────────────────────────
+/**
+ * Die Demo beginnt als Entwickler und Admin: Verwaltung (Personen, Rechte je
+ * App), Freigaben, Werkstatt mit allen Meldungen, Store, Apps mit Test und
+ * Live; ein Umschalter in den Einstellungen wechselt zur Mitarbeiterin und
+ * zurück; die Suche findet „Personen“.
+ */
+async function adminWeg(browser, basis, sprache, breite) {
+  const kontext = await browser.newContext({
+    viewport: { width: breite, height: breite < 600 ? 844 : 900 },
+    locale: sprache === 'en' ? 'en-US' : 'de-DE',
+    hasTouch: breite < 900,
+    serviceWorkers: 'allow',
+  });
+  const wo = `${sprache} ${breite} Admin`;
+  const seite = await kontext.newPage();
+  seite.on('console', m => {
+    if (m.type() === 'error' && !/404 \(Not Found\)|Failed to load resource/.test(m.text()))
+      rot(`${wo}: Konsole: ${m.text().slice(0, 200)}`);
+  });
+  seite.on('pageerror', f => rot(`${wo}: Fehler: ${f.message.slice(0, 200)}`));
+  seite.on('response', r => {
+    if (r.status() >= 400 && /\/api\//.test(r.url()))
+      fehlWege.add(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+  });
+  const sichtbar = (sel, ms = 8000) =>
+    seite
+      .locator(sel)
+      .first()
+      .waitFor({ timeout: ms })
+      .then(() => true)
+      .catch(() => false);
+  const nm = n => `${wo.replace(/ /g, '-')}-${n}`;
+
+  await seite.goto(`${basis}/`);
+  await seite.getByTestId('demo-uebersicht').waitFor({ timeout: 20000 });
+  await warte(600);
+
+  // Personen mit Konten, Schalter, Rechte je App.
+  await geheZu(seite, '/workspace/verwaltung/benutzer');
+  if (!(await sichtbar('[data-testid="personen-seite"]'))) rot(`${wo}: Personen fehlen`);
+  const personen = await seite.locator('[data-testid^="person-"]').count();
+  if (personen < 8) rot(`${wo}: nur ${personen} Personen`);
+  if (!(await sichtbar('[data-testid="freigabe-matrix"]'))) rot(`${wo}: Rechte je App fehlen`);
+  await warte(400);
+  await ueberlauf(seite, `${wo} Personen`);
+  if (sprache === 'en') await deutscheReste(seite, `${wo} Personen`);
+  await bild(seite, nm('1-personen'));
+  const zelle = seite
+    .locator(
+      '[data-testid="freigabe-matrix"] [role="checkbox"], [data-testid="freigabe-matrix"] [role="switch"]'
+    )
+    .first();
+  if (await zelle.count()) {
+    const vor = await zelle.getAttribute('aria-checked');
+    await zelle.click();
+    await warte(500);
+    const nach = await zelle.getAttribute('aria-checked');
+    if (vor === nach) rot(`${wo}: Schalter in den Rechten je App wirkt nicht`);
+  } else rot(`${wo}: Rechte je App ohne Schalter`);
+  await seite.getByTestId('person-anlegen-oeffnen').click();
+  await warte(400);
+  await bild(seite, nm('2-person-anlegen'));
+  await seite.keyboard.press('Escape');
+
+  // Apps der Verwaltung: Liste, eine App mit Test und Live.
+  await geheZu(seite, '/workspace/verwaltung/apps');
+  if (!(await sichtbar('[data-testid="apps-seite"]'))) rot(`${wo}: Apps der Verwaltung fehlen`);
+  await warte(500);
+  await bild(seite, nm('3-apps'));
+  await geheZu(seite, '/workspace/verwaltung/apps/angebote');
+  if (!(await sichtbar('[data-testid="stand-test"], [data-testid="version-test"]')))
+    rot(`${wo}: App Angebote zeigt keinen Teststand`);
+  await warte(500);
+  await ueberlauf(seite, `${wo} App-Seite`);
+  await bild(seite, nm('4-app-angebote'));
+  if (await seite.getByTestId('schalten-live').count()) {
+    await seite.getByTestId('schalten-live').click();
+    const dlg = await sichtbar('[data-testid="live-schalten-dialog"]', 5000);
+    if (!dlg) rot(`${wo}: Live schalten öffnet keinen Dialog`);
+    await bild(seite, nm('5-live-schalten'));
+    await seite.keyboard.press('Escape');
+  } else rot(`${wo}: kein „Live schalten“ bei Angebote`);
+
+  // Die übrigen Bereiche: kein Absturz, kein Überlauf.
+  for (const b of ['laeufe', 'firmenordner', 'modelle', 'system', 'daten', 'geraet']) {
+    await geheZu(seite, `/workspace/verwaltung/${b}`);
+    await warte(700);
+    await ueberlauf(seite, `${wo} ${b}`);
+    await bild(seite, nm(`6-${b}`));
+  }
+
+  // Startseite mit Freigaben; Store; Werkstatt mit allen Meldungen.
+  await geheZu(seite, '/workspace');
+  await warte(800);
+  if (!(await sichtbar('[data-testid="fuer-sie"]'))) rot(`${wo}: „Für Sie“ fehlt`);
+  await geheZu(seite, '/workspace/store');
+  if (!(await sichtbar('[data-testid="store-seite"]'))) rot(`${wo}: Store fehlt`);
+  await warte(500);
+  await bild(seite, nm('7-store'));
+  await geheZu(seite, '/workspace/app/werkstatt');
+  const werkstatt = await rahmenVon(seite, 'werkstatt');
+  await warte(1200);
+  const meldungen = await werkstatt.evaluate(() => document.body.innerText.length);
+  if (meldungen < 500) rot(`${wo}: Werkstatt zeigt zu wenig`);
+  await bild(seite, nm('8-werkstatt'));
+
+  // Die Suche findet Verwaltung („Personen“).
+  await geheZu(seite, '/workspace');
+  await seite.keyboard.press('Control+k');
+  await warte(400);
+  await seite.keyboard.type(sprache === 'en' ? 'people' : 'Personen', { delay: 20 });
+  await warte(700);
+  const treffer = await seite.locator('[role="dialog"]').allInnerTexts();
+  if (!treffer.some(t => /Personen|People/i.test(t)))
+    rot(`${wo}: Suche findet „Personen“ nicht (${treffer.slice(0, 4).join(' | ')})`);
+  await bild(seite, nm('9-suche'));
+  await seite.keyboard.press('Escape');
+
+  // Der Umschalter: in den Einstellungen zur Mitarbeiterin und zurück.
+  await geheZu(seite, '/workspace/settings/profil');
+  if (!(await sichtbar('[data-testid="konto-sicht"]')))
+    rot(`${wo}: Umschalter in den Einstellungen fehlt`);
+  else {
+    await bild(seite, nm('10-umschalter'));
+    await seite.locator('[data-testid="konto-sicht"] [data-sicht="mitarbeit"]').click();
+    await seite.getByTestId('demo-uebersicht').waitFor({ timeout: 15000 });
+    await warte(800);
+    const sieht = await seite.evaluate(async () => {
+      const me = (await (await fetch('/api/auth/me')).json()).user;
+      const apps = (await (await fetch('/api/apps/meine')).json()).data.map(a => a.id);
+      const verw = (await fetch('/api/benutzer')).status;
+      return { rolle: me.role, apps, verw };
+    });
+    if (sieht.rolle !== 'mitarbeiter' || sieht.verw !== 403)
+      rot(`${wo}: Mitarbeiterin ist ${sieht.rolle}, Verwaltung ${sieht.verw}`);
+    if (sieht.apps.includes('wartungsplan'))
+      rot(`${wo}: Mitarbeiterin sieht Wartungsplan ohne Freigabe`);
+    await bild(seite, nm('11-mitarbeiterin'));
+    await geheZu(seite, '/workspace/verwaltung/benutzer');
+    await warte(600);
+    if (await sichtbar('[data-testid="personen-seite"]', 2500))
+      rot(`${wo}: Mitarbeiterin sieht die Verwaltung`);
+    await geheZu(seite, '/workspace/settings/profil');
+    await seite.locator('[data-testid="konto-sicht"] [data-sicht="admin"]').click();
+    await seite.getByTestId('demo-uebersicht').waitFor({ timeout: 15000 });
+    await warte(600);
+    const wieder = await seite.evaluate(
+      async () => (await (await fetch('/api/auth/me')).json()).user.role
+    );
+    if (wieder !== 'admin') rot(`${wo}: zurück zur Admin-Sicht gelingt nicht`);
+  }
+  gruen(`${wo}: Verwaltung, Apps, Store, Werkstatt, Suche, Umschalter`);
+  await kontext.close();
+}
+
 // ── Lauf ────────────────────────────────────────────────────────────────────
 const { chromium } = await ladePlaywright();
 let basis = process.env.ARASUL_DEMO_URL?.replace(/\/$/, '');
@@ -814,7 +976,8 @@ try {
   for (const sprache of SPRACHEN) {
     for (const breite of NUR_BREITE ? [NUR_BREITE] : SAMMELN ? [1440] : BREITEN) {
       try {
-        await weg(browser, basis, sprache, breite);
+        if (!process.env.ARASUL_NUR_ADMIN) await weg(browser, basis, sprache, breite);
+        await adminWeg(browser, basis, sprache, breite);
       } catch (f) {
         rot(`${sprache} ${breite}: Weg abgebrochen: ${f.message.split('\n')[0]}`);
       }
@@ -848,5 +1011,6 @@ if (PROTOKOLL) {
 if (SAMMELN) {
   console.log(JSON.stringify([...saetze].sort(), null, 2));
 }
+if (process.env.ARASUL_FEHLWEGE) console.log([...fehlWege].sort().join('\n'));
 console.log(befunde.length ? `\n${befunde.length} Befund(e).` : '\nAlles grün.');
 process.exit(befunde.length ? 1 : 0);

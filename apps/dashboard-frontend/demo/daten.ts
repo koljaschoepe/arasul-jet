@@ -12,7 +12,7 @@
  * (IndexedDB) und nirgends sonst.
  */
 import { anfangsBestand, arbeitszeit, type AppKennung, type Bestand } from './bestand';
-import { FIRMA, ICH_ID, name, person, stammAnfang, type Stamm } from './firma';
+import { FIRMA, ICH_ID, PERSONEN, name, person, stammAnfang, type Stamm } from './firma';
 
 export type Sprache = 'de' | 'en';
 
@@ -59,9 +59,41 @@ export interface DemoSchaltung {
   am: string;
 }
 
+/** Wessen Sicht die Demo zeigt (J55): die des Entwicklers und Admins, oder einer Mitarbeiterin. */
+export type Sicht = 'admin' | 'mitarbeit';
+
+/** Die Mitarbeiterin, deren Sicht der Umschalter zeigt: Petra Hagedorn, Einkauf. */
+export const MITARBEIT_ID = 6;
+
+/** Ein Konto am Gerät, über das die Verwaltung entscheidet. */
+export interface DemoKonto {
+  id: number;
+  verwaltung: boolean;
+  entwickler: boolean;
+  aktiv: boolean;
+  /** Wartet noch auf den ersten Wechsel des Startpassworts. */
+  startpasswort: boolean;
+  /** Nur für Konten, die der Besucher anlegt. */
+  vorname?: string;
+  nachname?: string;
+  email?: string | null;
+  angelegt?: string;
+}
+
+/** Die Freigabe einer App für eine Person: `live` oder, als Tester, `test`. */
+export interface DemoFreigabe {
+  app_id: string;
+  user_id: number;
+  stand: 'live' | 'test';
+  freigegeben_am: string;
+}
+
 export interface DemoZustand {
-  /** 4 seit J55 (Stammdaten, Aufträge, Bestand eines Jahres); ein älterer Stand im Browser fängt neu an. */
-  fassung: 5;
+  /** 6 seit J55 (Sicht, Konten, Freigaben); ein älterer Stand im Browser fängt neu an. */
+  fassung: 6;
+  sicht: Sicht;
+  konten: DemoKonto[];
+  freigaben: DemoFreigabe[];
   theme: 'light' | 'dark' | 'system';
   reihenfolge: string[];
   apps: DemoApp[];
@@ -139,10 +171,74 @@ function bildschirmfoto(titel: string, zeilen: string[]): string {
   return `data:image/svg+xml;base64,${btoa(binaer)}`;
 }
 
+/** Die Konten: wer in `firma.ts` ein Konto hat; Miriam und Thomas verwalten, Miriam baut. */
+function kontenAnfang(): DemoKonto[] {
+  return PERSONEN.filter(p => p.konto !== false).map(p => ({
+    id: p.id,
+    verwaltung: p.id === 1 || p.id === ICH_ID,
+    entwickler: p.id === ICH_ID,
+    aktiv: true,
+    startpasswort: false,
+  }));
+}
+
+/** Wer welche App sieht: das Büro vieles, Einkauf und Lager Wareneingang; wer testet, sieht Test. */
+function freigabenAnfang(jetzt: number): DemoFreigabe[] {
+  type Z = Array<[string, 'live' | 'test']>;
+  const alle = [
+    'angebote',
+    'wareneingang',
+    'wartungsplan',
+    'pruefprotokolle',
+    'urlaub',
+    'stammdaten',
+  ];
+  const je: Record<number, Z> = {
+    1: alle.map(a => [a, 'live']),
+    2: alle.map(a => [a, a === 'angebote' || a === 'pruefprotokolle' ? 'test' : 'live']),
+    3: [
+      ['angebote', 'test'],
+      ['stammdaten', 'live'],
+      ['urlaub', 'live'],
+    ],
+    4: [
+      ['angebote', 'live'],
+      ['stammdaten', 'live'],
+      ['urlaub', 'live'],
+    ],
+    5: [
+      ['wartungsplan', 'live'],
+      ['pruefprotokolle', 'live'],
+      ['urlaub', 'live'],
+    ],
+    6: [
+      ['wareneingang', 'live'],
+      ['stammdaten', 'live'],
+      ['urlaub', 'live'],
+      ['angebote', 'live'],
+    ],
+    7: [
+      ['wareneingang', 'live'],
+      ['urlaub', 'live'],
+    ],
+  };
+  const aus: DemoFreigabe[] = [];
+  for (const p of PERSONEN.filter(x => x.konto !== false)) {
+    const liste: Z = je[p.id] ?? [['urlaub', 'live']];
+    for (const [app_id, stand] of liste) {
+      aus.push({ app_id, user_id: p.id, stand, freigegeben_am: vor(24 * 60, jetzt) });
+    }
+  }
+  return aus;
+}
+
 export function anfangsZustand(jetzt = Date.now()): DemoZustand {
   const bestand = anfangsBestand(jetzt);
   return {
-    fassung: 5,
+    fassung: 6,
+    sicht: 'admin',
+    konten: kontenAnfang(),
+    freigaben: freigabenAnfang(jetzt),
     theme: 'light',
     reihenfolge: [],
     naechsteId: 130,

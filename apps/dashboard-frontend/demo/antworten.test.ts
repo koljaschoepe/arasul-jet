@@ -333,3 +333,77 @@ describe('die Suchroute der Apps (J58)', () => {
     expect(json.data[0]!.pfad).toBe(`/?meldung=${m.id}`);
   });
 });
+
+describe('die Sicht und die Verwaltung (J55)', () => {
+  const wechseln = (z: DemoZustand, sicht: 'admin' | 'mitarbeit') =>
+    daten(z, frage('PUT', '/api/demo/sicht', { sicht })).nachher;
+
+  it('beginnt als Entwickler und Admin mit allen Apps', () => {
+    const z = anfangsZustand();
+    const me = daten<{ user: { role: string } }>(z, frage('GET', '/api/auth/me'));
+    expect(me.json.user.role).toBe('admin');
+    const apps = daten<{ data: Array<{ id: string }> }>(z, frage('GET', '/api/apps/meine'));
+    expect(apps.json.data.map(a => a.id)).toContain('wartungsplan');
+    expect(
+      daten<{ data: { recht: boolean } }>(z, frage('GET', '/api/werkstatt/ich')).json.data.recht
+    ).toBe(true);
+  });
+
+  it('die Mitarbeiterin sieht nur freigegebene Apps und keine Verwaltung', () => {
+    const z = wechseln(anfangsZustand(), 'mitarbeit');
+    expect(daten<{ user: { role: string } }>(z, frage('GET', '/api/auth/me')).json.user.role).toBe(
+      'mitarbeiter'
+    );
+    const apps = daten<{ data: Array<{ id: string }> }>(
+      z,
+      frage('GET', '/api/apps/meine')
+    ).json.data.map(a => a.id);
+    expect(apps).toContain('wareneingang');
+    expect(apps).not.toContain('wartungsplan');
+    expect(daten(z, frage('GET', '/api/benutzer')).status).toBe(403);
+    expect(daten(z, frage('GET', '/api/freigaben')).status).toBe(403);
+    expect(daten<{ data: unknown[] }>(z, frage('GET', '/api/freigabe-anfragen')).json.data).toEqual(
+      []
+    );
+  });
+
+  it('eine neue Freigabe in der Matrix zeigt der Mitarbeiterin die App', () => {
+    let z = anfangsZustand();
+    z = daten(
+      z,
+      frage('POST', '/api/freigaben', { app_id: 'wartungsplan', benutzer_id: 6, stand: 'live' })
+    ).nachher;
+    z = wechseln(z, 'mitarbeit');
+    const apps = daten<{ data: Array<{ id: string }> }>(
+      z,
+      frage('GET', '/api/apps/meine')
+    ).json.data.map(a => a.id);
+    expect(apps).toContain('wartungsplan');
+  });
+
+  it('legt eine Person an und weist eine doppelte E-Mail ab', () => {
+    const z = anfangsZustand();
+    const neu = { vorname: 'Eva', nachname: 'Lang', email: 'e.lang@kerschner-metallbau.example' };
+    const a = daten<{ startpasswort: string }>(z, frage('POST', '/api/benutzer', neu));
+    expect(a.status).toBe(201);
+    expect(a.json.startpasswort).toBeTruthy();
+    expect(daten(a.nachher, frage('POST', '/api/benutzer', neu)).status).toBe(409);
+    const liste = daten<{ data: unknown[] }>(a.nachher, frage('GET', '/api/benutzer')).json.data;
+    expect(liste).toHaveLength(z.konten.length + 1);
+  });
+
+  it('das eigene Konto lässt sich nicht sperren, ein anderes schon', () => {
+    const z = anfangsZustand();
+    expect(daten(z, frage('PUT', '/api/benutzer/2/aktiv', { aktiv: false })).status).toBe(409);
+    expect(daten(z, frage('PUT', '/api/benutzer/3/aktiv', { aktiv: false })).status).toBe(200);
+  });
+
+  it('beantwortet die Apps der Verwaltung mit Test und Live', () => {
+    const z = anfangsZustand();
+    const app = daten<{
+      data: { staende: { test: { version: string } | null; live: { version: string } } };
+    }>(z, frage('GET', '/api/apps/angebote'));
+    expect(app.json.data.staende.test?.version).toBe('1.5.0');
+    expect(app.json.data.staende.live.version).toBe('1.4.0');
+  });
+});

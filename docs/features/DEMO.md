@@ -1,6 +1,6 @@
 # Demo ohne Gerät
 
-> Stand: 29.11.2026, J46, J51, J54, J55, J58 und J62 (M7). Das echte Frontend dieses Repos als
+> Stand: 30.11.2026, J46, J51, J54, J55, J58 und J62 (M7). Das echte Frontend dieses Repos als
 > statischer Bau mit gespielten Antworten statt Backend, kostenlos gehostet.
 > Einstieg für Fremde ohne Gerät, verlinkt von der Website.
 > Adresse: <https://arasul-demo.vercel.app> (Vercel-Projekt `arasul-demo`,
@@ -12,10 +12,33 @@
 Die produktive Anwendung eines erfundenen Metallbauers, der **Kerschner
 Metallbau GmbH** in Grünfelden (62 Leute, Treppen, Geländer, Schweißbaugruppen;
 wer sie ist, steht in [`demo/FIRMA.md`](../../apps/dashboard-frontend/demo/FIRMA.md)).
-Angemeldet ist **Miriam Kerschner**, Betriebsleiterin, mit dem Recht in der
-Werkstatt. Es gibt keinen Rollenwechsel und kein Band: was sie sieht, folgt
-aus ihren Rechten. Oben in der Leiste steht das Logo der Firma, auf der
-Startseite ihr Name.
+Angemeldet ist **Miriam Kerschner**, Betriebsleiterin, als **Entwickler und
+Admin** (J55): sie verwaltet, baut und gibt frei. Wer die Demo ansieht, ist
+der Käufer, und der baut und gibt frei; nur die Mitarbeitersicht zu zeigen
+ließe ihn nicht verstehen, was er mit Arasul tut. Es gibt kein Band. Oben in
+der Leiste steht das Logo der Firma, auf der Startseite ihr Name.
+
+**Der Umschalter der Sicht** (J55) steht in den Einstellungen unter Profil
+(Kasten „Sicht“) und im Menü „Demo“ (Dock, am Handy im Menü-Blatt):
+„Entwickler und Admin“ oder „Mitarbeiterin“. Die Mitarbeiterin ist **Petra
+Hagedorn** (Einkauf): sie hat Rolle Mitarbeiter, sieht in der Leiste nur die
+Apps, die für sie freigegeben sind (Test nur als Testperson), keine
+Verwaltung (die Adresse bleibt ohne Seite), keine Freigaben in „Für Sie“, in
+der Werkstatt nur ihre eigenen Meldungen, und in den Fach-Apps kommt sie nicht
+an der Freigabe vorbei. Die Sicht liegt im Zustand des Besuchs
+(`DemoZustand.sicht`, Fassung 6) und übersteht ein Neuladen; „Zurücksetzen“
+stellt die Admin-Sicht her.
+
+**Die Verwaltung** (J55, `verwaltung.ts`, `betrieb.ts`) ist bedienbar:
+_Personen_ (alle Konten mit Verwaltung und Werkstatt als Schalter, Anlegen mit
+einmaligem Startpasswort, Sperren, neues Startpasswort, Löschen) mit den
+_Rechten je App_ (Matrix Live, Test, keine Freigabe; was dort gesetzt wird,
+bestimmt die Leiste der Mitarbeiterin), _Apps_ (je App Zustand, Fassungen mit
+„Live schalten“ und Zurück, Personen), dazu die Bereiche Läufe,
+Firmenordner, Modelle, System, Daten und Gerät mit erfundenen, ruhigen Zahlen
+eines gesunden Geräts (nur lesend). Die Suche findet „Personen“ und die
+übrigen Bereiche. Fremde Konten sind in der Matrix Namen aus
+`firma.ts` (`konto !== false`).
 
 **Die Sprache folgt dem Browser** (J62): Englisch nur, wenn die erste bekannte
 Browsersprache Englisch ist, sonst Deutsch. Die Suche findet Apps, Befehle und Konto über die Namen beider Sprachen (`lib/sprache/suchtext.ts`: „Quotes“ wie „Angebote“, „settings“ wie „Einstellungen“). Verlauf, Stände und Abteilungen der Beispieldaten stehen im Englischen englisch; Namen von Firmen und Personen bleiben. Das Terminal ist in der Demo ausgeblendet (`entwickler: false` im Profil). Der Wächter `npm run sprache:pruefen` hält die Bildschirmleser-Texte (Kopfleiste, Hauptnavigation, Suche schließen, Aktionen). Wer in der Kapsel wählt, dem merkt
@@ -111,8 +134,8 @@ um die Stelle (kein Puls, gleitet in 200 ms, bei „weniger Bewegung" sofort).
 Alles, was der Besucher ändert, liegt in IndexedDB in seinem Browser und
 übersteht ein Neuladen; „Zurücksetzen" stellt den Anfang her.
 
-Nicht in der Demo: die Verwaltung (gehört dem Administrator), das Terminal
-(meldet „nicht eingeschaltet"), Flows. Jeder Weg, den die Demo nicht kennt,
+Nicht in der Demo: das Terminal (meldet „nicht eingeschaltet"), Flows und die
+Schreibwege der Bereiche Firmenordner, Modelle, Daten und Gerät. Jeder Weg, den die Demo nicht kennt,
 antwortet mit 404 und dem Satz „In der Demo nicht verfügbar".
 
 ## Wie sie gebaut ist
@@ -130,6 +153,8 @@ kein Schalter in `src/`, kein Zweig im Code.
 | `kapsel.ts`, `kapsel.css`            | Die Demo-Zeile in der Kapsel und die Gestalt des Wegs; Farben nur aus Tokens                                                                                                                                                                                                                                      |
 | `uebersicht.tsx`, `uebersicht.css`   | Die Übersicht des Betriebs auf der Startseite                                                                                                                                                                                                                                                                     |
 | `fuehrung.ts`                        | Der geführte Weg                                                                                                                                                                                                                                                                                                  |
+| `verwaltung.ts`, `betrieb.ts`        | Die Verwaltung (J55): Personen, Freigaben je App, Apps, Sichtwechsel (`PUT /api/demo/sicht`); der Betrieb (System, Modelle, Läufe, Firmenordner, Sicherung, Lizenz) mit erfundenen Zahlen                                                                                                                  |
+| `antwortform.ts`                     | `ok`, `fehler`, `jetzt`: die Formen einer gespielten Antwort                                                                                                                                                                                                                                                       |
 | `suche.ts`                           | Die Suchroute der Apps (J58): Treffer aus dem Bestand, dieselbe Form wie am Gerät                                                                                                                                                                                                                                 |
 | `../src/lib/sprache/`                | Die Sprachschicht des Produkts (J62), von der Demo mitbenutzt: `sprache.ts` (Wahl, Browser), `uebersetzen.ts` und `woerterbuch.ts` (Englisch über dem DOM, in Shell und Werkstatt)                                                                                                                                |
 | `apps/`                              | Die fünf Fach-Apps und die Stammdaten: `fachapp.tsx` (die gemeinsame Form mit Reitern, Auswahl, Einzelansicht), `auswertung.tsx`, `kalender.tsx`, `druck.tsx`, je App eine Beschreibung ihrer Fachlichkeit, `stammdaten.tsx`; gebaut wie eine App aus dem Kit (React und `@marken` zur Laufzeit von `/marken/6/`) |

@@ -50,6 +50,10 @@ const TEXTE = {
     sprache: 'Sprache',
     website: 'Zur Website',
     menue: 'Demo: Hinweise und Einstellungen',
+    sicht: 'Sicht',
+    sichtSatz: 'Wer baut und freigibt, sieht mehr als wer nur arbeitet. Wechseln Sie die Sicht.',
+    admin: 'Entwickler und Admin',
+    mitarbeit: 'Mitarbeiterin',
   },
   en: {
     demo: 'Demo',
@@ -60,6 +64,10 @@ const TEXTE = {
     sprache: 'Language',
     website: 'To the website',
     menue: 'Demo: notes and settings',
+    sicht: 'View',
+    sichtSatz: 'Whoever builds and approves sees more than whoever just works. Switch the view.',
+    admin: 'Developer and admin',
+    mitarbeit: 'Employee',
   },
 } as const;
 
@@ -124,6 +132,53 @@ function sprachWahl(sprache: Sprache, t: (typeof TEXTE)[Sprache]): HTMLElement {
   return g;
 }
 
+type SichtWort = 'admin' | 'mitarbeit';
+
+/** Die Sicht dieses Besuchs, aus dem Profil, das der Service Worker antwortet. */
+async function sichtLesen(): Promise<SichtWort> {
+  try {
+    const r = await fetch('/api/auth/me', { cache: 'no-store' });
+    const j = (await r.json()) as { user?: { role?: string } };
+    return j.user?.role === 'admin' ? 'admin' : 'mitarbeit';
+  } catch {
+    return 'admin';
+  }
+}
+
+/** Wechselt die Sicht und lädt die Startseite neu: Leiste und Apps folgen den Rechten. */
+async function sichtWechseln(sicht: SichtWort): Promise<void> {
+  await fetch('/api/demo/sicht', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sicht }),
+  });
+  window.location.assign('/workspace');
+}
+
+/** Zwei Knöpfe, einer je Sicht; der der laufenden ist gedrückt. */
+function sichtWahl(t: (typeof TEXTE)[Sprache]): HTMLElement {
+  const g = document.createElement('div');
+  g.className = 'demo-sprache demo-sicht';
+  g.dataset.testid = 'demo-sicht';
+  g.dataset.demoNichtUebersetzen = '';
+  g.setAttribute('role', 'group');
+  g.setAttribute('aria-label', t.sicht);
+  const knoepfe = (['admin', 'mitarbeit'] as const).map(s => {
+    const k = knopf(t[s], () => {
+      if (k.getAttribute('aria-pressed') === 'true') return;
+      void sichtWechseln(s);
+    });
+    k.dataset.sicht = s;
+    k.setAttribute('aria-pressed', 'false');
+    g.append(k);
+    return k;
+  });
+  void sichtLesen().then(aktuell => {
+    for (const k of knoepfe) k.setAttribute('aria-pressed', String(k.dataset.sicht === aktuell));
+  });
+  return g;
+}
+
 function websiteLink(t: (typeof TEXTE)[Sprache]): HTMLAnchorElement {
   const a = document.createElement('a');
   a.href = 'https://www.arasul.de';
@@ -154,6 +209,7 @@ export function kapselSetzen(sprache: Sprache, zeigen: () => void): void {
       menueSchalten(false);
       zeigen();
     }),
+    sichtWahl(t),
     zuruecksetzKnopf(t),
     sprachWahl(sprache, t),
     websiteLink(t)
@@ -249,15 +305,32 @@ export function kapselSetzen(sprache: Sprache, zeigen: () => void): void {
       titel,
       satzImMenue,
       zeigenImMenue,
+      sichtWahl(t),
       zuruecksetzKnopf(t),
       sprachWahl(sprache, t),
       websiteLink(t)
     );
     anhang.append(gruppe);
   };
+  // In den Einstellungen unter Profil: der Umschalter dort, wo man das Konto sucht.
+  const kontoSetzen = () => {
+    const formular = document.querySelector<HTMLElement>('[data-testid="profil-formular"]');
+    if (!formular || document.querySelector('[data-testid="konto-sicht"]')) return;
+    const kasten = document.createElement('section');
+    kasten.className = 'demo-konto-sicht';
+    kasten.dataset.testid = 'konto-sicht';
+    kasten.dataset.demoNichtUebersetzen = '';
+    const titel = document.createElement('h3');
+    titel.textContent = t.sicht;
+    const satzKonto = document.createElement('p');
+    satzKonto.textContent = t.sichtSatz;
+    kasten.append(titel, satzKonto, sichtWahl(t));
+    formular.after(kasten);
+  };
   const setzen = () => {
     dockSetzen();
     menueSetzen();
+    kontoSetzen();
   };
   new MutationObserver(setzen).observe(document.body, { childList: true, subtree: true });
   setzen();
