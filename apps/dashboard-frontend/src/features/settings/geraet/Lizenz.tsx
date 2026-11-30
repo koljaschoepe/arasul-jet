@@ -17,9 +17,14 @@
  *
  * Die Rolle blendet aus, das Backend entscheidet: jeder Weg dieses Abschnitts
  * trägt `requireRole('admin')`.
+ *
+ * DAS ABO (J63, 30.11.2026): die Lizenz kommt als Datei. Die Seite zeigt Firma
+ * und Laufzeit (von, bis), nimmt im Dialog eine neue Datei an (wählen oder
+ * Inhalt einfügen) und sagt nach dem Ablauf, was gilt: 30 Tage Nachfrist mit
+ * Hinweis, danach nur lesen. Eine neue Datei gilt sofort, ohne Neustart.
  */
-import { useState } from 'react';
-import { Check, ChevronDown, Copy, KeyRound } from '@marken/symbole';
+import { useRef, useState } from 'react';
+import { Check, ChevronDown, Copy, FileUp, KeyRound } from '@marken/symbole';
 import {
   Alert,
   AlertDescription,
@@ -68,6 +73,19 @@ function datum(iso?: string): string | null {
   return d.toLocaleDateString('de-DE', { timeZone: 'UTC' });
 }
 
+/** Liest eine Datei als Text (FileReader: geht auch dort, wo `File.text` fehlt). */
+function alsText(f: File): Promise<string> {
+  return new Promise((gut, schlecht) => {
+    const leser = new FileReader();
+    leser.onload = () => gut(String(leser.result ?? ''));
+    leser.onerror = () => schlecht(leser.error);
+    leser.readAsText(f);
+  });
+}
+
+/** Eine Lizenzdatei ist eine Zeile Text; größer ist keine. */
+const DATEI_MAX = 16 * 1024;
+
 export function Lizenz() {
   const toast = useToast();
   const { data, isLoading, isError } = useLizenz();
@@ -77,6 +95,23 @@ export function Lizenz() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [kopiert, setKopiert] = useState(false);
   const [offen, setOffen] = useState(false);
+  const [dateiname, setDateiname] = useState<string | null>(null);
+  const datei = useRef<HTMLInputElement>(null);
+
+  const waehle = async (f: File | undefined) => {
+    if (!f) return;
+    setFehler(null);
+    if (f.size > DATEI_MAX) {
+      setFehler('Diese Datei ist keine Lizenzdatei: sie ist zu groß.');
+      return;
+    }
+    try {
+      setLizenz((await alsText(f)).trim());
+      setDateiname(f.name);
+    } catch {
+      setFehler('Die Datei ließ sich nicht lesen.');
+    }
+  };
 
   const handleKopieren = async () => {
     if (!data) return;
@@ -93,6 +128,7 @@ export function Lizenz() {
     setDialog(false);
     setLizenz('');
     setFehler(null);
+    setDateiname(null);
   };
 
   const handleEinspielen = () => {
@@ -100,7 +136,11 @@ export function Lizenz() {
     einspielen.mutate(lizenz.trim(), {
       onSuccess: res => {
         schliessen();
-        toast.success(`Lizenz eingespielt. Das Gerät steht auf ${STUFEN_NAME[res.license.tier]}.`);
+        toast.success(
+          res.license.art === 'abo'
+            ? `Lizenz eingespielt. Das Abo gilt bis ${datum(res.license.expiresAt) ?? '—'}.`
+            : `Lizenz eingespielt. Das Gerät steht auf ${STUFEN_NAME[res.license.tier]}.`
+        );
       },
       onError: err => setFehler((err as ApiError).message),
     });
@@ -108,9 +148,17 @@ export function Lizenz() {
 
   const n = data?.nutzung;
   const bis = datum(data?.expiresAt);
-  // Eine Datei liegt, besteht aber nicht (anderes Gerät, abgelaufen): das
-  // Gerät steht auf community, und der Mensch soll lesen, warum.
-  const abgelehnt = data && !data.valid && data.error && data.error !== 'No license file found';
+  const ab = datum(data?.issuedAt);
+  const abo = data?.art === 'abo';
+  // Nach der Nachfrist steht das Gerät nur zum Lesen bereit (J63). Firma und
+  // Laufzeit der abgelaufenen Datei bleiben sichtbar: der Admin soll sehen,
+  // was abgelaufen ist.
+  const nurLesen = data?.nurLesen === true;
+  const zeigtLaufzeit = data && (data.valid || nurLesen);
+  // Eine Datei liegt, besteht aber nicht (anderes Gerät, falsche Signatur):
+  // das Gerät steht auf community, und der Mensch soll lesen, warum.
+  const abgelehnt =
+    data && !data.valid && !nurLesen && data.error && data.error !== 'No license file found';
 
   return (
     <Feldgruppe
@@ -139,8 +187,12 @@ export function Lizenz() {
             <Kennzahlen className="lg:grid-cols-3">
               <Kennzahl
                 beschriftung="Stufe"
-                wert={<span data-testid="lizenz-stufe">{STUFEN_NAME[n.stufe] ?? n.stufe}</span>}
-                fussnote={data.valid ? data.customer : 'ohne Lizenz'}
+                wert={
+                  <span data-testid="lizenz-stufe">
+                    {abo ? 'Abo' : (STUFEN_NAME[n.stufe] ?? n.stufe)}
+                  </span>
+                }
+                fussnote={zeigtLaufzeit ? data.customer : 'ohne Lizenz'}
               />
               <Kennzahl
                 beschriftung="Personen"
@@ -151,7 +203,12 @@ export function Lizenz() {
               />
               <Kennzahl
                 beschriftung="Gültig bis"
-                wert={<span data-testid="lizenz-bis">{data.valid ? (bis ?? '—') : '—'}</span>}
+                wert={<span data-testid="lizenz-bis">{zeigtLaufzeit ? (bis ?? '—') : '—'}</span>}
+                fussnote={
+                  zeigtLaufzeit && ab ? (
+                    <span data-testid="lizenz-ab">{`Laufzeit ab ${ab}`}</span>
+                  ) : undefined
+                }
               />
             </Kennzahlen>
 
@@ -159,8 +216,14 @@ export function Lizenz() {
               <Alert data-testid="lizenz-nachfrist">
                 <AlertTitle>Die Lizenz ist abgelaufen</AlertTitle>
                 <AlertDescription>
-                  {`${data.warning}. Bis dahin gilt sie weiter; danach steht das Gerät auf Community.`}
+                  {`${data.warning}. Spielen Sie die neue Lizenzdatei ein, sie gilt sofort.`}
                 </AlertDescription>
+              </Alert>
+            )}
+            {nurLesen && (
+              <Alert variant="destructive" data-testid="lizenz-nur-lesen">
+                <AlertTitle>Nur lesen</AlertTitle>
+                <AlertDescription>{data.error}</AlertDescription>
               </Alert>
             )}
             {abgelehnt && (
@@ -240,15 +303,47 @@ export function Lizenz() {
       >
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
-            Die Lizenz ist eine Zeile Text. Sie wird geprüft, bevor sie gilt; eine, die nicht
-            besteht, ändert nichts.
+            Wählen Sie die Lizenzdatei oder fügen Sie ihren Inhalt ein. Sie wird geprüft, bevor sie
+            gilt; eine, die nicht besteht, ändert nichts.
           </p>
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => datei.current?.click()}
+              data-testid="lizenz-datei-waehlen"
+            >
+              <FileUp className="size-4" aria-hidden="true" />
+              Datei wählen
+            </Button>
+            {dateiname && (
+              <span
+                className="min-w-0 truncate text-sm text-muted-foreground"
+                data-testid="lizenz-dateiname"
+              >
+                {dateiname}
+              </span>
+            )}
+            <input
+              ref={datei}
+              type="file"
+              className="hidden"
+              aria-label="Lizenzdatei"
+              data-testid="lizenz-datei"
+              onChange={e => {
+                void waehle(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </div>
           <Textarea
             aria-label="Lizenz"
             value={lizenz}
             onChange={e => {
               setLizenz(e.target.value);
               setFehler(null);
+              setDateiname(null);
             }}
             rows={4}
             spellCheck={false}

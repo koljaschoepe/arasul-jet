@@ -186,6 +186,20 @@ describe('startLauf', () => {
     ).rejects.toThrow(/kein aktives Admin-Konto/);
     expect(starten).not.toHaveBeenCalled();
   });
+
+  it('im Zustand nur lesen (Lizenz abgelaufen, J63) startet nichts', async () => {
+    const starten = jest.fn();
+    await expect(
+      zeitplaner.startLauf(FLOW, {
+        ladeFlow: jest.fn(),
+        argumente: jest.fn(),
+        starten,
+        wem: async () => 5,
+        nurLesen: async () => true,
+      })
+    ).rejects.toMatchObject({ code: 'NUR_LESEN', statusCode: 403 });
+    expect(starten).not.toHaveBeenCalled();
+  });
 });
 
 describe('takt', () => {

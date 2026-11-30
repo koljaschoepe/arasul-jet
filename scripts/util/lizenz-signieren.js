@@ -8,12 +8,23 @@
  * ueber sha256). Ohne Stripe, ohne Kauf, ohne Netz -- eine Lizenz ist eine
  * unterschriebene Zeile, und wer den privaten Schluessel hat, stellt sie aus.
  *
- * DER PRIVATE SCHLUESSEL BERUEHRT NIE DIE PLATTE. Er liegt im macOS-
- * Schluesselbund (Konto `arasul`, Dienst `Arasul Lizenz privat`, eine Zeile
- * base64 der PEM-Datei); dieses Werkzeug liest ihn von dort in den Speicher
- * und gibt ihn nirgends aus. Wer nicht auf dem Mac sitzt, reicht ihn ueber
- * STDIN herein (`--schluessel-stdin`, PEM oder base64 der PEM) -- nie als
- * Argument, denn Argumente stehen in `ps` und in der Shell-Historie.
+ * DER PRIVATE SCHLUESSEL BERUEHRT NIE DIE PLATTE. Er liegt in Bitwarden
+ * (sichere Notiz `Arasul Lizenz privat`, Ordner Arasul, Inhalt die PEM-Datei
+ * oder eine Zeile base64 davon) und liest sich am Mac des Inhabers mit
+ * `geheim get "Arasul Lizenz privat" notiz` in den Speicher. Fehlt der
+ * Eintrag dort, faellt das Werkzeug auf den macOS-Schluesselbund zurueck
+ * (Konto `arasul`, Dienst `Arasul Lizenz privat`, J32). Ausgegeben wird er
+ * nirgends. Wer anders arbeitet, reicht ihn ueber STDIN herein
+ * (`--schluessel-stdin`) -- nie als Argument, denn Argumente stehen in `ps`
+ * und in der Shell-Historie. Wie das Paar entsteht und wo es liegt:
+ * `docs/ops/LIZENZ_SCHLUESSEL.md`.
+ *
+ * DAS ABO (J63, 30.11.2026): `--abo` stellt die Datei fuer das Abo aus --
+ * Firma, Laufzeit, unbegrenzt Apps und Nutzer, und PFLICHTGEMAESS an das
+ * Geraet der Firma gebunden (`--geraet`); ohne Bindung lehnt das Geraet eine
+ * Abo-Datei ab. Die Laufzeit endet mit `--bis JJJJ-MM-TT` (Ende des bezahlten
+ * Zeitraums, 23:59:59 UTC) oder nach `--tage`. Verlaengert wird, indem die
+ * neue Datei vor dem Ablauf eingespielt wird: sie ersetzt die alte sofort.
  *
  * GEPRUEFT WIRD, BEVOR AUSGEGEBEN WIRD: die fertige Lizenz muss gegen
  * `config/public_license_key.pem` bestehen, den Schluessel, den jedes Geraet
@@ -21,6 +32,8 @@
  * beim Kunden mit "Signatur ungueltig" zurueckkommt.
  *
  * Aufruf:
+ *   node scripts/util/lizenz-signieren.js --abo --kunde "Muster GmbH" \
+ *     --geraet <hardwareFingerprint> --bis 2027-12-31 --aus muster.arasul-lizenz
  *   node scripts/util/lizenz-signieren.js --kunde "Muster GmbH" \
  *     --stufe professional [--max-apps 5] [--max-konten 10] --tage 365 \
  *     [--geraet <hardwareFingerprint>] [--aus lizenz.key]
@@ -42,6 +55,7 @@ const OEFFENTLICH =
   process.env.LICENSE_PUBLIC_KEY_PATH || path.join(WURZEL, 'config/public_license_key.pem');
 const STUFEN = ['professional', 'enterprise'];
 const SCHLUESSELBUND = { dienst: 'Arasul Lizenz privat', konto: 'arasul' };
+const BITWARDEN_EINTRAG = 'Arasul Lizenz privat';
 
 function abbruch(meldung) {
   process.stderr.write(`lizenz-signieren: ${meldung}\n`);
@@ -74,6 +88,12 @@ function argumente(argv) {
         break;
       case '--tage':
         a.tage = wert();
+        break;
+      case '--bis':
+        a.bis = wert();
+        break;
+      case '--abo':
+        a.abo = true;
         break;
       case '--geraet':
         a.geraet = wert();
@@ -120,6 +140,28 @@ function argumente(argv) {
     }
     a[feld] = zahl;
   }
+  if (a.abo) {
+    // Das Abo heisst unbegrenzt Apps und Nutzer (Beschluss 24.11.2026) und
+    // gilt nur auf dem Geraet der Firma, die es bezahlt.
+    if (!a.geraet) {
+      abbruch('--abo braucht --geraet: eine Abo-Lizenz ohne Bindung lehnt das Geraet ab');
+    }
+    if (a.maxApps !== undefined || a.maxUsers !== undefined) {
+      abbruch(
+        '--abo ist unbegrenzt bei Apps und Nutzern; --max-apps und --max-konten passen nicht'
+      );
+    }
+    a.stufe = 'professional';
+  }
+  if (a.bis !== undefined) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.bis) || Number.isNaN(Date.parse(`${a.bis}T23:59:59Z`))) {
+      abbruch(`--bis ${a.bis}: ein Tag als JJJJ-MM-TT`);
+    }
+    a.bisDatum = new Date(`${a.bis}T23:59:59Z`);
+    if (a.bisDatum <= new Date()) {
+      abbruch(`--bis ${a.bis} liegt nicht in der Zukunft`);
+    }
+  }
   const tage = Number(a.tage);
   if (!Number.isInteger(tage) || tage < 1) {
     abbruch(`--tage ${a.tage}: eine ganze Zahl ab 1`);
@@ -144,10 +186,26 @@ function alsPem(roh) {
   return entpackt;
 }
 
+// Bitwarden ueber `geheim` (Koljas Werkzeug, liest den Tresor). Leer, wenn
+// `geheim` fehlt oder der Eintrag nicht da ist -- dann der Schluesselbund.
+function ausBitwarden() {
+  try {
+    const roh = execFileSync('geheim', ['get', BITWARDEN_EINTRAG, 'notiz'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return roh.trim() ? roh : null;
+  } catch {
+    return null;
+  }
+}
+
 function privaterSchluessel(ausStdin) {
   let roh;
   if (ausStdin) {
     roh = fs.readFileSync(0, 'utf8');
+  } else if (process.env.LIZENZ_OHNE_BITWARDEN !== '1' && (roh = ausBitwarden())) {
+    process.stderr.write(`lizenz-signieren: Schluessel aus Bitwarden (${BITWARDEN_EINTRAG})\n`);
   } else {
     if (process.platform !== 'darwin') {
       abbruch('kein macOS-Schluesselbund hier; den Schluessel ueber --schluessel-stdin reichen');
@@ -184,12 +242,18 @@ function signiere(privat, nutzlast) {
 function main() {
   const a = argumente(process.argv.slice(2));
   const jetzt = new Date();
+  const ende = a.bisDatum || new Date(jetzt.getTime() + a.tage * 86400_000);
   const nutzlast = {
+    ...(a.abo ? { art: 'abo' } : {}),
     customer: a.kunde,
     tier: a.stufe,
     issued_at: jetzt.toISOString(),
-    expires_at: new Date(jetzt.getTime() + a.tage * 86400_000).toISOString(),
+    expires_at: ende.toISOString(),
   };
+  if (a.abo) {
+    nutzlast.maxApps = -1;
+    nutzlast.maxUsers = -1;
+  }
   if (a.maxApps !== undefined) {
     nutzlast.maxApps = a.maxApps;
   }
@@ -221,8 +285,9 @@ function main() {
     process.stdout.write(`${lizenz}\n`);
   }
   process.stderr.write(
-    `lizenz-signieren: ${nutzlast.tier}, maxApps ${a.maxApps ?? '(Vorgabe der Stufe)'}, ` +
-      `maxUsers ${a.maxUsers ?? '(Vorgabe der Stufe)'}, ` +
+    `lizenz-signieren: ${a.abo ? 'Abo, ' : ''}${nutzlast.tier}, ` +
+      `maxApps ${nutzlast.maxApps ?? '(Vorgabe der Stufe)'}, ` +
+      `maxUsers ${nutzlast.maxUsers ?? '(Vorgabe der Stufe)'}, ` +
       `fuer "${nutzlast.customer}", bis ${nutzlast.expires_at.slice(0, 10)}` +
       `${a.geraet ? `, gebunden an ${a.geraet}` : ', an kein Geraet gebunden'}` +
       `${a.aus ? ` -> ${a.aus}` : ''}\n`

@@ -1,0 +1,82 @@
+/**
+ * Nur lesen nach Ablauf der Lizenz (J63, Beschluss Kolja vom 30.11.2026,
+ * Vertrag Endkunde Ziffer 4 Abs. 4).
+ *
+ * Laeuft die Lizenzdatei ab, arbeitet das Geraet 30 Tage weiter und zeigt dem
+ * Admin einen Hinweis. Danach steht es nur zum Lesen bereit: Daten ansehen und
+ * exportieren, nichts anlegen oder aendern, keine neuen Apps. Ob das gilt,
+ * sagt `licenseService.istNurLesen()` -- wahr nur fuer eine ECHT signierte,
+ * abgelaufene Lizenz, nie fuer ein Geraet ohne Lizenz.
+ *
+ * Gehalten wird an EINER Regel, an drei Stellen:
+ *   - `/api` und `/v1` (diese Middleware): jede Methode ausser GET, HEAD und
+ *     OPTIONS, mit wenigen Ausnahmen unten;
+ *   - die Forward-Auth vor dem Backend jeder App (`GET /api/apps/:id/zugang`)
+ *     liest `X-Forwarded-Method` und laesst nur lesende Anfragen durch
+ *     (`pruefeMethode`);
+ *   - der Zeitplaner startet keinen Flow, und die Tuer zum Terminal bleibt zu.
+ *
+ * DIE AUSNAHMEN sind genau die Wege, ohne die das Geraet nicht aus dem
+ * Zustand herauskaeme oder die Daten nicht mitnehmen liesse: anmelden und
+ * abmelden (`/auth`), die neue Lizenz einspielen (`/license/activate`), eine
+ * Sicherung ziehen (`/backup/sicherung`, das ist der Export des ganzen
+ * Geraets), der Ausweis fuer den Rechner eines Menschen (`/ausweise`, damit
+ * liest das CLI den Firmenordner) und die eigene Darstellung (Hell oder
+ * Dunkel aendert keine Daten).
+ */
+
+const licenseService = require('../services/app/licenseService');
+const { NurLesenError } = require('../utils/errors');
+
+const LESEND = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** Pfade unter `/api`, die auch im Zustand nur lesen schreiben duerfen. */
+const AUSNAHMEN = [
+  /^\/auth(\/|$)/,
+  /^\/license\/activate\/?$/,
+  /^\/backup\/sicherung\/?$/,
+  /^\/ausweise(\/|$)/,
+  /^\/darstellung(\/|$)/,
+];
+
+// Ohne Methode ist es die Anfrage an die Forward-Auth selbst, und die ist GET.
+function istLesend(methode) {
+  return !methode || LESEND.has(String(methode).toUpperCase());
+}
+
+/**
+ * Wirft `NurLesenError`, wenn das Geraet nur zum Lesen bereitsteht und die
+ * Methode schreibt. Fuer die Forward-Auth der Apps und andere Stellen, die
+ * keine Express-Kette sind.
+ * @param {string} methode HTTP-Methode der eigentlichen Anfrage
+ */
+async function pruefeMethode(methode) {
+  if (istLesend(methode)) {
+    return;
+  }
+  if (await licenseService.istNurLesen()) {
+    throw new NurLesenError();
+  }
+}
+
+/**
+ * Express-Middleware fuer `/api` und `/v1`. `ausnahmen` gilt nur unter `/api`.
+ * @param {{ ausnahmen?: boolean }} [optionen]
+ */
+function nurLesen({ ausnahmen = true } = {}) {
+  return (req, res, next) => {
+    if (istLesend(req.method)) {
+      return next();
+    }
+    if (ausnahmen && AUSNAHMEN.some(muster => muster.test(req.path))) {
+      return next();
+    }
+    licenseService
+      .istNurLesen()
+      .then(an => next(an ? new NurLesenError() : undefined))
+      .catch(next);
+    return undefined;
+  };
+}
+
+module.exports = { nurLesen, pruefeMethode, istLesend, AUSNAHMEN };

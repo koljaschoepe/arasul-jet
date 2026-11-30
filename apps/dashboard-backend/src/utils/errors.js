@@ -115,6 +115,21 @@ class GrenzeErreichtError extends ApiError {
 }
 
 /**
+ * Das Geraet steht nur zum Lesen bereit (J63, Beschluss 30.11.2026): die
+ * Lizenz ist abgelaufen und die Nachfrist von 30 Tagen vorbei. 403 mit eigenem
+ * Code `NUR_LESEN`, damit Oberflaeche, Kit und Apps es von einem fehlenden
+ * Recht unterscheiden: ein zweiter Versuch hilft nicht, eine neue Lizenz schon.
+ */
+class NurLesenError extends ApiError {
+  constructor(
+    message = 'Das Gerät steht nur zum Lesen bereit, weil die Lizenz abgelaufen ist. ' +
+      'Ansehen und exportieren geht weiter; anlegen und ändern erst mit einer neuen Lizenz.'
+  ) {
+    super(message, { statusCode: 403, code: 'NUR_LESEN' });
+  }
+}
+
+/**
  * Live schalten ging nicht durch (M5, Auftrag live-schalten-mit-sicherung):
  * `LIVE_ZURUECKGESCHALTET` -- die neue Fassung kam nicht hoch, und das Geraet
  * hat Fassung und Daten von vorher wiederhergestellt; `LIVE_NICHT_GESICHERT`
@@ -230,6 +245,7 @@ module.exports = {
   NotFoundError,
   ConflictError,
   GrenzeErreichtError,
+  NurLesenError,
   LiveSchaltenError,
   FlowInaktivError,
   RateLimitError,

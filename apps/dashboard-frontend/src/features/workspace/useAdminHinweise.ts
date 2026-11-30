@@ -113,6 +113,27 @@ export function modellHinweise(liste: ModellHinweis[] | undefined): Hinweis[] {
 export function lizenzHinweis(l: LizenzInfo | undefined): Hinweis | null {
   if (!l) return null;
   const ziel = { bereich: 'geraet', abschnitt: 'lizenz' };
+  // Nach der Nachfrist (J63): nur lesen, bis eine neue Datei kommt.
+  if (l.nurLesen) {
+    return {
+      art: 'lizenz',
+      text: 'Die Lizenz ist abgelaufen. Das Gerät steht nur zum Lesen bereit.',
+      ziel,
+    };
+  }
+  // In der Nachfrist: das Gerät arbeitet weiter, der Admin soll wissen, bis wann.
+  if (l.graceMode) {
+    const bis = l.nachfristBis
+      ? new Date(l.nachfristBis).toLocaleDateString('de-DE', { timeZone: 'UTC' })
+      : null;
+    return {
+      art: 'lizenz',
+      text: bis
+        ? `Die Lizenz ist abgelaufen. Ab ${bis} steht das Gerät nur zum Lesen bereit.`
+        : 'Die Lizenz ist abgelaufen.',
+      ziel,
+    };
+  }
   if (!l.valid && l.tier !== 'community') {
     return { art: 'lizenz', text: 'Die Lizenz ist abgelaufen.', ziel };
   }

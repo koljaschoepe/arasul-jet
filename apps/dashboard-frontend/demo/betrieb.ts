@@ -109,16 +109,20 @@ export function betriebApi(a: Anfrage, z: DemoZustand, sprache: Sprache): Antwor
       return {
         status: 200,
         json: {
+          // Das Abo (J63): Firma, Laufzeit, unbegrenzt Apps und Nutzer.
           valid: true,
+          art: 'abo',
           tier: 'professional',
+          nurLesen: false,
           customer: 'Kerschner Metallbau GmbH',
-          expiresAt: '2027-11-30T00:00:00.000Z',
+          issuedAt: '2026-12-01T00:00:00.000Z',
+          expiresAt: '2027-11-30T23:59:59.000Z',
           daysRemaining: 365,
           hardwareFingerprint: 'demo-3f9a-7c21-b8d4',
           nutzung: {
             stufe: 'professional',
-            konten: { belegt: z.konten.filter(k => k.aktiv).length, grenze: 25 },
-            apps: { belegt: z.apps.length, grenze: 15 },
+            konten: { belegt: z.konten.filter(k => k.aktiv).length, grenze: -1 },
+            apps: { belegt: z.apps.length, grenze: -1 },
           },
         },
       };

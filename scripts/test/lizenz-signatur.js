@@ -44,6 +44,13 @@
  *      seit dem 25.09.2026 auch `entfernen`: genau eine Zeile JSON, die
  *      Datei ist weg, danach community -- und ein zweites Mal ist kein
  *      Fehler. Gemessen als eigener Prozess, wie ihn `docker exec` startet.
+ *  11. Das Abo (J63, 30.11.2026): eine Datei mit Firma, Laufzeit und
+ *      unbegrenzt Apps und Nutzern, an das Geraet gebunden. Gueltig schaltet
+ *      frei; abgelaufen in der Nachfrist arbeitet weiter mit Hinweis; nach
+ *      der Nachfrist nur lesen (kein Rueckfall auf community); falsche
+ *      Signatur, fremde Firma (an deren Geraet gebunden) und eine Abo-Datei
+ *      ohne Bindung werden abgelehnt und hinterlassen nichts; eine neue Datei
+ *      verlaengert ohne Ausfall; und kein Weg dieses Dienstes geht ins Netz.
  *
  * Aufruf: node scripts/test/lizenz-signatur.js   (braucht node_modules des
  * Backends fuer winston; laeuft im CI-Job "Backend" und in run-tests.sh)
@@ -534,6 +541,246 @@ async function main() {
     'lizenz-geraet.sh laesst entfernen durch und beschreibt es im Vertrag',
     /fingerabdruck \| status \| einspielen \| entfernen\)/.test(skript) &&
       skript.includes('lizenz-geraet.sh entfernen')
+  );
+  aufraeumen();
+
+  await abo(A, B, werkzeug);
+}
+
+// --- 11. Das Abo (J63) -------------------------------------------------------
+async function abo(A, B, werkzeug) {
+  console.log('\n--- 11. Das Abo: gueltig, Nachfrist, nur lesen, falsche Signatur, fremde Firma');
+  // Kein Weg dieses Dienstes geht ins Netz: jeder Verbindungsaufbau waehrend
+  // der Faelle unten wird gezaehlt.
+  const net = require('net');
+  const echtConnect = net.Socket.prototype.connect;
+  let verbindungen = 0;
+  net.Socket.prototype.connect = function (...args) {
+    verbindungen += 1;
+    return echtConnect.apply(this, args);
+  };
+  const echtFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    verbindungen += 1;
+    throw new Error('kein Netz im Test');
+  };
+
+  const MID = path.join(ARBEIT, 'machine-id-abo');
+  fs.writeFileSync(MID, '0123456789abcdef0123456789abcdef\n');
+  process.env.LICENSE_MACHINE_ID_PATH = MID;
+  try {
+    aufraeumen();
+    fs.writeFileSync(SCHLUESSEL, A.publicKey);
+    const geraet = await frisch().getHardwareFingerprint();
+    const fremdesGeraet = 'f'.repeat(32);
+    const tagIn = n => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
+    const ABO = {
+      art: 'abo',
+      customer: 'Muster Metallbau GmbH',
+      tier: 'professional',
+      maxApps: -1,
+      maxUsers: -1,
+      hardware_id: geraet,
+      issued_at: new Date(Date.now() - 400 * 86400_000).toISOString(),
+    };
+    const abgelaufenVor = tage => new Date(Date.now() - tage * 86400_000).toISOString();
+
+    // gueltig, aus dem Werkzeug
+    let lauf = werkzeug([
+      '--abo',
+      '--kunde',
+      'Muster Metallbau GmbH',
+      '--geraet',
+      geraet,
+      '--bis',
+      tagIn(365),
+    ]);
+    let ergebnis = await frisch().activateLicense(lauf.stdout.trim());
+    const l = ergebnis.license || {};
+    pruefe(
+      'gueltig: die Abo-Datei aus dem Werkzeug schaltet frei',
+      lauf.status === 0 && ergebnis.success === true && l.valid === true && l.art === 'abo',
+      lauf.stderr.trim() || ergebnis.error
+    );
+    pruefe(
+      'mit Firma, Laufzeit bis Ende des Tages und unbegrenzt Apps und Nutzern',
+      l.customer === 'Muster Metallbau GmbH' &&
+        l.expiresAt === `${tagIn(365)}T23:59:59.000Z` &&
+        typeof l.issuedAt === 'string' &&
+        l.features?.maxApps === -1 &&
+        l.features?.maxUsers === -1 &&
+        l.nurLesen === false,
+      `bis=${l.expiresAt}, maxApps=${l.features?.maxApps}, maxUsers=${l.features?.maxUsers}`
+    );
+    pruefe('und die Datei liegt', fs.existsSync(LIZENZ));
+    aufraeumen();
+    fs.writeFileSync(SCHLUESSEL, A.publicKey);
+
+    lauf = werkzeug(['--abo', '--kunde', 'Muster Metallbau GmbH', '--tage', '30']);
+    pruefe(
+      'Das Werkzeug stellt kein Abo ohne --geraet aus',
+      lauf.status !== 0 && lauf.stdout.trim() === '' && /--geraet/.test(lauf.stderr),
+      lauf.stderr.trim()
+    );
+    lauf = werkzeug(['--abo', '--kunde', 'X', '--geraet', geraet, '--max-apps', '3']);
+    pruefe(
+      'und kein Abo mit Grenze (das Abo ist unbegrenzt)',
+      lauf.status !== 0 && lauf.stdout.trim() === ''
+    );
+
+    // falsche Signatur
+    ergebnis = await frisch().activateLicense(
+      signiere(B.privateKey, { ...ABO, expires_at: inEinemJahr })
+    );
+    pruefe(
+      'falsche Signatur: abgelehnt, mit Grund, keine Datei',
+      ergebnis.success === false && /Signatur/.test(ergebnis.error || '') && !fs.existsSync(LIZENZ),
+      ergebnis.error
+    );
+    // eine veraenderte Nutzlast mit der alten Signatur
+    const echt = signiere(A.privateKey, { ...ABO, expires_at: inEinemJahr });
+    const [, sig] = echt.split('.');
+    const gefaelscht = `${Buffer.from(
+      JSON.stringify({ ...ABO, customer: 'Andere GmbH', expires_at: '2099-12-31T23:59:59Z' })
+    ).toString('base64')}.${sig}`;
+    ergebnis = await frisch().activateLicense(gefaelscht);
+    pruefe(
+      'eine verlaengerte Laufzeit mit alter Signatur: abgelehnt',
+      ergebnis.success === false && /Signatur/.test(ergebnis.error || ''),
+      ergebnis.error
+    );
+
+    // fremde Firma: die Datei ist an das Geraet einer anderen Firma gebunden
+    ergebnis = await frisch().activateLicense(
+      signiere(A.privateKey, {
+        ...ABO,
+        customer: 'Fremde Firma AG',
+        hardware_id: fremdesGeraet,
+        expires_at: inEinemJahr,
+      })
+    );
+    pruefe(
+      'fremde Firma: abgelehnt, die Meldung nennt das andere Geraet, keine Datei',
+      ergebnis.success === false &&
+        /anderen Gerät/.test(ergebnis.error || '') &&
+        /Fremde Firma AG/.test(ergebnis.error || '') &&
+        !fs.existsSync(LIZENZ),
+      ergebnis.error
+    );
+    const { hardware_id: _ohne, ...ohneBindung } = ABO;
+    ergebnis = await frisch().activateLicense(
+      signiere(A.privateKey, { ...ohneBindung, expires_at: inEinemJahr })
+    );
+    pruefe(
+      'eine Abo-Datei ohne Bindung an ein Geraet: abgelehnt (fail-closed)',
+      ergebnis.success === false &&
+        /an kein Gerät gebunden/.test(ergebnis.error || '') &&
+        !fs.existsSync(LIZENZ),
+      ergebnis.error
+    );
+    ergebnis = await frisch().activateLicense(
+      signiere(A.privateKey, { ...ABO, customer: ' ', expires_at: inEinemJahr })
+    );
+    pruefe(
+      'eine Abo-Datei ohne Firma: abgelehnt',
+      ergebnis.success === false && /keine Firma/.test(ergebnis.error || ''),
+      ergebnis.error
+    );
+
+    // abgelaufen, in der Nachfrist
+    ergebnis = await frisch().activateLicense(
+      signiere(A.privateKey, { ...ABO, expires_at: abgelaufenVor(5) })
+    );
+    let dienst = frisch();
+    let info = await dienst.getLicenseInfo();
+    pruefe(
+      'abgelaufen vor 5 Tagen: das Geraet arbeitet weiter (Nachfrist), unbegrenzt',
+      ergebnis.success === true &&
+        info.valid === true &&
+        info.graceMode === true &&
+        info.nurLesen === false &&
+        info.features.maxApps === -1 &&
+        (await dienst.istNurLesen()) === false,
+      `valid=${info.valid}, graceMode=${info.graceMode}`
+    );
+    pruefe(
+      'und der Hinweis nennt Ablauf, Ende der Nachfrist und was danach kommt',
+      /abgelaufen/.test(info.warning || '') &&
+        /nur zum Lesen/.test(info.warning || '') &&
+        typeof info.nachfristBis === 'string' &&
+        info.daysRemaining < 0,
+      info.warning
+    );
+    // eine neue Datei in der Nachfrist verlaengert ohne Ausfall
+    ergebnis = await dienst.activateLicense(
+      signiere(A.privateKey, { ...ABO, expires_at: inEinemJahr })
+    );
+    info = await dienst.getLicenseInfo();
+    pruefe(
+      'eine neue Datei in der Nachfrist gilt sofort, ohne Neustart',
+      ergebnis.success === true && info.valid === true && info.graceMode === false,
+      `graceMode=${info.graceMode}`
+    );
+    aufraeumen();
+    fs.writeFileSync(SCHLUESSEL, A.publicKey);
+
+    // abgelaufen, Nachfrist vorbei: nur lesen
+    const alt = signiere(A.privateKey, { ...ABO, expires_at: abgelaufenVor(31) });
+    fs.writeFileSync(LIZENZ, alt);
+    dienst = frisch();
+    info = await dienst.getLicenseInfo();
+    pruefe(
+      'abgelaufen vor 31 Tagen: nur lesen, nicht community mit drei Konten',
+      info.valid === false &&
+        info.nurLesen === true &&
+        info.abgelaufen === true &&
+        info.customer === 'Muster Metallbau GmbH' &&
+        (await dienst.istNurLesen()) === true,
+      `nurLesen=${info.nurLesen}, error=${info.error}`
+    );
+    pruefe(
+      'und die Meldung sagt: ansehen und exportieren geht, anlegen und aendern nicht',
+      /nur zum Lesen/.test(info.error || '') && /exportieren/.test(info.error || ''),
+      info.error
+    );
+    ergebnis = await dienst.activateLicense(alt);
+    pruefe(
+      'eine abgelaufene Datei laesst sich nicht noch einmal einspielen',
+      ergebnis.success === false && /verlängert nichts/.test(ergebnis.error || ''),
+      ergebnis.error
+    );
+    ergebnis = await dienst.activateLicense(
+      signiere(A.privateKey, { ...ABO, expires_at: inEinemJahr })
+    );
+    pruefe(
+      'eine neue Datei hebt nur lesen sofort auf',
+      ergebnis.success === true && (await dienst.istNurLesen()) === false
+    );
+    aufraeumen();
+    dienst = frisch();
+    pruefe('ohne Lizenzdatei ist das Geraet nicht nur lesen', !(await dienst.istNurLesen()));
+  } finally {
+    net.Socket.prototype.connect = echtConnect;
+    globalThis.fetch = echtFetch;
+    delete process.env.LICENSE_MACHINE_ID_PATH;
+  }
+
+  pruefe(
+    'kein Verbindungsaufbau nach aussen in allen Abo-Faellen',
+    verbindungen === 0,
+    `${verbindungen}`
+  );
+  const quellen = [
+    DIENST,
+    path.join(WURZEL, 'apps/dashboard-backend/src/middleware/nurLesen.js'),
+  ].map(f => fs.readFileSync(f, 'utf8'));
+  pruefe(
+    'licenseService.js und nurLesen.js laden kein Netzmodul (http, https, net, dns, fetch, axios)',
+    quellen.every(
+      q =>
+        !/require\(['"](node:)?(https?|net|dns|tls|dgram|axios|node-fetch|undici)['"]\)/.test(q) &&
+        !/\bfetch\(/.test(q)
+    )
   );
   aufraeumen();
 }

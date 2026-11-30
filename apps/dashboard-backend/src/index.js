@@ -168,6 +168,12 @@ app.use(createAuditMiddleware());
 const { csrfProtection } = require('./middleware/csrf');
 app.use('/api', csrfProtection);
 
+// Nur lesen nach Ablauf der Lizenz und der Nachfrist (J63): jeder
+// schreibende Weg haelt hier an, ausser den wenigen, ohne die das Geraet nicht
+// wieder herauskaeme (`middleware/nurLesen.js`).
+const { nurLesen } = require('./middleware/nurLesen');
+app.use('/api', nurLesen());
+
 // Register all API routes (centralized in routes/index.js)
 app.use('/api', require('./routes'));
 
@@ -188,7 +194,7 @@ app.use('/intern/terminal', require('./routes/terminalTor'));
 // P3.2: OpenAI-compatible endpoints (/v1/chat/completions, /v1/embeddings,
 // /v1/models). Mounted at /v1 (parallel to /api). Uses API-key auth, not
 // session cookies, so it sits outside the CSRF middleware applied to /api.
-app.use('/v1', require('./routes/external/openaiCompat'));
+app.use('/v1', nurLesen({ ausnahmen: false }), require('./routes/external/openaiCompat'));
 
 // Health check endpoint (public, no auth required)
 // ?detail=true returns full dependency status

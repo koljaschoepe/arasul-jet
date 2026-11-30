@@ -1482,6 +1482,23 @@ dieselben Zählungen wie die Riegel und dieselbe Antwort wie
 `scripts/util/lizenz-geraet.sh status`. Die Seite **Verwaltung → Gerät → Lizenz**
 zeigt sie.
 
+**Das Abo (J63, 30.11.2026).** Eine Nutzlast mit `art: "abo"` traegt Firma
+(`customer`, Pflicht), Laufzeit (`issued_at` bis `expires_at`), `maxApps: -1`
+und `maxUsers: -1` und **muss** an ein Geraet gebunden sein (`hardware_id`);
+ohne Bindung oder fuer ein anderes Geraet (die Datei einer fremden Firma) wird
+sie mit 400 abgelehnt. `GET /api/license/info` nennt dazu `art` (`abo` oder
+`lizenz`), `issuedAt`, `nachfristBis` und `nurLesen`. Nach `expires_at` gilt
+die Lizenz `LICENSE_GRACE_PERIOD_DAYS` (30) Tage weiter (`graceMode: true`,
+`warning` mit beiden Tagen). Danach antwortet `info` mit `valid: false`,
+`nurLesen: true`, `abgelaufen: true`, Firma und Laufzeit -- und **jeder
+schreibende Weg** unter `/api` und `/v1` antwortet `403 NUR_LESEN`
+(`middleware/nurLesen.js`), ausser `/api/auth/*`, `POST /api/license/activate`,
+`POST /api/backup/sicherung`, `/api/ausweise` und `PUT /api/darstellung`. Die
+Forward-Auth der Apps (`GET /api/apps/:id/zugang`) laesst dann nur Anfragen mit
+`X-Forwarded-Method` GET, HEAD oder OPTIONS durch. Eine abgelaufene Datei
+erneut einzuspielen wird mit 400 abgelehnt ("verlängert nichts"). Kein Weg des
+Lizenzdienstes geht ins Netz.
+
 **GET /api/license/fingerprint Response:**
 
 ```json

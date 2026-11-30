@@ -64,6 +64,12 @@ person with a healthy account to the administrator.
 | `ACCOUNT_DISABLED`   | `POST /api/auth/login`: the account is deactivated (`is_active = false`).                                                                     |
 | `ORIGIN_NOT_ALLOWED` | Any route: the request's `Origin` is not one of the device's addresses (`utils/corsOrigin.js`). Technical, says nothing about the account.    |
 
+**A narrower 403 code** (since J63, 30.11.2026, `NurLesenError`).
+
+| Code        | When                                                                                                                                                                                                                                                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NUR_LESEN` | Any writing request (not GET, HEAD, OPTIONS) under `/api` or `/v1`, and any writing request to an app backend through its forward-auth, while the device is read only: its signed licence expired and the 30-day grace period is over. Exceptions: sign in and out, licence upload, backup, Ausweis, Darstellung. A new licence file lifts it at once. |
+
 **A narrower 409 code** (since J33, 28.09.2026, `GrenzeErreichtError`).
 
 | Code                     | When                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
