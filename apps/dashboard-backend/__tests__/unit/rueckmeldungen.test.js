@@ -171,6 +171,39 @@ describe('POST /api/rueckmeldungen (melden)', () => {
   });
 });
 
+describe('Rückmeldung zu Arasul selbst, von Start und Store (J60)', () => {
+  const SCHALE = {
+    app_id: 'arasul',
+    stand: 'live',
+    seite: '/workspace/store',
+    text: 'Im Store fehlt die Suche.',
+  };
+
+  test('jeder Angemeldete meldet ohne Freigabe einer App: 201, Seite des Arbeitsbereichs', async () => {
+    db.query.mockResolvedValueOnce({ rows: [{ id: '9', erstellt_am: 'jetzt' }] });
+    const res = await request(app()).post('/api/rueckmeldungen').send(SCHALE);
+    expect(res.status).toBe(201);
+    expect(db.query).toHaveBeenCalledTimes(1);
+    expect(db.query.mock.calls[0][1].slice(0, 3)).toEqual(['arasul', 'live', '/workspace/store']);
+  });
+
+  test('eine Seite unter /apps/ ist keine Seite von Arasul: 400', async () => {
+    const res = await request(app())
+      .post('/api/rueckmeldungen')
+      .send({ ...SCHALE, seite: '/apps/belege/' });
+    expect(res.status).toBe(400);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  test('Arasul hat keinen Teststand: 400', async () => {
+    const res = await request(app())
+      .post('/api/rueckmeldungen')
+      .send({ ...SCHALE, stand: 'test' });
+    expect(res.status).toBe(400);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+});
+
 describe('Lesen: die eigenen für jeden, alle nur mit dem Recht in der Werkstatt (J52)', () => {
   const nurMitRecht = [
     ['PATCH /:id', a => request(a).patch('/api/rueckmeldungen/7').send({ stand_meldung: 'neu' })],

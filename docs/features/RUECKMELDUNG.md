@@ -24,6 +24,16 @@ Grund; alle Meldungen liest nur, wer das **Recht in der Werkstatt** hat
 Keine App bekommt dafür eine Zeile Code, und keine App kann es abschalten:
 Icon, Formular und Bildschirmfoto gehören dem Rahmen, nicht der App.
 
+**Auch zu Arasul selbst** (seit 30.11.2026, J60, Klickentwurf 8): auf der
+Startseite, im Store, in Einstellungen und Verwaltung steht dasselbe Icon in
+der Glasleiste, am Handy zusätzlich „Rückmeldung geben“ im Menü. Die Meldung
+gilt dann keiner App, sondern der Schale: `app_id` ist die reservierte Kennung
+`arasul` (kein Paket darf sie tragen, `AppManifest`), `stand` immer `live`,
+`seite` die Adresse unter `/workspace` (etwa `/workspace/store`), das Foto
+zeigt die Fläche der Ansicht. Einen Zugang zu einer App braucht es dafür
+nicht; in der Werkstatt steht sie unter dem Namen „Arasul“. Eine Migration
+braucht es nicht, `rueckmeldungen.app_id` hat keinen Fremdschlüssel.
+
 ---
 
 ## Was der Mitarbeiter sieht
@@ -112,7 +122,8 @@ PNG gezeichnet (Farbe aus dem Token `--primary`) und zusätzlich als
   `anon_rueckmeldungen`).
 - **Werksreset:** die Tabelle steht bei den Inhalten, der Ordner der Bilder
   geht mit derselben Stufe.
-- Nur PNG, höchstens 6 MB; die Seite muss unter `/apps/<app_id>/` liegen.
+- Nur PNG, höchstens 6 MB; die Seite muss unter `/apps/<app_id>/` liegen,
+  bei `app_id` `arasul` unter `/workspace` (nur `live`).
 
 ## Wer was darf
 
