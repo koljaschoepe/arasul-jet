@@ -253,3 +253,51 @@ export const ALLE_SAETZE = (): Fund[] =>
 
 export const ALLE_TEXTE = (): Fund[] =>
   [...dateien(SRC), ...dateien(MARKEN), ...dateien(COCKPIT)].flatMap(sichtbareTexte);
+
+/**
+ * Die Fehlertexte der gespielten Antworten der Demo (J55, M7): jede deutsche
+ * Zeichenkette, die `fehler(status, code, text)` oder die Prüfung der
+ * Stammsätze (`stammFelder`) zurückgibt. Sie erscheinen in Meldungen; im
+ * Englischen müssen sie englisch sein. Texte, die der Aufruf selbst nach
+ * `sprache` wählt (`sprache === 'en' ? … : …`), sind schon zweisprachig.
+ */
+export const DEMO_ORDNER = join(SRC, '..', 'demo');
+
+export const DEMO_FEHLERTEXTE = (): Fund[] => {
+  const aus: Fund[] = [];
+  for (const name of ['antworten.ts', 'verwaltung.ts', 'betrieb.ts', 'antwortform.ts']) {
+    const pfad = join(DEMO_ORDNER, name);
+    const quelle = ts.createSourceFile(
+      pfad,
+      readFileSync(pfad, 'utf8'),
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TS
+    );
+    const nimm = (n: ts.Node) => {
+      if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
+        aus.push({
+          datei: pfad,
+          zeile: quelle.getLineAndCharacterOfPosition(n.getStart()).line + 1,
+          text: n.text,
+        });
+      }
+    };
+    const besuche = (n: ts.Node, inPruefung: boolean) => {
+      if (
+        ts.isCallExpression(n) &&
+        ts.isIdentifier(n.expression) &&
+        n.expression.text === 'fehler' &&
+        n.arguments[2]
+      ) {
+        nimm(n.arguments[2]);
+      }
+      const jetztPruefung =
+        inPruefung || (ts.isFunctionDeclaration(n) && n.name?.text === 'stammFelder');
+      if (jetztPruefung && ts.isReturnStatement(n) && n.expression) nimm(n.expression);
+      ts.forEachChild(n, k => besuche(k, jetztPruefung));
+    };
+    besuche(quelle, false);
+  }
+  return aus;
+};

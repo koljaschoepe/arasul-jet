@@ -99,6 +99,16 @@ Sie passen damit auch zu einem eben angelegten oder geänderten Eintrag.
 Jeder Vorgang hat dazu sein Haupt-PDF unter `eintraege/<id>/pdf` (Angebot,
 Lieferschein, Wartungs- und Prüfprotokoll, Antrag).
 
+**Die Startseite der Mitarbeiterin** zeigt nur, was ihr freigegeben ist
+(J55): `uebersicht.tsx` fragt `/api/apps/meine` und lädt, rechnet und zeigt nur
+diese Apps. Kennzahlen, Schnellzugriffe, beide Diagramme, die Wochentabelle,
+„Heute steht an“ und „Zuletzt geändert“ kommen aus freigegebenen Apps; fremde
+Apps tauchen nirgends als Zahl oder Eintrag auf. Die Rechte im Konto (Verwaltung,
+Werkstatt) wirken: `rechteVon` liest das Konto der Sicht, das eigene Konto der
+Admin-Sicht lässt sich nicht herabsetzen. Die Fehlertexte der gespielten
+Antworten (`fehler(…)`) stehen im Wörterbuch; `npm run sprache:pruefen` liest
+sie aus den Quellen der Demo und schlägt bei einem ohne englische Fassung fehl.
+
 **Die Startseite** ist die des Produkts (Gruß, „Für Sie" mit den Freigaben,
 eine Kachel je App). Die Demo setzt zwei Teile dazu (`uebersicht.tsx`): unter
 den Gruß Firma, Datum, Schnellzugriffe und sechs Kennzahlen über alle Apps mit
@@ -153,8 +163,8 @@ kein Schalter in `src/`, kein Zweig im Code.
 | `kapsel.ts`, `kapsel.css`            | Die Demo-Zeile in der Kapsel und die Gestalt des Wegs; Farben nur aus Tokens                                                                                                                                                                                                                                      |
 | `uebersicht.tsx`, `uebersicht.css`   | Die Übersicht des Betriebs auf der Startseite                                                                                                                                                                                                                                                                     |
 | `fuehrung.ts`                        | Der geführte Weg                                                                                                                                                                                                                                                                                                  |
-| `verwaltung.ts`, `betrieb.ts`        | Die Verwaltung (J55): Personen, Freigaben je App, Apps, Sichtwechsel (`PUT /api/demo/sicht`); der Betrieb (System, Modelle, Läufe, Firmenordner, Sicherung, Lizenz) mit erfundenen Zahlen                                                                                                                  |
-| `antwortform.ts`                     | `ok`, `fehler`, `jetzt`: die Formen einer gespielten Antwort                                                                                                                                                                                                                                                       |
+| `verwaltung.ts`, `betrieb.ts`        | Die Verwaltung (J55): Personen, Freigaben je App, Apps, Sichtwechsel (`PUT /api/demo/sicht`); der Betrieb (System, Modelle, Läufe, Firmenordner, Sicherung, Lizenz) mit erfundenen Zahlen                                                                                                                         |
+| `antwortform.ts`                     | `ok`, `fehler`, `jetzt`: die Formen einer gespielten Antwort                                                                                                                                                                                                                                                      |
 | `suche.ts`                           | Die Suchroute der Apps (J58): Treffer aus dem Bestand, dieselbe Form wie am Gerät                                                                                                                                                                                                                                 |
 | `../src/lib/sprache/`                | Die Sprachschicht des Produkts (J62), von der Demo mitbenutzt: `sprache.ts` (Wahl, Browser), `uebersetzen.ts` und `woerterbuch.ts` (Englisch über dem DOM, in Shell und Werkstatt)                                                                                                                                |
 | `apps/`                              | Die fünf Fach-Apps und die Stammdaten: `fachapp.tsx` (die gemeinsame Form mit Reitern, Auswahl, Einzelansicht), `auswertung.tsx`, `kalender.tsx`, `druck.tsx`, je App eine Beschreibung ihrer Fachlichkeit, `stammdaten.tsx`; gebaut wie eine App aus dem Kit (React und `@marken` zur Laufzeit von `/marken/6/`) |
