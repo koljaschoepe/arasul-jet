@@ -10,8 +10,12 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
+  Anhaenge,
   AppIcon,
   Board,
+  Datensatzkopf,
+  Kennzahlzeile,
+  Notizen,
   type BoardKarte,
   Dock,
   DockEintrag,
@@ -78,7 +82,8 @@ function Buehne({
 const STUFEN = [
   { id: 'entwurf', titel: 'Entwurf' },
   { id: 'offen', titel: 'Offen' },
-  { id: 'frei', titel: 'Freigabe', blass: true },
+  { id: 'frei', titel: 'Freigabe' },
+  { id: 'ab', titel: 'Abgelehnt', aus: true },
 ];
 const KARTEN_START: BoardKarte[] = [
   { id: 'a1', stufe: 'entwurf', titel: 'Hallendach Süd', nummer: 'A-2026-101' },
@@ -92,10 +97,34 @@ function BoardBeispiel() {
     <Board
       stufen={STUFEN}
       karten={karten}
+      // Wer nicht prüft, kommt nicht hinter die Freigabe.
+      darfNach={(karte, stufe) => !(stufe.id === 'frei' && karte.stufe === 'entwurf')}
       beiVerschieben={(karte, stufe) =>
         setKarten(k => k.map(x => (x.id === karte.id ? { ...x, stufe: stufe.id } : x)))
       }
     />
+  );
+}
+
+function NotizenBeispiel() {
+  const [notizen, setNotizen] = useState([
+    {
+      id: '1',
+      wer: 'Lea Brandt',
+      wann: 'gestern',
+      text: 'Maße stimmen, @Jonas Kerschner bitte freigeben.',
+    },
+  ]);
+  return (
+    <div className="w-full max-w-md">
+      <Notizen
+        notizen={notizen}
+        personen={['Lea Brandt', 'Jonas Kerschner', 'Mira Albers']}
+        beiSenden={text =>
+          setNotizen(n => [...n, { id: String(n.length + 1), wer: 'Sie', wann: 'jetzt', text }])
+        }
+      />
+    </div>
   );
 }
 
@@ -456,6 +485,56 @@ export function SchaustueckeFassung6() {
         <div className="w-full max-w-md">
           <Stufenleiste stufen={['Entwurf', 'Offen', 'Freigabe', 'Fertig']} aktuell={1} />
         </div>
+      </Schaustueck>
+
+      <Schaustueck
+        name="Kennzahlzeile"
+        satz="Kennzahlen einer Fach-App als eine schmale Zeile über dem Board."
+      >
+        <Kennzahlzeile
+          eintraege={[
+            { zahl: 12, text: 'offen' },
+            { zahl: 3, text: 'diese Woche' },
+            { zahl: 1, text: 'überfällig', warnung: true },
+          ]}
+        />
+      </Schaustueck>
+
+      <Schaustueck
+        name="Datensatzkopf"
+        satz="Nummer, Titel, Stufenleiste und genau eine Hauptaktion."
+      >
+        <div className="w-full max-w-md">
+          <Datensatzkopf
+            nummer="AN-26-1042 · Stadtwerke Kerschbach"
+            titel="Außentreppe verzinkt, 14 Stufen"
+            stufen={['Entwurf', 'Zur Freigabe', 'Freigegeben', 'Versendet']}
+            aktuell={1}
+            haupt={<Hauptkapsel>Freigeben</Hauptkapsel>}
+            werkzeuge={
+              <>
+                <IconKnopf symbol="bearbeiten" hinweis="Bearbeiten" art="flach" />
+                <IconKnopf symbol="loeschen" hinweis="Löschen" art="flach" />
+              </>
+            }
+          />
+        </div>
+      </Schaustueck>
+
+      <Schaustueck name="Anhaenge" satz="Fotos und Dateien als Raster, Kamera am Handy.">
+        <div className="w-full max-w-md">
+          <Anhaenge
+            anhaenge={[
+              { id: 'a', name: 'Aufmaß.pdf', art: 'pdf', unterzeile: 'Lea Brandt · gestern' },
+              { id: 'b', name: 'Treppe Nord.jpg', art: 'bild' },
+            ]}
+            beiHinzufuegen={() => undefined}
+          />
+        </div>
+      </Schaustueck>
+
+      <Schaustueck name="Notizen" satz="Notizen mit @, die erwähnten Namen in Blau, kein Verlauf.">
+        <NotizenBeispiel />
       </Schaustueck>
 
       <Schaustueck name="Reiter" satz="Daten, Anhänge, Notizen: eine Linie gleitet zum gewählten.">

@@ -8,14 +8,17 @@ import { useState } from 'react';
 import {
   AppIcon,
   Board,
+  Datensatzkopf,
   Dock,
   DockEintrag,
   Ebene,
   Hauptkapsel,
   IconKnopf,
+  Kennzahlzeile,
   LINIEN_NAMEN,
   Linie,
   Meldung,
+  Notizen,
   Popup,
   PopupEintrag,
   PopupGruppe,
@@ -231,8 +234,11 @@ const KARTEN = [{ id: 'a1', stufe: 'entwurf', titel: 'Hallendach', nummer: 'A-10
 describe('Board', () => {
   it('zeigt jede Stufe mit Zaehler und leert sie mit einem Wort', () => {
     render(<Board stufen={STUFEN} karten={KARTEN} beiVerschieben={() => undefined} />);
-    expect(screen.getByRole('region', { name: 'Entwurf' })).toHaveTextContent('1');
-    expect(screen.getByRole('region', { name: 'Freigabe' })).toHaveAttribute('data-blass', 'true');
+    expect(screen.getByRole('region', { name: /^Entwurf,/ })).toHaveTextContent('1');
+    expect(screen.getByRole('region', { name: /^Freigabe,/ })).toHaveAttribute(
+      'data-blass',
+      'true'
+    );
     expect(screen.getAllByText('Leer')).toHaveLength(2);
   });
 
@@ -259,7 +265,7 @@ describe('Board', () => {
     const weg = vi.fn();
     const auf = vi.fn();
     render(<Board stufen={STUFEN} karten={KARTEN} beiVerschieben={weg} beiOeffnen={auf} />);
-    const ziel = screen.getByRole('region', { name: 'Offen' });
+    const ziel = screen.getByRole('region', { name: /^Offen,/ });
     document.elementFromPoint = vi.fn(() => ziel);
     const karte = screen.getByRole('button', { name: /Hallendach/ });
     fireEvent.pointerDown(karte, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse' });
@@ -275,7 +281,7 @@ describe('Board', () => {
     try {
       const weg = vi.fn();
       render(<Board stufen={STUFEN} karten={KARTEN} beiVerschieben={weg} />);
-      const ziel = screen.getByRole('region', { name: 'Offen' });
+      const ziel = screen.getByRole('region', { name: /^Offen,/ });
       document.elementFromPoint = vi.fn(() => ziel);
       const karte = screen.getByRole('button', { name: /Hallendach/ });
       // Zu frueh bewegt: die Seite rollt, nichts wird gezogen.
@@ -314,6 +320,95 @@ describe('Board', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('nimmt in einer Stufe, die darfNach verneint, nichts an und zeigt sie blass', () => {
+    const weg = vi.fn();
+    render(
+      <Board
+        stufen={STUFEN}
+        karten={KARTEN}
+        beiVerschieben={weg}
+        darfNach={(_k, s) => s.id !== 'offen'}
+      />
+    );
+    const ziel = screen.getByRole('region', { name: /^Offen,/ });
+    document.elementFromPoint = vi.fn(() => ziel);
+    const karte = screen.getByRole('button', { name: /Hallendach/ });
+    fireEvent.pointerDown(karte, { clientX: 10, clientY: 10, pointerId: 4, pointerType: 'mouse' });
+    fireEvent.pointerMove(karte, { clientX: 200, clientY: 20, pointerId: 4, pointerType: 'mouse' });
+    expect(ziel).toHaveAttribute('data-blass', 'true');
+    expect(ziel).not.toHaveAttribute('data-ziel');
+    fireEvent.pointerUp(karte, { clientX: 200, clientY: 20, pointerId: 4, pointerType: 'mouse' });
+    expect(weg).not.toHaveBeenCalled();
+    // Mit der Tastatur springt die Karte ueber die gesperrte und die blasse hinweg: nirgends hin.
+    fireEvent.keyDown(karte, { key: 'ArrowRight', altKey: true });
+    expect(weg).not.toHaveBeenCalled();
+  });
+
+  it('zaehlt ausgelassene Karten mit und zeigt einen Knopf dafuer', async () => {
+    const mehr = vi.fn();
+    render(
+      <Board
+        stufen={[{ id: 'entwurf', titel: 'Entwurf', mehr: 4 }]}
+        karten={KARTEN}
+        beiVerschieben={() => undefined}
+        beiMehr={mehr}
+      />
+    );
+    expect(screen.getByRole('region', { name: 'Entwurf, 5' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '4 weitere' }));
+    expect(mehr).toHaveBeenCalled();
+  });
+});
+
+describe('Fach-App: Kennzahlzeile, Datensatzkopf, Notizen', () => {
+  it('schreibt Kennzahlen in eine Zeile und markiert eine Warnung', () => {
+    const { container } = render(
+      <Kennzahlzeile
+        eintraege={[
+          { zahl: 3, text: 'offen' },
+          { zahl: 1, text: 'überfällig', warnung: true },
+        ]}
+      />
+    );
+    expect(container.querySelector('.ara-kz')).toHaveTextContent('3offen1überfällig');
+    expect(container.querySelector('[data-warnung]')).toHaveTextContent('überfällig');
+  });
+
+  it('zeigt im Kopf Nummer, Titel, Stufe und die eine Hauptaktion', () => {
+    render(
+      <Datensatzkopf
+        nummer="AN-26-1001"
+        titel="Außentreppe"
+        stufen={['Entwurf', 'Versendet']}
+        aktuell={-1}
+        aus="Abgelehnt"
+        haupt={<button type="button">Versenden</button>}
+      />
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Außentreppe' })).toBeInTheDocument();
+    expect(screen.getByText('Abgelehnt')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Versenden' })).toBeInTheDocument();
+  });
+
+  it('setzt mit @ einen Namen ein und sendet die Notiz', async () => {
+    const senden = vi.fn();
+    render(
+      <Notizen
+        notizen={[{ id: '1', wer: 'Jonas', wann: 'heute', text: 'Bitte @Lea Brandt prüfen' }]}
+        personen={['Lea Brandt', 'Jonas Kerschner']}
+        beiSenden={senden}
+      />
+    );
+    expect(screen.getByText('@Lea Brandt')).toHaveClass('ara-notizen__erw');
+    const feld = screen.getByRole('combobox');
+    await userEvent.type(feld, 'Hallo @jo');
+    expect(screen.getByRole('option', { name: 'Jonas Kerschner' })).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    expect(feld).toHaveValue('Hallo @Jonas Kerschner ');
+    await userEvent.keyboard('{Enter}');
+    expect(senden).toHaveBeenCalledWith('Hallo @Jonas Kerschner');
   });
 });
 
