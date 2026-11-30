@@ -593,6 +593,26 @@ bei 60 s. Und weil Traefik diese Datei nur beim Start liest, startet der Deploy
 `reverse-proxy` neu, sobald sie sich ändert — `up -d` allein sieht eine
 geänderte eingehängte Datei nicht.
 
+### Das Protokoll ohne Rauschen (M7, 30.11.2026)
+
+Der Proxy von OpenCloud fragt bei jeder Anfrage mit Basic-Kopf zuerst die
+Anmeldung mit Name und Passwort und danach das App-Token; die Reihenfolge ist im
+Code fest, einen Schalter gibt es nicht. Der Abgleich vom Mac meldet sich mit
+einem App-Token an, also scheiterte der erste Schritt bei jeder Anfrage und
+schrieb `failed to authenticate request` (dazu `invalid credentials` vom
+Verzeichnisdienst), und danach gelang die Anfrage. Gemessen am 30.11.2026: gut
+4.400 Zeilen je Stunde, in sechs Stunden rund 18.600, darin ginge ein echter
+Angriff unter.
+
+`config/firmenordner/log-filter.awk` steht im Container zwischen
+`opencloud server` und dem Docker-Log. Er hält die Fehlerzeile des Basic-Schritts
+zurück, bis die Zugriffszeile des Proxys (dafür läuft nur der Proxy auf `info`)
+den Ausgang nennt: bei `401` war es eine falsche Anmeldung, die Zeile erscheint
+unverändert; sonst hat das App-Token gegriffen, und sie entfällt. Entfallen auch
+die Zugriffszeilen des Proxys und `invalid credentials` des Verzeichnisdienstes
+(dieselbe Tatsache steht in der Zeile des Proxys). Alles andere geht unverändert
+durch. Die Protokollierung ist nicht abgeschaltet.
+
 ### Der Fehler vom 22.09.2026, und warum er so schwer zu lesen war
 
 Ein Raum mit 6.076 Dateien antwortete `500 grpc error`, im Log stand

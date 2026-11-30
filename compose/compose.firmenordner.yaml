@@ -83,7 +83,7 @@ services:
       # -- und zwei Orte fuer ein Geheimnis laufen auseinander. Die vier Zeichen
       # `$$(` sind Absicht: `$$` ist in Compose das entwertete Dollarzeichen,
       # die Shell im Container sieht `$(`.
-      - 'set -e; [ -s /run/secrets/firmenordner_admin_password ] || { echo "config/secrets/firmenordner_admin_password fehlt oder ist leer -- ohne sie hat dieser Dienst kein Administratorkonto und Arasul keinen Weg hinein. Siehe docs/features/FIRMENORDNER.md."; exit 1; }; export IDM_ADMIN_PASSWORD="$$(cat /run/secrets/firmenordner_admin_password)"; opencloud init || true; exec opencloud server'
+      - 'set -e; [ -s /run/secrets/firmenordner_admin_password ] || { echo "config/secrets/firmenordner_admin_password fehlt oder ist leer -- ohne sie hat dieser Dienst kein Administratorkonto und Arasul keinen Weg hinein. Siehe docs/features/FIRMENORDNER.md."; exit 1; }; export IDM_ADMIN_PASSWORD="$$(cat /run/secrets/firmenordner_admin_password)"; opencloud init || true; mkfifo /tmp/oclog; awk -f /etc/log-filter.awk < /tmp/oclog & exec opencloud server > /tmp/oclog 2>&1'
     environment:
       # ----- Wer der Dienst nach aussen ist ---------------------------------
       # Die Adresse MUSS `https://` sein und die sein, die der Browser sieht:
@@ -107,6 +107,14 @@ services:
       # nicht herein.
       PROXY_ENABLE_BASIC_AUTH: 'true'
       OC_LOG_LEVEL: ${FIRMENORDNER_LOG_LEVEL:-warn}
+      # NUR DER PROXY LAEUFT AUF `info`, und das ist Absicht (M7, 30.11.2026):
+      # der Proxy fragt bei jeder Anfrage mit Basic-Kopf erst die Anmeldung mit
+      # Passwort und dann das App-Token, und der erste Schritt schreibt bei
+      # jedem App-Token eine Fehlerzeile. `config/firmenordner/log-filter.awk`
+      # haelt diese Zeile zurueck, bis die Zugriffszeile des Proxys (nur auf
+      # `info`) den Ausgang nennt, und gibt sie nur bei 401 aus. Warum, und
+      # was entfaellt, steht im Kopf der Filterdatei.
+      PROXY_LOG_LEVEL: info
       OC_LOG_COLOR: 'false'
 
       # ----- Die Ablage: echte Dateien --------------------------------------
@@ -168,6 +176,8 @@ services:
       # dieses einen Dienstes wird sie nur gebraucht, wenn er auch laeuft.
       # Dieselbe Datei liest das Backend (`compose.secrets.yaml`).
       - ${SECRETS_PFAD:-../config/secrets}/firmenordner_admin_password:/run/secrets/firmenordner_admin_password:ro
+      # Der Log-Filter, siehe `PROXY_LOG_LEVEL` oben.
+      - ../config/firmenordner/log-filter.awk:/etc/log-filter.awk:ro
     healthcheck:
       # `/readyz` AUF DEM DEBUG-PORT, und nicht `opencloud health`: diesen
       # Unterbefehl gibt es nicht (am 22.09.2026 am Orin gemessen, der
