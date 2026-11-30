@@ -68,15 +68,16 @@ const def: AppDef = {
       ),
     },
     {
-      key: 'betrag',
-      titel: t('Betrag netto in Euro', 'Net amount in euros'),
-      art: 'zahl',
+      key: 'positionen',
+      titel: t('Positionen', 'Line items'),
+      art: 'positionen',
       pflicht: true,
-      min: 100,
-      hinweis: t(
-        `Ab ${euro(FREIGABE_AB)} geht das Angebot zur Freigabe.`,
-        `From ${euro(FREIGABE_AB)} the quote goes for approval.`
-      ),
+    },
+    {
+      key: 'betrag',
+      titel: t('Betrag netto', 'Net amount'),
+      art: 'zahl',
+      nurAnzeige: true,
       anzeigen: w => <Mono>{euro(Number(w))}</Mono>,
     },
     ...(mitRabatt(ctx)
@@ -117,7 +118,11 @@ const def: AppDef = {
     },
     {
       key: 'gueltig',
-      titel: t('Gültig bis', 'Valid until'),
+      titel: t('Fällig bis (Gültigkeit)', 'Due by (valid until)'),
+      hinweis: t(
+        `Ab ${euro(FREIGABE_AB)} geht das Angebot zur Freigabe.`,
+        `From ${euro(FREIGABE_AB)} the quote goes for approval.`
+      ),
       art: 'datum',
       pflicht: true,
       anzeigen: w => `${datum(w)} (${relativTag(w)})`,

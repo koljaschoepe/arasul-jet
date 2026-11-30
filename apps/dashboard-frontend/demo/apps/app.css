@@ -823,3 +823,76 @@
     min-height: 44px;
   }
 }
+
+/* Positionen (J61): im Formular Zeilen mit Menge und Preis, im Datensatz eine Tabelle. */
+.fa-pos {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+.fa-pos legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.fa-pos-zeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 88px 44px;
+  gap: 8px;
+  align-items: center;
+}
+.fa-pos-weg {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.fa-pos-fuss {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+.fa-pos-summe {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .fa-pos-zeile {
+    grid-template-columns: minmax(0, 1fr) 56px 76px 44px;
+  }
+}
+.fa-pos-tabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.fa-pos-tabelle th,
+.fa-pos-tabelle td {
+  padding: 10px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+.fa-pos-tabelle th:first-child,
+.fa-pos-tabelle td:first-child {
+  text-align: left;
+}
+.fa-pos-tabelle thead th {
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.fa-pos-tabelle tfoot th {
+  text-align: left;
+}
+.fa-pos-tabelle tfoot td {
+  font-weight: 600;
+}
