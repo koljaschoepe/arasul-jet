@@ -153,6 +153,8 @@ export function Lizenz() {
   // Nach der Nachfrist steht das Gerät nur zum Lesen bereit (J63). Firma und
   // Laufzeit der abgelaufenen Datei bleiben sichtbar: der Admin soll sehen,
   // was abgelaufen ist.
+  // Die Grenzen nennt das Gerät dann aus community (3), und „7 von 3" wäre
+  // falsch: im Zustand nur lesen kommt ohnehin niemand hinzu.
   const nurLesen = data?.nurLesen === true;
   const zeigtLaufzeit = data && (data.valid || nurLesen);
   // Eine Datei liegt, besteht aber nicht (anderes Gerät, falsche Signatur):
@@ -196,9 +198,17 @@ export function Lizenz() {
               />
               <Kennzahl
                 beschriftung="Personen"
-                wert={<span data-testid="lizenz-konten">{belegt(n.konten)}</span>}
+                wert={
+                  <span data-testid="lizenz-konten">
+                    {nurLesen ? `${n.konten.belegt}` : belegt(n.konten)}
+                  </span>
+                }
                 fussnote={
-                  n.konten.grenze === -1 ? 'genutzt, unbegrenzt erlaubt' : 'genutzt von erlaubt'
+                  nurLesen
+                    ? 'genutzt, nur lesen'
+                    : n.konten.grenze === -1
+                      ? 'genutzt, unbegrenzt erlaubt'
+                      : 'genutzt von erlaubt'
                 }
               />
               <Kennzahl
@@ -246,9 +256,16 @@ export function Lizenz() {
               <CollapsibleContent>
                 <div className="mt-2 flex flex-col gap-3">
                   <p className="text-sm text-muted-foreground">
-                    Apps: <span data-testid="lizenz-apps">{belegt(n.apps)}</span>
-                    {n.apps.grenze === -1 ? ', unbegrenzt erlaubt' : ' genutzt von erlaubt'}. Test
-                    und Live zählen zusammen.
+                    Apps:{' '}
+                    <span data-testid="lizenz-apps">
+                      {nurLesen ? `${n.apps.belegt}` : belegt(n.apps)}
+                    </span>
+                    {nurLesen
+                      ? ', nur lesen'
+                      : n.apps.grenze === -1
+                        ? ', unbegrenzt erlaubt'
+                        : ' genutzt von erlaubt'}
+                    . Test und Live zählen zusammen.
                   </p>
                   <p className="text-sm text-muted-foreground">
                     Der Fingerabdruck kennzeichnet dieses Gerät. Wer eine Lizenz an das Gerät

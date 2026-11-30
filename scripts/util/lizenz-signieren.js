@@ -37,6 +37,7 @@
  *   node scripts/util/lizenz-signieren.js --kunde "Muster GmbH" \
  *     --stufe professional [--max-apps 5] [--max-konten 10] --tage 365 \
  *     [--geraet <hardwareFingerprint>] [--aus lizenz.key]
+ *   Nur fuer Abnahmen: `--abgelaufen-seit <tage>` (eine schon abgelaufene Datei).
  *
  * Ohne `--aus` steht die Lizenz auf STDOUT (eine Zeile), alles andere auf
  * STDERR -- so laesst sie sich direkt in eine Variable lesen.
@@ -94,6 +95,9 @@ function argumente(argv) {
         break;
       case '--abo':
         a.abo = true;
+        break;
+      case '--abgelaufen-seit':
+        a.abgelaufenSeit = wert();
         break;
       case '--geraet':
         a.geraet = wert();
@@ -161,6 +165,16 @@ function argumente(argv) {
     if (a.bisDatum <= new Date()) {
       abbruch(`--bis ${a.bis} liegt nicht in der Zukunft`);
     }
+  }
+  // NUR FUER ABNAHMEN (`scripts/test/abo-lizenz-abnahme.sh`): eine Datei,
+  // die schon seit N Tagen abgelaufen ist, um Nachfrist und nur lesen am
+  // echten Geraet zu messen. Sie schaltet nichts frei, was nicht ohnehin galt.
+  if (a.abgelaufenSeit !== undefined) {
+    const n = Number(a.abgelaufenSeit);
+    if (!Number.isInteger(n) || n < 1 || a.bis !== undefined) {
+      abbruch('--abgelaufen-seit: eine ganze Zahl ab 1, und nicht zusammen mit --bis');
+    }
+    a.bisDatum = new Date(Date.now() - n * 86400_000);
   }
   const tage = Number(a.tage);
   if (!Number.isInteger(tage) || tage < 1) {
@@ -243,11 +257,12 @@ function main() {
   const a = argumente(process.argv.slice(2));
   const jetzt = new Date();
   const ende = a.bisDatum || new Date(jetzt.getTime() + a.tage * 86400_000);
+  const beginn = ende < jetzt ? new Date(ende.getTime() - a.tage * 86400_000) : jetzt;
   const nutzlast = {
     ...(a.abo ? { art: 'abo' } : {}),
     customer: a.kunde,
     tier: a.stufe,
-    issued_at: jetzt.toISOString(),
+    issued_at: beginn.toISOString(),
     expires_at: ende.toISOString(),
   };
   if (a.abo) {

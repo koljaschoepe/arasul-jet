@@ -711,6 +711,24 @@ async function abo(A, B, werkzeug) {
         info.daysRemaining < 0,
       info.warning
     );
+    lauf = werkzeug([
+      '--abo',
+      '--kunde',
+      'Muster Metallbau GmbH',
+      '--geraet',
+      geraet,
+      '--abgelaufen-seit',
+      '5',
+    ]);
+    const ausWerkzeugAbgelaufen = await frisch()._pruefeLizenz(lauf.stdout.trim());
+    pruefe(
+      'Das Werkzeug stellt fuer Abnahmen eine seit 5 Tagen abgelaufene Datei aus (Nachfrist)',
+      lauf.status === 0 &&
+        ausWerkzeugAbgelaufen.graceMode === true &&
+        ausWerkzeugAbgelaufen.daysRemaining <= -5 &&
+        ausWerkzeugAbgelaufen.daysRemaining >= -6,
+      lauf.stderr.trim()
+    );
     // eine neue Datei in der Nachfrist verlaengert ohne Ausfall
     ergebnis = await dienst.activateLicense(
       signiere(A.privateKey, { ...ABO, expires_at: inEinemJahr })

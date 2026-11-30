@@ -785,6 +785,8 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Laufzeit ab': 'Term from',
   Abo: 'Subscription',
   'Nur lesen': 'Read only',
+  'genutzt, nur lesen': 'in use, read only',
+  ', nur lesen': ', read only',
   'Datei wählen': 'Choose file',
   'Diese Datei ist keine Lizenzdatei: sie ist zu groß.':
     'This is not a licence file: it is too large.',
