@@ -174,7 +174,10 @@ function useLebendeApps(ansicht: Ansicht): LebendeApp[] {
     const neu = { appId: ansicht.appId, stand: ansicht.stand ?? 'live' };
     const alt = liste.find(a => appSchluessel(a) === appSchluessel(neu));
     const vorgang = ansicht.vorgang ?? alt?.vorgang;
-    const ziel = ansicht.ziel ?? alt?.ziel;
+    // Ein Ziel gilt für das eine Öffnen (`?neu=1` aus dem Plus, ein Treffer
+    // der Suche): kommt ein Vorgang, erbt er es nicht, sonst stünde danach
+    // wieder das Formular „Neu“ offen.
+    const ziel = ansicht.ziel ?? (ansicht.vorgang ? undefined : alt?.ziel);
     if (!alt || liste[0] !== alt || alt.vorgang !== vorgang || alt.ziel !== ziel) {
       setListe(
         [
