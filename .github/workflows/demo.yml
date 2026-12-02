@@ -5,7 +5,7 @@
 # Vercel-Projekt `arasul-demo` (Team `arasuls-projects`, Hobby-Tarif). Danach
 # fragt er die Adresse einmal ab: steht dort nicht die Demo, ist er rot.
 #
-# Was nur von Hand geht (docs/features/DEMO.md, „Ausliefern"): das Geheimnis
+# Voraussetzung (docs/features/DEMO.md, „Ausliefern"): das Geheimnis
 # `VERCEL_TOKEN` im Repo. Fehlt es, baut der Lauf trotzdem und endet ROT mit
 # klarer Meldung (J55): grün hieße „ausgeliefert", und die Demo bliebe still
 # auf altem Stand. Das Gerät berührt dieser Lauf nie.
@@ -53,10 +53,18 @@ jobs:
 
       - name: Ausliefern
         if: env.VERCEL_TOKEN != ''
-        working-directory: apps/dashboard-frontend/dist-demo
-        # Die Verknüpfung zu arasul-demo liegt als .vercel/project.json im Bau.
+        # Aus einer Kopie außerhalb des Repos: dort liegt weder .git noch
+        # package.json, Vercel lädt nur die statischen Dateien hoch und baut
+        # nichts. Das Projekt kommt aus den zwei IDs, nicht aus .vercel/.
+        env:
+          VERCEL_ORG_ID: team_yPTWEB2NeJKTTWBTrz3JxxR1
+          VERCEL_PROJECT_ID: prj_RAyF3ag51Trbskt0udzO79u0Ylln
         run: |
-          npx --yes vercel@54 deploy --prod --yes --scope arasuls-projects --token "$VERCEL_TOKEN"
+          rm -rf "$RUNNER_TEMP/demo"
+          cp -R apps/dashboard-frontend/dist-demo "$RUNNER_TEMP/demo"
+          rm -rf "$RUNNER_TEMP/demo/.vercel" "$RUNNER_TEMP/demo/package.json"
+          cd "$RUNNER_TEMP/demo"
+          npx --yes vercel@54 deploy --prod --yes --token "$VERCEL_TOKEN" | tee "$RUNNER_TEMP/deploy.log"
 
       - name: Ohne Token nicht ausgeliefert
         if: env.VERCEL_TOKEN == ''

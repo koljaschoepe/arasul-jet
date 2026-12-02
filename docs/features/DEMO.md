@@ -223,22 +223,31 @@ unter `demo/` laufen mit Vitest.
 **Aus der CI** (seit J51): `.github/workflows/demo.yml` baut nach jedem Merge
 auf `main`, der Frontend, Werkstatt oder Bibliothek ändert (oder von Hand mit
 `workflow_dispatch`), und legt `dist-demo/` als Produktion auf
-`arasul-demo`. Danach fragt er die Adresse einmal ab. Dafür braucht das Repo
-das Geheimnis `VERCEL_TOKEN` (ein Token des Teams `arasuls-projects`, unter
-vercel.com › Account Settings › Tokens, im Repo unter Settings › Secrets ›
-Actions; setzen kann es nur der Inhaber). Fehlt es oder scheitert die
-Auslieferung, endet der Lauf **rot** mit der Meldung „Demo nicht
-ausgeliefert", nie grün: `auftrag.py befunde` zählt einen roten letzten Lauf
-wie einen roten Deploy. Die Verknüpfung zu `arasul-demo` bringt der Bau selbst
-mit (`dist-demo/.vercel/project.json`), ein `vercel link` ist nicht nötig.
+`arasul-demo`. Danach fragt er die Adresse einmal ab („Steht die Demo?“).
+Das Repo hat dafür das Geheimnis `VERCEL_TOKEN` (Team-Token des Teams
+`arasuls-projects`, gesetzt am 02.12.2026, gültig bis 02.12.2027; erneuern
+unter vercel.com › Account Settings › Tokens und im Repo unter Settings ›
+Secrets › Actions, setzen kann es nur der Inhaber). Der Lauf liefert aus einer
+Kopie von `dist-demo/` außerhalb des Repos aus (`$RUNNER_TEMP/demo`, ohne
+`.vercel/` und ohne `package.json`, also ohne Fernbau) und nennt das Projekt
+über `VERCEL_ORG_ID` und `VERCEL_PROJECT_ID`; so entsteht in Vercel kein
+zweites Projekt. Fehlt das Geheimnis oder scheitert die Auslieferung, endet
+der Lauf **rot** mit „Demo nicht ausgeliefert“, nie grün: `auftrag.py befunde`
+zählt einen roten letzten Lauf wie einen roten Deploy. **Ein Handgriff ist
+nach dem Merge nicht nötig.**
 
-**Von Hand**, solange das Geheimnis fehlt:
+**Von Hand** nur, wenn die CI ausfällt oder das Token abgelaufen ist; immer aus
+einer Kopie, nie aus `dist-demo/` selbst (der Bau löscht dort `.vercel/`, und
+ein Deploy ohne Verknüpfung legt still ein Fremdprojekt `dist-demo` an):
 
 ```bash
 cd apps/dashboard-frontend
 npm run demo:bauen
-cd dist-demo
-vercel deploy --prod --yes --scope arasuls-projects
+rm -rf /tmp/demo && cp -R dist-demo /tmp/demo && rm -rf /tmp/demo/.vercel
+cd /tmp/demo
+VERCEL_ORG_ID=team_yPTWEB2NeJKTTWBTrz3JxxR1 \
+VERCEL_PROJECT_ID=prj_RAyF3ag51Trbskt0udzO79u0Ylln \
+vercel deploy --prod --yes
 ```
 
 `dist-demo/vercel.json` bringt die Umschreibung von `/workspace/…` auf
