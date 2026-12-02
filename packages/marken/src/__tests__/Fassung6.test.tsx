@@ -175,6 +175,35 @@ describe('Popup', () => {
     expect(screen.getByText('Nichts gefunden.')).toBeInTheDocument();
   });
 
+  it('Enter wählt die Gruppe, die die Eingabe beim Namen nennt, nicht den ersten Treffer (Demo, 30.11.2026)', async () => {
+    const gewaehlt = vi.fn();
+    function Suche() {
+      const [wert, setWert] = useState('');
+      return (
+        <Popup
+          offen
+          titel="Suche"
+          onSchliessen={() => undefined}
+          suche={{ wert, onAendern: setWert }}
+        >
+          <PopupGruppe titel="Inhalte">
+            <PopupEintrag titel="Dennis Kovač" onWaehlen={() => gewaehlt('person')} />
+          </PopupGruppe>
+          <PopupGruppe titel="Administration">
+            <PopupEintrag titel="People" onWaehlen={() => gewaehlt('verwaltung')} />
+          </PopupGruppe>
+        </Popup>
+      );
+    }
+    render(<Suche />);
+    await userEvent.type(screen.getByRole('searchbox'), 'administration{Enter}');
+    expect(gewaehlt.mock.calls).toEqual([['verwaltung']]);
+    gewaehlt.mockClear();
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await userEvent.type(screen.getByRole('searchbox'), 'kov{Enter}');
+    expect(gewaehlt.mock.calls).toEqual([['person']]);
+  });
+
   it('rendert nichts, solange es zu ist', () => {
     render(<Popup offen={false} titel="Suche" onSchliessen={() => undefined} />);
     expect(screen.queryByRole('dialog')).toBeNull();

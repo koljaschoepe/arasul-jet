@@ -51,7 +51,18 @@ export function Popup({
     // Enter im Suchfeld wählt den ersten Treffer: wer „Verwaltung“ tippt und
     // Enter drückt, landet auf der Seite, statt dass nichts geschieht.
     if (e.key === 'Enter' && e.target === feld.current) {
-      const erster = flaeche.current?.querySelector<HTMLElement>('.ara-popup__eintrag');
+      // Nennt die Eingabe eine Gruppe beim Namen („Verwaltung“, englisch
+      // „Administration“), gilt deren erster Eintrag, nicht ein Treffer
+      // weiter oben, der das Wort nur im Text trägt (eine Person der Abteilung).
+      const frage = feld.current?.value.trim().toLowerCase() ?? '';
+      const gruppe = frage
+        ? [...(flaeche.current?.querySelectorAll<HTMLElement>('.ara-popup__gruppe') ?? [])].find(
+            g =>
+              g.querySelector('.ara-popup__gruppentitel')?.textContent?.trim().toLowerCase() ===
+              frage
+          )
+        : undefined;
+      const erster = (gruppe ?? flaeche.current)?.querySelector<HTMLElement>('.ara-popup__eintrag');
       if (erster) {
         e.preventDefault();
         erster.click();
