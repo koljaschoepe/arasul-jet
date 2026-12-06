@@ -453,7 +453,12 @@ describe('Der Fingerabdruck des Kontraktes', () => {
     // Zahl bleibt bei 15: nur Beschreibung, das Schema ist unveraendert.
     // 29.11.2026 (J59, M7): die Beispiele fuer `marken` nennen Bibliothek 6
     // (`"6"`, `6.0.0`) statt 5. Nur Beispieltext, kein Feld, kein Weg.
-    expect(abdruck).toBe('f163c670f0bebb38c40a7329eb04f26bef621cf9828ef03fc1e8cab7b7f77efd');
+    // 06.12.2026 (J64): Kontrakt 16, Weiche und Entscheider je Stufe.
+    // `parameter.ausgaenge` an `freigabe_anfordern`, `ausgang` beim Bestaetigen,
+    // an der Anfrage und am Lauf, `stufe_entscheider` an der Anfrage, dazu
+    // `freigaben.weiche` und `freigaben.stufe_entscheider`. Ein Kit, das gegen
+    // 15 prueft, liest diese Felder nicht; die Zahl geht mit.
+    expect(abdruck).toBe('dfff9c5510559f294907f2ba9ee329c317c59437c5bfaefdd63f2fdd3591ef84');
   });
 
   /**

@@ -45,6 +45,7 @@ const appPaket = require('./appPaket');
 const appFlows = require('./appFlows');
 const appStandard = require('./appStandard');
 const originalDienst = require('../flows/original');
+const { MIN_AUSGAENGE, MAX_AUSGAENGE } = require('../flows/ausgaenge');
 
 /**
  * Die Kontraktversion.
@@ -63,7 +64,20 @@ const originalDienst = require('../flows/original');
  * mitgeht. Das ist die einzige Stelle, an der diese Zahl ueberhaupt eine
  * Bedeutung bekommt.
  */
-const KONTRAKT_VERSION = 15;
+const KONTRAKT_VERSION = 16;
+
+/*
+ * Fassung 16 (J64, 06.12.2026): Weiche und Entscheider je Stufe. Ein
+ * `freigabe_anfordern`-Schritt kann unter `parameter.ausgaenge` zwei bis fuenf
+ * benannte Ausgaenge tragen; wer entscheidet, waehlt einen (`ausgang` beim
+ * Bestaetigen), und der Lauf traegt ihn (`ausgang` an `GET /flows/runs/:id`,
+ * an jeder Anfrage unter `GET /freigaben`). Ja/Nein bleibt der Sonderfall:
+ * ohne `ausgaenge` liest die App `ja` oder `nein`. Je Stufe setzt der
+ * Administrator einen Entscheider (Person oder Rolle `admin`), der ALLEIN
+ * entscheidet; die Anfrage nennt ihn als `stufe_entscheider`. Jeder Flow von
+ * Fassung 15 laeuft unveraendert. Die Zahl geht mit, weil ein Kit, das gegen
+ * 15 prueft, `ausgaenge` nicht kennt und die Felder nicht liest.
+ */
 
 /*
  * Fassung 15 (J60, M7, 27.11.2026): `abteilung` im Manifest, FREIWILLIG. Der
@@ -475,6 +489,9 @@ const FREIGABE_REGELN = Object.freeze([
   'WO ENTSCHIEDEN WIRD UND WER: die Entscheidung trifft immer ein Mensch mit seiner Sitzung, nie die App mit ihrem Schlüssel und nie der Flow. Gezeigt wird die Freigabe in der App (mit `zeigt_freigaben`) oder unter „Für Sie" in Arasul; in beiden Fällen geht die Entscheidung an das Gerät (`POST /api/freigabe-anfragen/:id/bestaetigen` oder `…/ablehnen`), und das Gerät prüft die Regeln dieses Abschnitts: Kreis, Einreicher, `liegt_bei`.',
   'Der kurze Titel des Laufs (seit Kontrakt 14): `titel` beim Start (höchstens 120 Zeichen, freiwillig), sonst bildet das Gerät ihn bei einer Erkennung aus den ersten drei erkannten Werten in der Reihenfolge von `ergebnis.felder`. Er steht vorn an jeder Freigabe des Laufs (`<titel> – <Grund>`), damit zwei Karten zu unterscheiden sind; `GET /flows/runs/:id` nennt ihn als `titel`. Was die App beim Start nannte, überschreibt das Gerät nicht.',
   'Bei wem eine Freigabe liegt, setzt NIE die App und nie der Flow: eine neue Anfrage liegt bei der Standardperson ihrer Stufe, die der Administrator je App und Stufe in der Verwaltung setzt; ohne sie bei allen im Kreis. Jeder im Kreis kann sie übernehmen oder an einen anderen im Kreis weitergeben; entscheiden kann nur, bei dem sie liegt. `GET /freigaben` nennt je offener Anfrage `liegt_bei`.',
+  'Entscheider je Stufe (seit Kontrakt 16): der Administrator kann je App und Stufe einen Entscheider setzen, eine Person oder die Rolle `admin`. Dann entscheidet NUR er: jede neue Freigabe der Stufe hat ihn als einzigen Kreis (enger gezogen mit der Regel des Laufs, nie weiter), liegt bei ihm, und jeder andere bekommt beim Entscheiden oder Übernehmen 403 mit dem Satz, wer dran ist. `GET /freigaben` und `offen` am Lauf nennen ihn als `stufe_entscheider` (`{"konto": "name"}` oder `{"rolle": "admin"}`, null ohne). Kann danach niemand entscheiden (er hat eingereicht oder keinen Zugang), hält der Lauf nicht an, sondern endet als `fehler` mit diesem Grund. Der Flow nennt weiter keine Person: den Entscheider setzt nur der Administrator.',
+  'Weiche (seit Kontrakt 16): ein `freigabe_anfordern`-Schritt mit `parameter.ausgaenge` (zwei bis fünf, etwa `[Labor, Praxis]`) fragt nicht Ja/Nein, sondern nach einem Ausgang. Die Kennung eines Ausgangs entsteht aus seinem Wort (Kleinbuchstaben, Umlaute ausgeschrieben, sonst `_`: `Zurück zur Klärung` → `zurueck_zur_klaerung`); keine zweimal. Wer entscheidet, bestätigt mit `{"ausgang": "labor"}` (Kennung oder Wort); ohne Ausgang oder mit einem fremden antwortet das Gerät 400 mit den möglichen. Ablehnen bleibt möglich und beendet den Lauf. Der gewählte Ausgang steht an der Anfrage (`ausgang`, `ausgaenge` unter `GET /freigaben`) und am Lauf (`ausgang` unter `GET /flows/runs/:id`), der Lauf geht danach weiter, und die Ausgabe des Schritts beginnt mit `Ausgang „Labor" (labor) gewählt von …`. Je Ausgang einen anderen Folge-Flow startet die APP: sie liest `ausgang` am Lauf und startet den passenden Flow mit `POST flows/<name>/run`.',
+  'Ja/Nein ist der Sonderfall mit zwei Ausgängen: eine Anfrage ohne `ausgaenge` nennt unter `GET /freigaben` `ausgang` `ja` (bestätigt) oder `nein` (abgelehnt), offen null; `ausgaenge` ist null, und am Lauf bleibt `ausgang` null. Alte Flows laufen unverändert.',
 ]);
 
 /** Die Namen, die unter `/apps/<id>/` der Plattform gehoeren. */
@@ -812,7 +829,8 @@ function kontrakt() {
         '`arten` nennt, welche Arten der Flow kann (seit Kontrakt 8, freiwillig): `autonom` und `ergebnis_bestaetigen`, mindestens eine, keine doppelt. Der Administrator wählt je Flow zwischen den genannten, sie gilt ab dem nächsten Lauf. `ergebnis_bestaetigen` hält den Lauf am Ende an und legt eine Freigabe mit dem Ergebnis an (in der letzten Stufe des Flows, sonst ohne Stufe); `autonom` legt keine an. Ohne Angabe gilt die erste genannte Art, ohne `arten` `autonom`. Ein Flow, der erzeugt (kein Schritt mit `faehigkeiten.bild`), läuft autonom oder mit Freigabe von Anfang an, nie mit stillem Rückfall. Ein Flow, der erkennt (mindestens ein `subagent`-Schritt mit `faehigkeiten.bild: true`), legt bei fehlender oder unsicherer Erkennung auch in `autonom` eine Freigabe mit dem Grund `Erkennung unsicher: Feld X` an: ein deklariertes Feld der Rolle ohne Wert, oder eines, das die Rolle im JSON unter `unsicher` (Liste von Feldnamen) nennt; kam kein JSON oder scheiterte die Rolle, gelten alle Felder als unsicher. In der Art `ergebnis_bestaetigen` (seit Kontrakt 14) legt ein erkennender Schritt diese Freigabe IMMER an, auch wenn alles sicher erkannt ist, mit den Feldern und dem Titel `Ergebnis bestätigen: <Flow>`; sie ist die Bestätigung des Laufs, am Ende kommt keine zweite. Eine Vorlage, die dafür einen eigenen Schritt `freigabe_anfordern` anhängt, bekommt zwei Prüfungen.',
         '`ausloeser` nennt, wodurch der Flow startet (seit Kontrakt 8, freiwillig): eine Liste von Objekten mit `typ` `hand`, `zeitplan` (dazu `zeitplan`, fünf Felder wie in cron, z. B. `"0 6 * * 1-5"`) oder `ereignis` (dazu `ereignis`, der Name eines Ereignisses der App). Höchstens 5, keiner doppelt. `zeitplan` wirkt seit dem 04.10.2026: das Gerät startet den Flow im LIVESTAND zur genannten Zeit (Zeitzone des Geräts, Europe/Berlin; Sommer- und Winterzeit richtig: eine Uhrzeit, die es beim Umstellen nicht gibt, läuft einmal danach, eine doppelte nur beim ersten Mal), genau einmal je Termin, ohne Argumente und ohne Einreicher (der Lauf trägt den Auslöser `zeitplan`). Ein Flow mit Pflichtargument ohne Vorgabe läuft nicht nach Zeitplan. Läuft oder wartet schon ein Lauf desselben Flows, entfällt der Termin. Verpasste Termine (Gerät aus): der jüngste wird höchstens einmal nachgeholt, wenn er höchstens eine Stunde zurückliegt, sonst übersprungen; der Administrator sieht es auf der Seite der App und pausiert den Zeitplan je Flow. Ein Ausdruck, den das Gerät nicht lesen kann (Minute 61), wird beim Einspielen abgewiesen. `ereignis` wirkt seit Kontrakt 13, siehe die nächste Regel.',
         '`ereignis` (seit Kontrakt 13): die App meldet ein Ereignis mit ihrem Schlüssel, `POST ereignisse/<name>` relativ zur Basis (Bereich `flow:run`), Körper `{"daten": {…}, "einreicher": "<X-Arasul-User>"}`, beides freiwillig. Das Gerät startet JEDEN Flow derselben App im selben Stand, der unter `ausloeser` `{typ: ereignis, ereignis: <name>}` nennt; eine App löst kein Ereignis einer anderen aus. `daten` werden die Argumente des Flows mit demselben Namen (Werte als Zeichenkette, Zahl oder Wahrheitswert; was der Flow nicht deklariert, fällt weg). Fehlt ein Pflichtargument, passt eine Auswahl nicht oder ist der Flow ausgeschaltet, startet DIESER Flow nicht, die anderen schon. Der Lauf trägt den Auslöser `ereignis` und den Namen (`GET flows/runs/:id` nennt `ausloeser` und `ereignis`); Einreicher ist, wen die App nennt, sonst niemand. Die Antwort wartet nicht auf die Läufe: 202 mit `laeufe` (je `flow`, `run_id`) und `nicht_gestartet` (je `flow`, `grund`), 200 mit leeren Listen, wenn kein Flow hört.',
-        '`stufen` nennt die benannten Freigabestufen (seit Kontrakt 8, freiwillig), z. B. `pruefung` und `leitung`: je Stufe `name`, optional `bezeichnung` und `frist_minuten`. Höchstens 5, keine doppelt. Nennt ein `freigabe_anfordern`-Schritt in `parameter.stufe` eine Stufe, muss der Flow sie deklarieren. Die Person je Stufe setzt der Administrator, nicht der Flow: eine neue Freigabe der Stufe liegt zuerst bei ihrer Standardperson (je App und Stufenname, zwei Flows mit derselben Stufe teilen sie), ohne sie bei allen mit Zugang (`freigaben`).',
+        '`stufen` nennt die benannten Freigabestufen (seit Kontrakt 8, freiwillig), z. B. `pruefung` und `leitung`: je Stufe `name`, optional `bezeichnung` und `frist_minuten`. Höchstens 5, keine doppelt. Nennt ein `freigabe_anfordern`-Schritt in `parameter.stufe` eine Stufe, muss der Flow sie deklarieren. Die Person je Stufe setzt der Administrator, nicht der Flow: eine neue Freigabe der Stufe liegt zuerst bei ihrer Standardperson (je App und Stufenname, zwei Flows mit derselben Stufe teilen sie), ohne sie bei allen mit Zugang (`freigaben`). Seit Kontrakt 16 kann er je Stufe auch einen Entscheider setzen, der allein entscheidet (`freigaben`).',
+        '`parameter.ausgaenge` an einem `freigabe_anfordern`-Schritt macht ihn zur Weiche (seit Kontrakt 16, freiwillig): zwei bis fünf Ausgänge als Liste von Wörtern, etwa `ausgaenge: [Labor, Praxis]`; keine zwei mit derselben Kennung, sonst weist das Gerät den Flow beim Einspielen ab. Was danach je Ausgang geschieht, entscheidet die App (`freigaben`).',
         '`faehigkeiten` je Schritt nennt, was der Schritt vom Modell braucht (seit Kontrakt 8, freiwillig): `text`, `bild`, `werkzeuge` (je true oder false) und `mindestkontext` (Tokens, 512 bis 1048576). Nur bei `typ: subagent`; ein Werkzeug-Schritt ruft kein Modell und wird mit `faehigkeiten` abgewiesen.',
         '`ergebnis.aenderbar` an einer Rolle nennt, welche ihrer `felder` ein Mensch in einer Freigabe ändern darf (seit Kontrakt 10, freiwillig; nur Namen aus `felder`). Die Freigabe aus der Erkennung zeigt alle Felder mit dem Vorschlag der KI, unsichere und fehlende zuerst mit „pruefen", ohne Prozentzahl; änderbar sind nur diese. Wer bestätigt, schickt geänderte Werte unter `felder` mit (`POST /api/freigabe-anfragen/:id/bestaetigen`); ein Feld, das hier nicht steht, weist das Gerät mit 400 ab. Gespeichert wird je Feld der Vorschlag, der neue Wert, wer und wann (`korrekturen`), und der weitere Lauf arbeitet mit dem neuen Wert.',
         '`original` an einem erkennenden Schritt (`typ: subagent` mit `faehigkeiten.bild: true`, seit Kontrakt 10, freiwillig) nennt das Bild oder PDF, das er liest, als Pfad RELATIV zur Adresse der App, mit Platzhaltern wie der Auftrag (`api/belege/{{beleg}}`): ohne `/` am Anfang, ohne `..`, ohne Schema. Die Freigabe zeigt es links, zoombar, geladen unter `/apps/<id>/` (Teststand `/apps/<id>/test/`) mit der Sitzung dessen, der entscheidet. Ergibt das Einsetzen keinen solchen Pfad, entsteht die Freigabe ohne Original.',
@@ -955,6 +973,23 @@ function kontrakt() {
         ],
       },
       regeln: FREIGABE_REGELN,
+      // J64, Kontrakt 16: die Weiche, maschinenlesbar.
+      weiche: {
+        parameter: 'ausgaenge',
+        mindestens: MIN_AUSGAENGE,
+        hoechstens: MAX_AUSGAENGE,
+        entscheiden: { weg: '/api/freigabe-anfragen/:id/bestaetigen', feld: 'ausgang' },
+        anfrage: ['ausgaenge', 'ausgang'],
+        lauf: { weg: '/api/v1/external/flows/runs/:id', feld: 'ausgang' },
+        ja_nein: ['ja', 'nein'],
+      },
+      // J64, Kontrakt 16: wer eine Stufe allein entscheidet.
+      stufe_entscheider: {
+        feld: 'stufe_entscheider',
+        formen: [{ konto: 'name' }, { rolle: 'admin' }],
+        gesetzt_von: 'admin',
+        weg: '/api/apps/:id/stufen/:stufe/entscheider',
+      },
     },
     // Das Protokoll der Modellaufrufe (26.09.2026, J35). Additiv, die
     // Kontraktversion bleibt: eine App, die niemanden nennt, wird trotzdem
