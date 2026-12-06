@@ -612,6 +612,72 @@ und in `freigabe` am Lauf; setzen kann sie es nicht.
 
 Gemessen am Orin: `scripts/test/stufen-standardperson-abnahme.sh`.
 
+### Entscheider je Stufe (J64, 06.12.2026, Kontrakt 16)
+
+Die Standardperson wird nur **zuerst** gefragt; jeder im Kreis kann
+übernehmen. In echten Abläufen entscheidet eine Stufe oft genau **ein**
+Mensch oder eine Rolle („über 400 € der Inhaber“, „über 1.500 € die
+Leitung“). Dafür setzt der Administrator auf derselben Seite je Stufe einen
+**Entscheider**: eine Person mit Zugang zur App oder die Rolle `admin`
+(`PUT /api/apps/:id/stufen/:stufe/entscheider`, Tabelle
+`app_stufen_entscheider`, Migration 220). Der Flow nennt weiter keine Person.
+
+| Fall                                             | jede neue Freigabe der Stufe …                                                                                                   |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Entscheider ist eine Person                      | hat sie als einzigen Kreis und liegt bei ihr                                                                                     |
+| Entscheider ist die Rolle `admin`                | hat die Administratoren mit Zugang als Kreis                                                                                     |
+| die App hat beim Start Konten oder Rolle genannt | Kreis = beides zugleich (enger, nie weiter); bleibt niemand, entsteht keine Anfrage und der Lauf endet als `fehler` mit dem Satz |
+| der Entscheider hat eingereicht                  | Vier Augen gelten weiter: die Anfrage verfällt sofort, der Lauf endet als `fehler` mit dem Satz                                  |
+
+Jeder andere bekommt beim Entscheiden oder Übernehmen `403` mit dem Satz,
+wer dran ist: „Die Stufe „Inhaber“ entscheidet nur probe-j36-a, und Sie sind
+es nicht.“ Auch der Einreicher hört, wer entscheiden kann. Die Anfrage trägt
+eine Abschrift (`approvals.stufe_entscheider`: `{konto}` oder `{rolle}`), den
+Kreis selbst schreibt das Gerät in `entscheider_ids` / `entscheider_rolle`,
+dieselben Spalten wie die Regel des Laufs. Offene Freigaben behalten den
+Kreis, mit dem sie angelegt wurden.
+
+### Weiche: benannte Ausgänge (J64, 06.12.2026, Kontrakt 16)
+
+Die erste Entscheidung in einem echten Ablauf ist oft keine Freigabe, sondern
+eine **Wahl** („Labor oder Praxis“, „Hausmeister oder Handwerker“). Ein
+`freigabe_anfordern`-Schritt kann dafür zwei bis fünf **Ausgänge** tragen:
+
+```yaml
+schritte:
+  - name: pruefen
+    typ: werkzeug
+    werkzeug: freigabe_anfordern
+    parameter:
+      titel: 'Reklamation {{nummer}}: Labor oder Praxis?'
+      stufe: pruefung
+      ausgaenge: [Labor, Praxis]
+```
+
+Aus dem Wort wird die Kennung (`Labor` → `labor`, `Zurück zur Klärung` →
+`zurueck_zur_klaerung`); zwei gleiche Kennungen, ein einziger oder mehr als
+fünf Ausgänge weist das Gerät beim Einspielen ab. Wer entscheidet, sieht je
+Ausgang einen Knopf (Muster `Freigabe` ab Bibliothek 6.2.0) und bestätigt mit
+`POST /api/freigabe-anfragen/:id/bestaetigen` und `{ "ausgang": "labor" }`
+(Kennung oder Wort); ohne Ausgang oder mit einem fremden antwortet das Gerät
+`400` mit den möglichen. **Ablehnen** bleibt möglich und beendet den Lauf.
+
+Der gewählte Ausgang steht **an der Anfrage** (`approvals.ausgang`) und **am
+Lauf** (`flow_runs.ausgang`), in derselben Anweisung. Der Lauf geht danach
+weiter, die Ausgabe des Schritts beginnt mit `Ausgang „Labor" (labor) gewählt
+von …`. Je Ausgang einen anderen **Folge-Flow** startet die **App**: sie liest
+`ausgang` unter `GET /api/v1/external/flows/runs/:id` oder `GET
+/api/v1/external/freigaben?lauf=<id>` und startet den passenden Flow. Die
+bedingte Stufe hängt so am richtigen Zweig und nicht am Ja.
+
+**Ja/Nein ist der Sonderfall mit zwei Ausgängen:** eine Anfrage ohne
+`ausgaenge` nennt unter `GET /freigaben` `ausgang: "ja"` (bestätigt) oder
+`"nein"` (abgelehnt). Alte Flows laufen unverändert, am Lauf bleibt `ausgang`
+dort `null`.
+
+Gemessen am Orin: `scripts/test/weiche-abnahme.sh` (Probe-App
+`tests/probe-weiche`).
+
 ### Arten: autonom und Ergebnis bestätigen (M5, 04.10.2026)
 
 Der Flow-Kopf nennt, welche Arten er kann (`arten`, Kontrakt 8); **welche gilt,
