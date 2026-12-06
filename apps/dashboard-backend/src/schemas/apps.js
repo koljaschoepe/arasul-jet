@@ -820,6 +820,20 @@ const StufePersonBody = z
   .strict();
 
 /**
+ * Den Entscheider einer Stufe setzen (J64): eine Person ODER die Rolle `admin`;
+ * beides `null` (oder weggelassen) nimmt ihn zurueck, dann entscheidet jeder im Kreis.
+ */
+const StufeEntscheiderBody = z
+  .object({
+    benutzer_id: z.coerce.number().int().positive().nullable().optional(),
+    rolle: z.enum(['admin']).nullable().optional(),
+  })
+  .strict()
+  .refine(b => b.benutzer_id == null || b.rolle == null, {
+    message: 'Entscheider ist ENTWEDER eine Person (benutzer_id) ODER eine Rolle (rolle).',
+  });
+
+/**
  * Das Symbol, das der Administrator einer App gibt (J51): dieselbe Form wie
  * im Manifest, oder `null`, um es zurueckzunehmen.
  */
@@ -841,6 +855,7 @@ module.exports = {
   AppFlowParams,
   AppStufeParams,
   StufePersonBody,
+  StufeEntscheiderBody,
   AppLaufParams,
   FlowModellBody,
   AppSchrittParams,

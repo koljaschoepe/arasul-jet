@@ -49,6 +49,9 @@ const BestaetigenBody = z
       )
       .refine(f => Object.keys(f).length <= 10, 'Höchstens 10 Felder')
       .optional(),
+    // Eine Weiche (J64): der gewaehlte Ausgang, Kennung oder Wort. Ob die
+    // Anfrage ihn fuehrt, prueft der Dienst.
+    ausgang: z.string().trim().min(1).max(60).optional(),
   })
   .strict();
 

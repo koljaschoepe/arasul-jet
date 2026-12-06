@@ -94,7 +94,8 @@ router.get(
 /**
  * POST /api/freigabe-anfragen/:id/bestaetigen — ja, optional mit korrigierten
  * Feldern (`{"felder": {"datum": "01.10.2026"}}`, M5). Ein Feld, das die App
- * nicht als aenderbar erklaert, ist 400.
+ * nicht als aenderbar erklaert, ist 400. Bei einer Weiche (J64) mit dem
+ * gewaehlten Ausgang (`{"ausgang": "labor"}`), sonst 400 mit den moeglichen.
  *
  * Der Lauf laeuft danach weiter, ab dem Schritt, an dem er angehalten hat.
  * `fortgesetzt: false` heisst: die Entscheidung steht, aber niemand hat sie
@@ -114,6 +115,7 @@ router.post(
       benutzerId: req.user.id,
       status: 'bestaetigt',
       felder: req.body.felder,
+      ausgang: req.body.ausgang,
     });
     logSecurityEvent({
       userId: req.user.id,
@@ -126,6 +128,7 @@ router.post(
         // Welche Felder geaendert wurden, nicht ihr Inhalt: der steht an der
         // Anfrage, und ein Protokoll ist kein zweiter Ort fuer Belegdaten.
         ...(data.korrekturen?.length ? { geaendert: data.korrekturen.map(k => k.feld) } : {}),
+        ...(data.ausgang ? { ausgang: data.ausgang } : {}),
       },
       ipAddress: req.ip,
       requestId: req.headers['x-request-id'],

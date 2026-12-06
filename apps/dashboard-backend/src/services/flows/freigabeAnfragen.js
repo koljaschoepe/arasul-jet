@@ -74,6 +74,7 @@ const {
   ConflictError,
   ForbiddenError,
 } = require('../../utils/errors');
+const { ausgaengeAus, ausgangKennung, MIN_AUSGAENGE, MAX_AUSGAENGE } = require('./ausgaenge');
 
 /**
  * Die Frist, wenn weder der Schritt noch seine Stufe eine nennt. Aus der
@@ -477,8 +478,13 @@ function stufeAufloesen(stufe, stufen) {
  * bestaetigt wurde -- mit den Feldern, die der Mensch dabei geaendert hat (M5),
  * damit das Protokoll des Laufs beides nennt: Vorschlag und Aenderung.
  */
-function erteiltText(benutzer, wann, korrekturen = null) {
-  const satz = `Freigabe erteilt von ${benutzer} am ${new Date(wann).toISOString()}.`;
+function erteiltText(benutzer, wann, korrekturen = null, ausgang = null) {
+  // Eine Weiche (J64): der gewaehlte Ausgang zuerst, mit Kennung, damit ein
+  // spaeterer Schritt ihn aus `{{schritt}}` lesen kann.
+  const satz = ausgang
+    ? `Ausgang „${ausgang.bezeichnung || ausgang.name}" (${ausgang.name}) gewählt von ${benutzer} ` +
+      `am ${new Date(wann).toISOString()}.`
+    : `Freigabe erteilt von ${benutzer} am ${new Date(wann).toISOString()}.`;
   if (!Array.isArray(korrekturen) || korrekturen.length === 0) {
     return satz;
   }
@@ -609,6 +615,7 @@ async function anfordern(
     stufen = null,
     fortsetzung = null,
     erkennung = null,
+    ausgaenge: ausgaengeRoh = null,
   },
   deps = {}
 ) {
@@ -635,6 +642,7 @@ async function anfordern(
 
   const gewaehlt = stufeAufloesen(stufe, stufen);
   const minuten = fristMinuten(frist, gewaehlt.frist);
+  const ausgaenge = ausgaengeAus(ausgaengeRoh);
 
   // Die Regel des Laufs (Migration 185) kommt in DERSELBEN Anweisung mit: sie
   // steht am Lauf, und die Anfrage traegt eine Abschrift, weil sie dort
@@ -644,7 +652,7 @@ async function anfordern(
     `INSERT INTO public.approvals (run_id, app_id, stand, flow_name, titel, zusammenhang, frist,
                                    stufe, felder, felder_schritt, original,
                                    einreicher_id, ohne_einreicher, entscheider_rolle,
-                                   entscheider_ids)
+                                   entscheider_ids, ausgaenge, stufe_entscheider)
      SELECT $1, $2, $3, $4,
             -- Der Titel des Laufs vorn (Kontrakt 14, Migration 211): zwei Karten
             -- „Erkennung unsicher" sind sonst nicht zu unterscheiden.
@@ -655,14 +663,28 @@ async function anfordern(
             r.einreicher_id,
             COALESCE((r.freigabe_regel->>'ohne_einreicher')::boolean, FALSE)
               OR r.einreicher_id IS NOT NULL,
-            r.freigabe_regel->>'entscheider_rolle',
-            (SELECT array_agg(k::bigint)
-               FROM jsonb_array_elements_text(
-                      CASE WHEN jsonb_typeof(r.freigabe_regel->'entscheider_ids') = 'array'
-                           THEN r.freigabe_regel->'entscheider_ids' END) AS k)
+            -- Der Entscheider der Stufe (J64, Migration 220): wer ALLEIN
+            -- entscheidet, gesetzt vom Admin je App und Stufe. Er zieht den
+            -- Kreis enger, in denselben Spalten wie die Regel des Laufs, nie
+            -- weiter: steht er nicht unter den Konten des Laufs, bleibt eine
+            -- leere Liste, und der Kreis ist leer (unten abgewiesen).
+            COALESCE(se.rolle, r.freigabe_regel->>'entscheider_rolle'),
+            CASE WHEN se.user_id IS NULL THEN ri.ids
+                 WHEN ri.ids IS NULL OR se.user_id = ANY (ri.ids) THEN ARRAY[se.user_id]
+                 ELSE ARRAY[]::bigint[] END,
+            $12::jsonb,
+            CASE WHEN se.rolle IS NOT NULL THEN jsonb_build_object('rolle', se.rolle)
+                 WHEN se.user_id IS NOT NULL THEN jsonb_build_object('konto', seu.username) END
        FROM (SELECT 1) AS eins
        LEFT JOIN flow_runs r ON r.id = $1
-     RETURNING id, titel, frist, angefragt_am`,
+       LEFT JOIN public.app_stufen_entscheider se ON se.app_id = $2 AND se.stufe = $8
+       LEFT JOIN public.admin_users seu ON seu.id = se.user_id
+       LEFT JOIN LATERAL (
+         SELECT array_agg(k::bigint) AS ids
+           FROM jsonb_array_elements_text(
+                  CASE WHEN jsonb_typeof(r.freigabe_regel->'entscheider_ids') = 'array'
+                       THEN r.freigabe_regel->'entscheider_ids' END) AS k) ri ON TRUE
+     RETURNING id, titel, frist, angefragt_am, ausgaenge, stufe_entscheider`,
     [
       runId,
       appId,
@@ -675,12 +697,25 @@ async function anfordern(
       erkennung?.felder ? JSON.stringify(erkennung.felder) : null,
       erkennung?.felder ? erkennung.schritt || null : null,
       erkennung?.original || null,
+      ausgaenge ? JSON.stringify(ausgaenge) : null,
     ]
   );
   const anfrage = rows[0];
+
+  // Mit Entscheider der Stufe kann der Kreis leer sein: er hat eingereicht, hat
+  // keinen Zugang mehr oder steht nicht unter den Konten, die die App benannt
+  // hat. Dann haelt der Lauf NICHT an einer Freigabe, die niemand entscheiden
+  // kann und die eine Woche in ihre Frist liefe, sondern scheitert mit dem Satz.
+  if (anfrage.stufe_entscheider) {
+    await pruefeKreisNichtLeer({ anfrage, stufe: gewaehlt.name, datenbank });
+  }
   // Scheitert das Zuteilen, bleibt die Anfrage gueltig und liegt bei allen im
   // Kreis -- lieber das als ein Lauf, der nie anhaelt, und eine verwaiste Zeile.
-  anfrage.liegt_bei = await zurStandardperson({ id: anfrage.id, datenbank }).catch(err => {
+  anfrage.liegt_bei = await zurStandardperson({
+    id: anfrage.id,
+    datenbank,
+    einerEntscheidet: Boolean(anfrage.stufe_entscheider?.konto),
+  }).catch(err => {
     logger.warn(`Freigabe ${anfrage.id}: Standardperson nicht zugeteilt: ${err.message}`);
     return null;
   });
@@ -708,9 +743,48 @@ async function anfordern(
     freigabe: anfrage.id,
     titel: text,
     frist: anfrage.frist,
+    ...(ausgaenge ? { ausgaenge } : {}),
   });
 
   return warteAufEntscheidung({ anfrage, runId, minuten, datenbank, signal });
+}
+
+/** Wer der Entscheider einer Stufe ist, in Worten: „probe-a" oder „ein Administrator". */
+function entscheiderInWorten(abschrift) {
+  if (!abschrift) {
+    return null;
+  }
+  return abschrift.konto ? abschrift.konto : 'ein Administrator';
+}
+
+/**
+ * Wirft, wenn nach dem Entscheider der Stufe niemand die frische Anfrage
+ * entscheiden kann; die Anfrage verfaellt dann sofort.
+ */
+async function pruefeKreisNichtLeer({ anfrage, stufe, datenbank }) {
+  const abschrift = anfrage.stufe_entscheider;
+  const { rows } = await datenbank.query(
+    `SELECT ${KREIS_NAMEN_SQL} AS kreis, e.username AS einreicher
+       FROM public.approvals a
+       LEFT JOIN public.admin_users e ON e.id = a.einreicher_id
+      WHERE a.id = $1`,
+    [anfrage.id]
+  );
+  const kreis = rows?.[0]?.kreis;
+  if (!Array.isArray(kreis) || kreis.length > 0) {
+    return;
+  }
+  await schliesseAb({ id: anfrage.id, status: 'verfallen', datenbank });
+  const wer = entscheiderInWorten(abschrift);
+  const einreicher = rows[0].einreicher;
+  const warum =
+    abschrift.konto && einreicher === abschrift.konto
+      ? `${wer} hat eingereicht und entscheidet nicht selbst (Vier-Augen-Prinzip)`
+      : `${wer} hat keinen Zugang zur App oder steht nicht unter den Entscheidern, die die App für diesen Vorgang benannt hat`;
+  throw new ValidationError(
+    `Die Stufe "${stufe}" entscheidet ${wer}, aber niemand kann diese Freigabe entscheiden: ${warum}. ` +
+      'Der Administrator setzt den Entscheider der Stufe auf der Seite der App.'
+  );
 }
 
 /**
@@ -723,7 +797,7 @@ async function anfordern(
  *
  * @returns {Promise<string|null>} der Benutzername, bei dem sie liegt
  */
-async function zurStandardperson({ id, datenbank = db }) {
+async function zurStandardperson({ id, datenbank = db, einerEntscheidet = false }) {
   const { rows } = await datenbank.query(
     `UPDATE public.approvals a
         SET liegt_bei = sp.user_id, liegt_seit = NOW()
@@ -736,7 +810,24 @@ async function zurStandardperson({ id, datenbank = db }) {
       RETURNING su.username`,
     [id]
   );
-  return rows[0]?.username ?? null;
+  if (rows[0]?.username || !einerEntscheidet) {
+    return rows[0]?.username ?? null;
+  }
+  // Ohne (gueltige) Standardperson: hat die Stufe EINE Person als Entscheider
+  // (J64), liegt die Anfrage bei ihr -- sie ist ohnehin die einzige im Kreis.
+  const { rows: einer } = await datenbank.query(
+    `UPDATE public.approvals a
+        SET liegt_bei = a.entscheider_ids[1], liegt_seit = NOW()
+       FROM public.admin_users eu
+      WHERE a.id = $1
+        AND a.stufe_entscheider ? 'konto'
+        AND cardinality(a.entscheider_ids) = 1
+        AND eu.id = a.entscheider_ids[1] AND eu.is_active = TRUE
+        AND ${kreisFuer('a.entscheider_ids[1]')}
+      RETURNING eu.username`,
+    [id]
+  );
+  return einer?.[0]?.username ?? null;
 }
 
 /** Ein Live-Ereignis, das nie in den Lauf zurueckwirft. */
@@ -867,7 +958,7 @@ async function schliesseAb({ id, status, datenbank = db }) {
  * antwortet an derselben Stelle genauso.
  */
 async function entscheide(
-  { id, benutzerId, status, begruendung = null, felder = null },
+  { id, benutzerId, status, begruendung = null, felder = null, ausgang = null },
   deps = {}
 ) {
   const { datenbank = db } = deps;
@@ -906,15 +997,29 @@ async function entscheide(
     korrekturen = geprueft.korrekturen;
   }
 
+  // Die Weiche (J64): wer bestaetigt, waehlt einen Ausgang, wenn die Anfrage
+  // welche traegt -- und nur dann. Die Kennung oder das Wort, das der Mensch
+  // liest, fuehren zum selben Ausgang. Ob er passt, prueft die schreibende
+  // Anweisung selbst; scheitert sie daran, sagt `erklaereFehlschlag` warum.
+  const gewaehlterAusgang = ausgang == null || ausgang === '' ? null : ausgangKennung(ausgang);
+  if (gewaehlterAusgang != null && status !== 'bestaetigt') {
+    throw new ValidationError('Einen Ausgang wählt, wer bestätigt. Eine Ablehnung trägt keinen.');
+  }
+
   // Die Korrekturen stehen in DERSELBEN Anweisung wie die Entscheidung, mit
   // wer und wann aus der Zeile selbst: es gibt keinen Augenblick, in dem die
   // Freigabe bestaetigt ist und ihre Aenderung noch fehlt.
+  // Der Ausgang steht in DERSELBEN Anweisung an der Anfrage und am Lauf: die
+  // App liest ihn am Lauf, und es gibt keinen Augenblick, in dem die Weiche
+  // entschieden ist und der Lauf es noch nicht weiss.
   const { rows } = await datenbank.query(
-    `UPDATE public.approvals a
+    `WITH e AS (
+     UPDATE public.approvals a
         SET status = $3,
             entschieden_von = $2,
             entschieden_am = NOW(),
             begruendung = $4,
+            ausgang = $6::text,
             korrekturen = CASE WHEN jsonb_array_length($5::jsonb) = 0 THEN NULL ELSE (
               SELECT jsonb_agg(k || jsonb_build_object(
                        'von', (SELECT u.username FROM public.admin_users u WHERE u.id = $2::bigint),
@@ -926,13 +1031,19 @@ async function entscheide(
         AND a.frist > NOW()
         AND ${kreis(2)}
         AND ${beiIhm(2)}
+        AND ${AUSGANG_PASST}
       RETURNING a.id, a.run_id, a.app_id, a.stand, a.flow_name, a.titel, a.status,
-                a.frist, a.entschieden_am, a.korrekturen`,
-    [id, benutzerId, status, grund, JSON.stringify(korrekturen)]
+                a.frist, a.entschieden_am, a.korrekturen, a.ausgang, a.ausgaenge
+     ), lauf AS (
+       UPDATE flow_runs r SET ausgang = e.ausgang
+         FROM e WHERE r.id = e.run_id AND e.ausgang IS NOT NULL
+     )
+     SELECT * FROM e`,
+    [id, benutzerId, status, grund, JSON.stringify(korrekturen), gewaehlterAusgang]
   );
 
   if (rows.length === 0) {
-    await erklaereFehlschlag({ id, benutzerId, datenbank });
+    await erklaereFehlschlag({ id, benutzerId, datenbank, ausgang: gewaehlterAusgang, status });
   }
   const zeile = rows[0];
 
@@ -1022,7 +1133,14 @@ async function schliesseOffeneSchritte({ runId, text, datenbank = db }) {
  * muss wissen, ob er zu spaet war, ob ein anderer schneller war oder ob ihm
  * die App gar nicht freigegeben ist.
  */
-async function erklaereFehlschlag({ id, benutzerId, datenbank, liegtEgal = false }) {
+async function erklaereFehlschlag({
+  id,
+  benutzerId,
+  datenbank,
+  liegtEgal = false,
+  ausgang = undefined,
+  status = null,
+}) {
   const { rows } = await datenbank.query(
     `SELECT a.status, a.app_id, a.frist < NOW() AS abgelaufen,
             EXISTS (SELECT 1 FROM public.app_members m
@@ -1030,7 +1148,9 @@ async function erklaereFehlschlag({ id, benutzerId, datenbank, liegtEgal = false
             (a.einreicher_id IS NOT DISTINCT FROM $2::bigint) AS eingereicht,
             ${kreis(2)} AS im_kreis,
             ${beiIhm(2)} AS bei_ihm,
-            ${LIEGT_BEI_SQL} AS liegt_bei
+            ${LIEGT_BEI_SQL} AS liegt_bei,
+            a.stufe_entscheider, ${KREIS_NAMEN_SQL} AS kreis, a.ausgaenge,
+            COALESCE(${STUFE_BEZEICHNUNG_SQL}, a.stufe) AS stufe_name
        FROM public.approvals a
       WHERE a.id = $1`,
     [id, benutzerId]
@@ -1047,14 +1167,25 @@ async function erklaereFehlschlag({ id, benutzerId, datenbank, liegtEgal = false
   // Vier Augen (Migration 185). `im_kreis` fehlt in Zeilen einer Datenbank ohne
   // die Spalten nicht -- die Migration laeuft vor dem Backend --, aber ein
   // `undefined` hier heisst „nicht ausgeschlossen" und nicht „verboten".
+  // Wer dran ist (J64): jeder, der abgewiesen wird, hoert den Namen.
+  const kreisNamen = Array.isArray(a.kreis) ? a.kreis : [];
+  const dran = kreisNamen.length > 0 ? ` Entscheiden kann: ${oderListe(kreisNamen)}.` : '';
   if (a.eingereicht) {
     throw new ForbiddenError(
-      'Diesen Vorgang haben Sie selbst eingereicht. Freigeben muss ein anderer Mensch (Vier-Augen-Prinzip).'
+      'Diesen Vorgang haben Sie selbst eingereicht. Freigeben muss ein anderer Mensch (Vier-Augen-Prinzip).' +
+        dran
     );
   }
   if (a.im_kreis === false) {
+    if (a.stufe_entscheider) {
+      const wer = entscheiderInWorten(a.stufe_entscheider);
+      throw new ForbiddenError(
+        `Die Stufe „${a.stufe_name}" entscheidet nur ${wer}, und Sie sind es nicht.` +
+          (a.stufe_entscheider.konto ? '' : dran)
+      );
+    }
     throw new ForbiddenError(
-      'Diese Freigabe ist benannten Entscheidern vorbehalten, und Sie gehören nicht dazu.'
+      'Diese Freigabe ist benannten Entscheidern vorbehalten, und Sie gehören nicht dazu.' + dran
     );
   }
   if (a.status !== 'offen') {
@@ -1069,6 +1200,27 @@ async function erklaereFehlschlag({ id, benutzerId, datenbank, liegtEgal = false
     throw new ConflictError(
       `Diese Freigabe liegt bei ${a.liegt_bei}. Übernehmen Sie sie zuerst, wenn Sie entscheiden wollen.`
     );
+  }
+  // Die Weiche (J64): erst jetzt, wo feststeht, dass er entscheiden darf --
+  // wer das nicht darf, erfaehrt auch nicht, welche Ausgaenge es gibt.
+  if (ausgang !== undefined && status === 'bestaetigt') {
+    const ausgaenge = Array.isArray(a.ausgaenge) ? a.ausgaenge : null;
+    const namen = (ausgaenge || []).map(x => x.name);
+    if (!ausgaenge && ausgang != null) {
+      throw new ValidationError(
+        'Diese Freigabe hat keine benannten Ausgänge: bestätigen oder ablehnen, ohne "ausgang".'
+      );
+    }
+    if (ausgaenge && ausgang == null) {
+      throw new ValidationError(
+        `Diese Entscheidung ist eine Weiche: wählen Sie einen Ausgang (${namen.join(', ')}).`
+      );
+    }
+    if (ausgaenge && !namen.includes(ausgang)) {
+      throw new ValidationError(
+        `Den Ausgang "${ausgang}" hat diese Weiche nicht. Möglich: ${namen.join(', ')}.`
+      );
+    }
   }
   // Kein bekannter Grund: dann ist es einer, den dieser Code noch nicht kennt.
   throw new ConflictError('Diese Freigabe ließ sich nicht entscheiden');
@@ -1165,11 +1317,32 @@ const FRUEHERE_SQL = `(
               LIMIT 1), v.stufe),
            'status', v.status,
            'entschieden_von', vu.username, 'entschieden_am', v.entschieden_am,
-           'begruendung', v.begruendung, 'korrekturen', v.korrekturen)
+           'begruendung', v.begruendung, 'korrekturen', v.korrekturen,
+           'ausgang', v.ausgang)
            ORDER BY v.id), '[]'::jsonb)
     FROM public.approvals v
     LEFT JOIN public.admin_users vu ON vu.id = v.entschieden_von
    WHERE v.run_id = a.run_id AND v.id < a.id)`;
+
+/**
+ * Der Ausgang einer Anfrage, wie eine App ihn liest (J64): bei einer Weiche die
+ * gewaehlte Kennung, bei einer Freigabe ohne Ausgaenge der Sonderfall mit zwei
+ * Ausgaengen -- `ja` (bestaetigt) oder `nein` (abgelehnt). Offen, abgelaufen
+ * oder verfallen: NULL.
+ */
+const AUSGANG_SQL = `COALESCE(a.ausgang, CASE WHEN a.ausgaenge IS NULL THEN
+    CASE a.status WHEN 'bestaetigt' THEN 'ja' WHEN 'abgelehnt' THEN 'nein' END END)`;
+
+/**
+ * Passt der gewaehlte Ausgang `$6` zur Anfrage `a` (J64)? Ohne Ausgaenge darf
+ * keiner kommen, eine Ablehnung (`$3`) traegt nie einen, sonst muss er einer
+ * der benannten sein.
+ */
+const AUSGANG_PASST = `(CASE
+    WHEN a.ausgaenge IS NULL THEN $6::text IS NULL
+    WHEN $3 = 'abgelehnt' THEN $6::text IS NULL
+    ELSE $6::text IN (SELECT x->>'name' FROM jsonb_array_elements(a.ausgaenge) x)
+  END)`;
 
 /** Die Spalten einer offenen Anfrage, wie die beiden Listen der Startseite sie zeigen. */
 const OFFEN_SPALTEN = `a.id, a.run_id, a.app_id, ap.name AS app_name, a.stand, a.flow_name, a.titel,
@@ -1185,6 +1358,7 @@ const OFFEN_SPALTEN = `a.id, a.run_id, a.app_id, ap.name AS app_name, a.stand, a
             ${KREIS_NAMEN_SQL} AS kreis,
             ${LIEGT_BEI_SQL} AS liegt_bei, a.liegt_seit,
             a.felder, ${ORIGINAL_URL_SQL} AS original,
+            a.ausgaenge, a.stufe_entscheider,
             ${FRUEHERE_SQL} AS frueher`;
 
 /**
@@ -1368,6 +1542,7 @@ async function listeEingereichtVon(benutzerId, { datenbank = db } = {}) {
   const { rows } = await datenbank.query(
     `SELECT a.id, a.run_id, a.app_id, ap.name AS app_name, a.stand, a.flow_name, a.titel,
             a.frist, a.angefragt_am, a.ohne_einreicher, a.stufe,
+            a.ausgaenge, a.stufe_entscheider,
             ${ENTSCHEIDER_SQL} AS entscheider,
             ${KREIS_NAMEN_SQL} AS kreis,
             ${LIEGT_BEI_SQL} AS liegt_bei
@@ -1405,7 +1580,7 @@ async function freigabeZumLauf(lauf, { datenbank = db } = {}) {
 
   const { rows: offen } = await datenbank.query(
     `SELECT a.id, a.titel, a.frist, a.angefragt_am, a.ohne_einreicher, a.entscheider_rolle,
-            a.stufe, e.username AS einreicher,
+            a.stufe, a.ausgaenge, a.stufe_entscheider, e.username AS einreicher,
             ${ENTSCHEIDER_SQL} AS entscheider,
             ${KREIS_NAMEN_SQL} AS kreis,
             ${LIEGT_BEI_SQL} AS liegt_bei
@@ -1433,6 +1608,9 @@ async function freigabeZumLauf(lauf, { datenbank = db } = {}) {
         frist: a.frist,
         angefragt_am: a.angefragt_am,
         stufe: a.stufe ?? null,
+        // J64: die Ausgaenge einer Weiche (sonst null) und wer die Stufe allein entscheidet.
+        ausgaenge: a.ausgaenge ?? null,
+        stufe_entscheider: a.stufe_entscheider ?? null,
       },
       satz: satzZumKreis({
         kreis,
@@ -1511,6 +1689,7 @@ async function listeFuerApp({ appId, stand, runId = null, limit = 50 }, { datenb
     `SELECT a.id, a.run_id, a.flow_name, a.titel, a.zusammenhang, a.status, a.frist, a.stufe,
             a.angefragt_am, a.entschieden_am, a.begruendung, b.username AS entschieden_von,
             a.felder, a.felder_schritt, a.korrekturen, ${ORIGINAL_URL_SQL} AS original,
+            a.ausgaenge, ${AUSGANG_SQL} AS ausgang, a.stufe_entscheider,
             e.username AS einreicher, a.ohne_einreicher,
             ${ENTSCHEIDER_SQL} AS entscheider,
             CASE WHEN a.status = 'offen' THEN ${KREIS_NAMEN_SQL} END AS kreis,
@@ -1716,6 +1895,10 @@ module.exports = {
   brecheLaeufeDerAppAb,
   beendeLauf,
   erteiltText,
+  ausgaengeAus,
+  ausgangKennung,
+  MIN_AUSGAENGE,
+  MAX_AUSGAENGE,
   felderDerErkennung,
   pruefeKorrekturen,
   felderNachFreigabe,
