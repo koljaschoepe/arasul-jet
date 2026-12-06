@@ -663,15 +663,9 @@ async function anfordern(
             r.einreicher_id,
             COALESCE((r.freigabe_regel->>'ohne_einreicher')::boolean, FALSE)
               OR r.einreicher_id IS NOT NULL,
-            -- Der Entscheider der Stufe (J64, Migration 220): wer ALLEIN
-            -- entscheidet, gesetzt vom Admin je App und Stufe. Er zieht den
-            -- Kreis enger, in denselben Spalten wie die Regel des Laufs, nie
-            -- weiter: steht er nicht unter den Konten des Laufs, bleibt eine
-            -- leere Liste, und der Kreis ist leer (unten abgewiesen).
-            COALESCE(se.rolle, r.freigabe_regel->>'entscheider_rolle'),
-            CASE WHEN se.user_id IS NULL THEN ri.ids
-                 WHEN ri.ids IS NULL OR se.user_id = ANY (ri.ids) THEN ARRAY[se.user_id]
-                 ELSE ARRAY[]::bigint[] END,
+            -- Der Entscheider der Stufe (J64, Migration 220), zusammengefuehrt
+            -- mit der Regel des Laufs in k (unten).
+            k.rolle, k.ids,
             $12::jsonb,
             CASE WHEN se.rolle IS NOT NULL THEN jsonb_build_object('rolle', se.rolle)
                  WHEN se.user_id IS NOT NULL THEN jsonb_build_object('konto', seu.username) END
@@ -684,6 +678,39 @@ async function anfordern(
            FROM jsonb_array_elements_text(
                   CASE WHEN jsonb_typeof(r.freigabe_regel->'entscheider_ids') = 'array'
                        THEN r.freigabe_regel->'entscheider_ids' END) AS k) ri ON TRUE
+       -- Der Entscheider der Stufe (J64): wer ALLEIN entscheidet, gesetzt vom
+       -- Admin je App und Stufe. Er zieht den Kreis der Regel des Laufs enger,
+       -- nie weiter, und das Ergebnis steht in DERSELBEN Form wie jede Regel:
+       -- Rolle ODER Liste, eine Liste nie leer (approvals_entscheider_rolle_chk).
+       --   Person P              -> Liste [P]; leer, wenn P die Regel des Laufs
+       --                            nicht erfuellt (nicht unter den Konten, nicht
+       --                            in der Rolle)
+       --   Rolle, Lauf ohne Liste -> die Rolle
+       --   Rolle, Lauf mit Liste  -> die Konten der Liste in dieser Rolle; leer,
+       --                            wenn keines sie hat
+       -- Ist der Kreis so schon leer, entsteht KEINE Anfrage (WHERE unten),
+       -- und anfordern sagt, warum.
+       LEFT JOIN LATERAL (
+         SELECT
+           CASE WHEN se.user_id IS NOT NULL THEN NULL
+                WHEN se.rolle IS NOT NULL AND ri.ids IS NOT NULL THEN NULL
+                ELSE COALESCE(se.rolle, r.freigabe_regel->>'entscheider_rolle') END AS rolle,
+           CASE WHEN se.user_id IS NOT NULL THEN ARRAY[se.user_id]
+                WHEN se.rolle IS NOT NULL AND ri.ids IS NOT NULL THEN
+                  (SELECT array_agg(ku.id) FROM public.admin_users ku
+                    WHERE ku.id = ANY (ri.ids) AND ku.role = se.rolle)
+                ELSE ri.ids END AS ids,
+           COALESCE(
+             (se.user_id IS NOT NULL AND (
+                 (ri.ids IS NOT NULL AND NOT (se.user_id = ANY (ri.ids)))
+              OR (r.freigabe_regel->>'entscheider_rolle' IS NOT NULL
+                  AND seu.role IS DISTINCT FROM r.freigabe_regel->>'entscheider_rolle')))
+             OR (se.rolle IS NOT NULL AND ri.ids IS NOT NULL
+                 AND NOT EXISTS (SELECT 1 FROM public.admin_users ku
+                                  WHERE ku.id = ANY (ri.ids) AND ku.role = se.rolle)),
+             FALSE) AS leer
+       ) k ON TRUE
+      WHERE NOT k.leer
      RETURNING id, titel, frist, angefragt_am, ausgaenge, stufe_entscheider`,
     [
       runId,
@@ -700,6 +727,9 @@ async function anfordern(
       ausgaenge ? JSON.stringify(ausgaenge) : null,
     ]
   );
+  if (rows.length === 0) {
+    await keineAnfrageMoeglich({ appId, stufe: gewaehlt.name, datenbank });
+  }
   const anfrage = rows[0];
 
   // Mit Entscheider der Stufe kann der Kreis leer sein: er hat eingereicht, hat
@@ -747,6 +777,28 @@ async function anfordern(
   });
 
   return warteAufEntscheidung({ anfrage, runId, minuten, datenbank, signal });
+}
+
+/**
+ * Die INSERT-Anweisung hat keine Anfrage angelegt: der Entscheider der Stufe
+ * erfuellt die Regel nicht, die die App beim Start des Laufs gesetzt hat. Wirft
+ * immer, mit dem Satz, der beides nennt.
+ */
+async function keineAnfrageMoeglich({ appId, stufe, datenbank }) {
+  const { rows } = await datenbank.query(
+    `SELECT se.rolle, u.username
+       FROM public.app_stufen_entscheider se
+       LEFT JOIN public.admin_users u ON u.id = se.user_id
+      WHERE se.app_id = $1 AND se.stufe = $2`,
+    [appId, stufe]
+  );
+  const z = rows?.[0];
+  const wer = z ? entscheiderInWorten(z.rolle ? { rolle: z.rolle } : { konto: z.username }) : null;
+  throw new ValidationError(
+    `Die Stufe "${stufe}" entscheidet ${wer || 'ein benannter Entscheider'}, ` +
+      'aber die App hat für diesen Vorgang andere Entscheider benannt: niemand kann diese Freigabe entscheiden. ' +
+      'Der Administrator setzt den Entscheider der Stufe auf der Seite der App.'
+  );
 }
 
 /** Wer der Entscheider einer Stufe ist, in Worten: „probe-a" oder „ein Administrator". */

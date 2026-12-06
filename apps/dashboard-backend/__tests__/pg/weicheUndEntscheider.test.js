@@ -267,6 +267,69 @@ beschreibe('Weiche und Entscheider je Stufe gegen echtes Postgres', () => {
     expect(lr[0].status).not.toBe('wartend');
   });
 
+  it('Entscheider der Stufe und Regel des Laufs ergeben eine gueltige Zeile, nie eine weitere', async () => {
+    const mitKonten = konten =>
+      runStore.createRun({
+        userId: id['jwe-chef'],
+        flowName: 'reklamation',
+        appId: 'jwe-app',
+        stand: 'live',
+        einreicherId: id['jwe-anna'],
+        freigabeRegel: {
+          ohne_einreicher: true,
+          entscheider_rolle: null,
+          entscheider_ids: konten.map(k => id[k]),
+        },
+      });
+    const anfrage = runId =>
+      freigabeAnfragen.anfordern({
+        runId,
+        appId: 'jwe-app',
+        stand: 'live',
+        flowName: 'reklamation',
+        titel: 'Inhaber',
+        stufe: 'inhaber',
+        stufen: STUFEN,
+      });
+
+    // Person der Stufe steht nicht unter den Konten, die die App benannte.
+    await appStufen.setzeEntscheider({
+      appId: 'jwe-app',
+      stufe: 'inhaber',
+      benutzerId: id['jwe-chef'],
+      durch: id['jwe-chef'],
+    });
+    const r1 = await mitKonten(['jwe-bernd']);
+    await expect(anfrage(r1.id)).rejects.toThrow(/andere Entscheider benannt/);
+    const { rows: keine } = await db.query('SELECT 1 FROM public.approvals WHERE run_id = $1', [
+      r1.id,
+    ]);
+    expect(keine).toHaveLength(0);
+
+    // Rolle der Stufe mit Konten des Laufs: die Konten in der Rolle.
+    await appStufen.setzeEntscheider({
+      appId: 'jwe-app',
+      stufe: 'inhaber',
+      rolle: 'admin',
+      durch: id['jwe-chef'],
+    });
+    const r2 = await mitKonten(['jwe-bernd', 'jwe-chef']);
+    const wartet = anfrage(r2.id);
+    const a = await offeneAnfrage(r2.id);
+    expect(a.entscheider_rolle).toBeNull();
+    expect(a.entscheider_ids.map(Number)).toEqual([id['jwe-chef']]);
+    await freigabeAnfragen.entscheide({
+      id: a.id,
+      benutzerId: id['jwe-chef'],
+      status: 'bestaetigt',
+    });
+    await wartet;
+
+    // Rolle der Stufe, aber kein benanntes Konto hat sie.
+    const r3 = await mitKonten(['jwe-bernd']);
+    await expect(anfrage(r3.id)).rejects.toThrow(/andere Entscheider benannt/);
+  });
+
   it('Rolle als Entscheider: nur Administratoren mit Zugang', async () => {
     await appStufen.setzeEntscheider({
       appId: 'jwe-app',
