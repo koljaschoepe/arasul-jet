@@ -632,6 +632,11 @@ export interface AppStufe {
   /** Die Person ist gesetzt UND hat noch Zugang zur App. */
   gilt: boolean;
   gesetzt_am: string | null;
+  /**
+   * Wer die Stufe ALLEIN entscheidet (J64): eine Person oder die Rolle `admin`;
+   * `null` heißt, jeder im Kreis darf.
+   */
+  entscheider?: { id: number; username: string } | { rolle: 'admin' } | null;
   /** Der Satz für den Admin, wenn neue Freigaben bei allen mit Zugang liegen. */
   hinweis: string | null;
 }
@@ -664,6 +669,33 @@ export function useStufePersonSetzen(appId: string) {
   return useMutation({
     mutationFn: ({ stufe, benutzerId }: { stufe: string; benutzerId: number | null }) =>
       api.put(`/apps/${appId}/stufen/${stufe}`, { benutzer_id: benutzerId }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: stufenKey(appId) });
+    },
+  });
+}
+
+/**
+ * Den Entscheider einer Stufe setzen (J64): eine Person (`benutzerId`), die
+ * Rolle `admin` oder keiner (beides `null`, dann entscheidet jeder im Kreis).
+ */
+export function useStufeEntscheiderSetzen(appId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      stufe,
+      benutzerId,
+      rolle,
+    }: {
+      stufe: string;
+      benutzerId: number | null;
+      rolle: 'admin' | null;
+    }) =>
+      api.put(`/apps/${appId}/stufen/${stufe}/entscheider`, {
+        benutzer_id: benutzerId,
+        rolle,
+      }),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: stufenKey(appId) });
     },

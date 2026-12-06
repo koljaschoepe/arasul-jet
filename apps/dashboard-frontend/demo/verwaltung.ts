@@ -20,7 +20,7 @@ import {
 import { ICH_ID, PERSONEN } from './firma';
 
 /** Die Fassung der Bibliothek, auf der die Apps der Demo stehen. */
-const MARKEN = '6.1.0';
+const MARKEN = '6.2.0';
 
 /**
  * Testdaten, kein echtes Passwort: die Demo hat kein Backend, und die zwei

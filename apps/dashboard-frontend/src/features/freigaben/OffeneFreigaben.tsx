@@ -67,6 +67,7 @@ function regelSatz(f: {
   einreicher?: string | null;
   ohne_einreicher?: boolean;
   entscheider?: OffeneFreigabe['entscheider'];
+  stufe_entscheider?: OffeneFreigabe['stufe_entscheider'];
 }): string | null {
   const teile: string[] = [];
   if (f.ohne_einreicher) {
@@ -76,7 +77,11 @@ function regelSatz(f: {
         : 'Vier-Augen-Prinzip: wer eingereicht hat, entscheidet nicht mit.'
     );
   }
-  if (f.entscheider && 'rolle' in f.entscheider) {
+  if (f.stufe_entscheider?.konto) {
+    teile.push(`Diese Stufe entscheidet nur ${f.stufe_entscheider.konto}.`);
+  } else if (f.stufe_entscheider?.rolle) {
+    teile.push('Diese Stufe entscheidet nur ein Administrator.');
+  } else if (f.entscheider && 'rolle' in f.entscheider) {
     teile.push('Entscheiden darf nur ein Administrator.');
   } else if (f.entscheider && 'konten' in f.entscheider) {
     teile.push(`Entscheiden dürfen nur ${oderListe(f.entscheider.konten)}.`);
@@ -109,6 +114,7 @@ function alsEintrag(f: OffeneFreigabe, fuss?: ReactNode): FreigabeEintrag {
     regel: regelSatz(f),
     felder: f.felder ?? null,
     original: f.original ?? null,
+    ausgaenge: f.ausgaenge ?? null,
     bisher: (f.frueher ?? []).map(v => ({
       titel: v.titel,
       stufe: v.stufe,
@@ -449,13 +455,22 @@ export function OffeneFreigaben() {
     e: FreigabeEintrag,
     status: 'bestaetigt' | 'abgelehnt',
     grund = '',
-    felder?: Record<string, string>
+    felder?: Record<string, string>,
+    ausgang?: string
   ) => {
     const d = await entscheiden.mutateAsync(
       status === 'bestaetigt'
-        ? { id: Number(e.id), status, ...(felder ? { felder } : {}) }
+        ? {
+            id: Number(e.id),
+            status,
+            ...(felder ? { felder } : {}),
+            ...(ausgang ? { ausgang } : {}),
+          }
         : { id: Number(e.id), status, begruendung: grund }
     );
+    const ausgangWort = ausgang
+      ? e.ausgaenge?.find(a => a.name === ausgang)?.bezeichnung || ausgang
+      : null;
     const was = status === 'bestaetigt' ? 'bestätigt' : 'abgelehnt';
     const geaendert = d.korrekturen?.length ?? 0;
     if (!d.fortgesetzt) {
@@ -465,13 +480,15 @@ export function OffeneFreigaben() {
       );
     } else {
       toast.success(
-        status === 'bestaetigt'
-          ? geaendert === 1
-            ? `„${e.titel}" freigegeben, 1 Feld geändert. Der Lauf läuft weiter.`
-            : geaendert > 1
-              ? `„${e.titel}" freigegeben, ${geaendert} Felder geändert. Der Lauf läuft weiter.`
-              : `„${e.titel}" freigegeben. Der Lauf läuft weiter.`
-          : `„${e.titel}" abgelehnt. Der Lauf ist beendet.`
+        status === 'bestaetigt' && ausgangWort
+          ? `„${e.titel}": ${ausgangWort} gewählt. Der Lauf läuft weiter.`
+          : status === 'bestaetigt'
+            ? geaendert === 1
+              ? `„${e.titel}" freigegeben, 1 Feld geändert. Der Lauf läuft weiter.`
+              : geaendert > 1
+                ? `„${e.titel}" freigegeben, ${geaendert} Felder geändert. Der Lauf läuft weiter.`
+                : `„${e.titel}" freigegeben. Der Lauf läuft weiter.`
+            : `„${e.titel}" abgelehnt. Der Lauf ist beendet.`
       );
     }
   };
@@ -566,7 +583,9 @@ export function OffeneFreigaben() {
             )}
             gewaehlt={gewaehlt}
             beiWahl={id => setGewaehlt(id === null ? null : Number(id))}
-            beiBestaetigen={(e, felder) => entscheide(e, 'bestaetigt', '', felder)}
+            beiBestaetigen={(e, felder, ausgang) =>
+              entscheide(e, 'bestaetigt', '', felder, ausgang)
+            }
             beiAblehnen={(e, grund) => entscheide(e, 'abgelehnt', grund)}
           />
         </div>
@@ -601,7 +620,11 @@ export function OffeneFreigaben() {
             imGeraet={setGewaehlt}
             ohneSatz={alleBeiMir}
             freigeben={
-              !f.app_zeigt_freigaben && !(f.felder && f.felder.length > 0)
+              // Eine Weiche (J64) hat keinen schnellen Weg: der Mensch wählt
+              // ihren Ausgang in der Ansicht der Freigabe.
+              !f.app_zeigt_freigaben &&
+              !(f.felder && f.felder.length > 0) &&
+              !(f.ausgaenge && f.ausgaenge.length > 0)
                 ? x => setWartet(l => [...l, x])
                 : undefined
             }
