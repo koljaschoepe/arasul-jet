@@ -26,6 +26,7 @@ const {
   AppFlowParams,
   AppStufeParams,
   StufePersonBody,
+  StufeEntscheiderBody,
   AppLaufParams,
   FlowModellBody,
   AppSchrittParams,
@@ -337,6 +338,41 @@ router.put(
         app_id: req.params.id,
         stufe: req.params.stufe,
         person: data.person?.username ?? null,
+      },
+      ipAddress: req.ip,
+      requestId: req.headers['x-request-id'],
+    });
+    res.json({ data, timestamp: new Date().toISOString() });
+  })
+);
+
+/**
+ * PUT /api/apps/:id/stufen/:stufe/entscheider — wer die Stufe ALLEIN
+ * entscheidet (J64): `{"benutzer_id": 7}` oder `{"rolle": "admin"}`, beides
+ * `null` nimmt ihn zurueck. Nur wer Zugang zur App hat, kann es sein (400).
+ * Offene Freigaben behalten ihren Kreis; der Entscheider gilt fuer jede neue.
+ */
+router.put(
+  '/:id/stufen/:stufe/entscheider',
+  requireAuth,
+  requireRole('admin'),
+  validateParams(AppStufeParams),
+  validateBody(StufeEntscheiderBody),
+  asyncHandler(async (req, res) => {
+    const data = await appStufen.setzeEntscheider({
+      appId: req.params.id,
+      stufe: req.params.stufe,
+      benutzerId: req.body.benutzer_id ?? null,
+      rolle: req.body.rolle ?? null,
+      durch: req.user.id,
+    });
+    logSecurityEvent({
+      userId: req.user.id,
+      action: 'stufe_entscheider_gesetzt',
+      details: {
+        app_id: req.params.id,
+        stufe: req.params.stufe,
+        entscheider: data.entscheider?.username ?? data.entscheider?.rolle ?? null,
       },
       ipAddress: req.ip,
       requestId: req.headers['x-request-id'],

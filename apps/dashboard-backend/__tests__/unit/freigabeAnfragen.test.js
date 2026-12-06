@@ -731,6 +731,8 @@ describe('freigabeZumLauf', () => {
       frist: 'morgen',
       angefragt_am: 'eben',
       stufe: null,
+      ausgaenge: null,
+      stufe_entscheider: null,
     });
     expect(f.kreis).toEqual(['bernd']);
     expect(f.satz).toMatch(/^Entscheidet: bernd,/);

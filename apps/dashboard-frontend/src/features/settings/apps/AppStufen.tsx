@@ -11,18 +11,37 @@
  * steht als Hinweis da — bei zwanzig Menschen fühlt sich sonst niemand gemeint.
  * Zur Wahl stehen nur Menschen mit Zugang; wer ihn verliert, fällt als
  * Standardperson aus, und der Hinweis sagt es.
+ *
+ * ENTSCHEIDER (J64): daneben je Stufe, wer sie ALLEIN entscheidet, eine
+ * Person oder die Administratoren. Dann zählt der Kreis nicht mehr: jeder
+ * andere hört beim Versuch, wer dran ist.
  */
 import { Meldung, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@marken';
 import { SkeletonText } from '@/components/ui/Skeleton';
 import { useToast } from '@/contexts/ToastContext';
-import { useAppStufen, useStufePersonSetzen, type AppStufe } from './useAppVerwaltung';
+import {
+  useAppStufen,
+  useStufeEntscheiderSetzen,
+  useStufePersonSetzen,
+  type AppStufe,
+} from './useAppVerwaltung';
 
 const NIEMAND = '__niemand__';
+const JEDER = '__jeder__';
+const ADMINS = '__admins__';
+
+/** Der Wert der Auswahl „Entscheidet“ aus dem, was das Backend nennt. */
+function entscheiderWert(s: AppStufe): string {
+  if (!s.entscheider) return JEDER;
+  if ('rolle' in s.entscheider) return ADMINS;
+  return String(s.entscheider.id);
+}
 
 export function AppStufen({ appId }: { appId: string }) {
   const toast = useToast();
   const { data, isLoading, isError } = useAppStufen(appId);
   const setzen = useStufePersonSetzen(appId);
+  const entscheiderSetzen = useStufeEntscheiderSetzen(appId);
 
   if (isLoading) return <SkeletonText lines={2} />;
   if (isError || !data) {
@@ -52,6 +71,27 @@ export function AppStufen({ appId }: { appId: string }) {
             wer
               ? `Neue Freigaben der Stufe ${name} liegen zuerst bei ${wer}.`
               : `Neue Freigaben der Stufe ${name} liegen bei allen mit Zugang.`
+          );
+        },
+      }
+    );
+  };
+
+  const waehleEntscheider = (s: AppStufe, wert: string) => {
+    const name = s.bezeichnung || s.stufe;
+    const rolle = wert === ADMINS ? 'admin' : null;
+    const benutzerId = wert === JEDER || wert === ADMINS ? null : Number(wert);
+    entscheiderSetzen.mutate(
+      { stufe: s.stufe, benutzerId, rolle },
+      {
+        onSuccess: () => {
+          const wer = data.personen.find(p => p.id === benutzerId)?.username;
+          toast.success(
+            wer
+              ? `Die Stufe ${name} entscheidet ab jetzt nur ${wer}.`
+              : rolle
+                ? `Die Stufe ${name} entscheiden ab jetzt nur Administratoren.`
+                : `Die Stufe ${name} darf ab jetzt jeder mit Zugang entscheiden.`
           );
         },
       }
@@ -102,6 +142,37 @@ export function AppStufen({ appId }: { appId: string }) {
                     data-testid={`stufe-${s.stufe}-${p.username}`}
                   >
                     {p.username}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={entscheiderWert(s)}
+              disabled={entscheiderSetzen.isPending}
+              onValueChange={wert => waehleEntscheider(s, wert)}
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-48"
+                aria-label={`Wer die Stufe ${s.bezeichnung || s.stufe} entscheidet`}
+                data-testid={`stufe-${s.stufe}-entscheider`}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={JEDER} data-testid={`stufe-${s.stufe}-entscheider-jeder`}>
+                  entscheidet: jeder mit Zugang
+                </SelectItem>
+                <SelectItem value={ADMINS} data-testid={`stufe-${s.stufe}-entscheider-admins`}>
+                  entscheidet: nur Administratoren
+                </SelectItem>
+                {data.personen.map(p => (
+                  <SelectItem
+                    key={p.id}
+                    value={String(p.id)}
+                    data-testid={`stufe-${s.stufe}-entscheider-${p.username}`}
+                  >
+                    {`entscheidet: nur ${p.username}`}
                   </SelectItem>
                 ))}
               </SelectContent>

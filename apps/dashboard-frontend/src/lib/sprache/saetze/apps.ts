@@ -39,6 +39,13 @@ export const SAETZE_APPS: Record<string, string> = {
   'Neue Freigaben der Stufe {} liegen bei allen mit Zugang.':
     'New releases of tier {} go to everyone with access.',
   'Standardperson der Stufe {}': 'Default person for tier {}',
+  // Entscheider je Stufe (J64)
+  'Die Stufe {} entscheidet ab jetzt nur {}.': 'From now on, only {2} decides tier {1}.',
+  'Die Stufe {} entscheiden ab jetzt nur Administratoren.':
+    'From now on, only administrators decide tier {}.',
+  'Die Stufe {} darf ab jetzt jeder mit Zugang entscheiden.':
+    'From now on, everyone with access may decide tier {}.',
+  'Wer die Stufe {} entscheidet': 'Who decides tier {}',
 
   // Apps: Verbindungen
   '{}× genutzt, zuletzt {}': 'used {1} times, last {2}',

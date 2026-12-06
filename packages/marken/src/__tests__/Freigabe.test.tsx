@@ -272,3 +272,30 @@ describe('Freigabe', () => {
     });
   });
 });
+
+describe('Freigabe als Weiche (6.2.0)', () => {
+  const WEICHE: FreigabeEintrag = {
+    ...OFFEN,
+    id: 9,
+    titel: 'Reklamation 12: Labor oder Praxis?',
+    ausgaenge: [
+      { name: 'labor', bezeichnung: 'Labor' },
+      { name: 'praxis', bezeichnung: 'Praxis' },
+    ],
+  };
+
+  it('zeigt je Ausgang einen Knopf statt Bestätigen, Ablehnen bleibt', async () => {
+    const { beiBestaetigen } = zeige([WEICHE]);
+    expect(screen.queryByTestId('freigabe-9-bestaetigen')).toBeNull();
+    expect(screen.getByTestId('freigabe-9-ablehnen')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('freigabe-9-ausgang-praxis'));
+    await waitFor(() => expect(beiBestaetigen).toHaveBeenCalledWith(WEICHE, undefined, 'praxis'));
+  });
+
+  it('nennt nach der Entscheidung den gewählten Ausgang', () => {
+    zeige([{ ...WEICHE, status: 'bestaetigt', ausgang: 'labor', entschiedenVon: 'bernd' }]);
+    expect(screen.getByTestId('freigabe-9-entscheidung')).toHaveTextContent(
+      'Ausgang Labor von bernd'
+    );
+  });
+});

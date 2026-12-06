@@ -54,13 +54,21 @@ class FreigabeAnfordernTool extends BaseTool {
             'Die benannte Freigabestufe aus dem Kopf des Flows (`stufen`). ' +
             'Ihre Frist gilt, wenn `frist_minuten` fehlt.',
         },
+        ausgaenge: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'Nur für eine Weiche: zwei bis fünf benannte Ausgänge, etwa ["Labor", "Praxis"]. ' +
+            'Wer entscheidet, wählt einen, und der Lauf geht damit weiter. Ohne: bestätigen oder ablehnen.',
+        },
       },
       required: ['titel'],
     };
   }
 
   /**
-   * @param {{titel: string, zusammenhang?: string, frist_minuten?: number, stufe?: string}} params
+   * @param {{titel: string, zusammenhang?: string, frist_minuten?: number, stufe?: string,
+   *          ausgaenge?: string[]}} params
    * @param {{runId?: number, appId?: string, stand?: string, slug?: string,
    *          stufen?: object[], fortsetzung?: object|null,
    *          onEvent?: Function, signal?: AbortSignal}} context
@@ -71,6 +79,8 @@ class FreigabeAnfordernTool extends BaseTool {
       entschieden_am: wann,
       benutzer,
       korrekturen,
+      ausgang,
+      ausgaenge,
     } = await freigabeAnfragen.anfordern(
       {
         runId: context.runId,
@@ -82,6 +92,8 @@ class FreigabeAnfordernTool extends BaseTool {
         frist_minuten: params.frist_minuten,
         stufe: params.stufe,
         stufen: context.stufen,
+        // Eine Weiche (J64, Kontrakt 16): zwei bis fuenf benannte Ausgaenge.
+        ausgaenge: params.ausgaenge ?? null,
         // Nur der deterministische Executor setzt das (`stepExecutor`): wo der
         // Lauf nach einem Neustart weitergeht. Ohne es bleibt die Freigabe
         // gueltig, der wartende Lauf aber nicht fortsetzbar.
@@ -104,7 +116,9 @@ class FreigabeAnfordernTool extends BaseTool {
     // `LaufBeendet` -- der Lauf ist dann in der Datenbank schon beendet, und
     // ein Text zurueck an das Modell waere die eine Antwort, die es NICHT
     // bekommen darf (es suchte sich sonst einen anderen Weg).
-    return freigabeAnfragen.erteiltText(benutzer, wann, korrekturen);
+    const gewaehlt =
+      ausgang && Array.isArray(ausgaenge) ? ausgaenge.find(a => a.name === ausgang) || null : null;
+    return freigabeAnfragen.erteiltText(benutzer, wann, korrekturen, gewaehlt);
   }
 }
 

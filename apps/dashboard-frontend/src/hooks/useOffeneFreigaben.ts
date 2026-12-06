@@ -72,6 +72,13 @@ export interface OffeneFreigabe {
    * Dann öffnet ein Klick die App beim Vorgang, sonst die Freigabe in Arasul.
    */
   app_zeigt_freigaben?: boolean;
+  /**
+   * Eine Weiche (J64, Kontrakt 16): zwei bis fünf benannte Ausgänge statt
+   * Bestätigen; `null` ist eine Freigabe ja/nein.
+   */
+  ausgaenge?: { name: string; bezeichnung?: string | null }[] | null;
+  /** Wer die Stufe allein entscheidet (J64): ein Konto oder die Rolle `admin`. */
+  stufe_entscheider?: { konto?: string; rolle?: string } | null;
 }
 
 /** Ein erkanntes Feld, wie das Backend es an der Anfrage führt. */
@@ -204,7 +211,7 @@ export function useEingereichteFreigaben() {
  * gehen die Felder mit, die der Mensch geändert hat (M5).
  */
 export type Entscheidung =
-  | { id: number; status: 'bestaetigt'; felder?: Record<string, string> }
+  | { id: number; status: 'bestaetigt'; felder?: Record<string, string>; ausgang?: string }
   | { id: number; status: 'abgelehnt'; begruendung: string };
 
 /**
@@ -232,9 +239,10 @@ export function useFreigabeEntscheiden() {
       const leib =
         e.status === 'abgelehnt'
           ? { begruendung: e.begruendung }
-          : e.felder
-            ? { felder: e.felder }
-            : {};
+          : {
+              ...(e.felder ? { felder: e.felder } : {}),
+              ...(e.ausgang ? { ausgang: e.ausgang } : {}),
+            };
       const res = await api.post<{ data: FreigabeEntschieden }>(pfad, leib);
       return res.data;
     },

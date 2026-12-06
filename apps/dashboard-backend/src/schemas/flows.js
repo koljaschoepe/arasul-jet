@@ -11,6 +11,7 @@
 
 const { z } = require('zod');
 const zeitplan = require('../services/flows/zeitplan');
+const { ausgaengeAus } = require('../services/flows/ausgaenge');
 
 // Werkzeuge, die ein Flow deklarieren darf. Muss zu services/flows/tools/*
 // passen — ein Name, den die Registry nicht kennt, ist ein Schreibfehler und
@@ -743,6 +744,27 @@ const FlowDefinition = z
             message: `Schritt "${step.name}" nennt die Stufe "${stufe}", die der Flow nicht deklariert (${stufenNamen.join(', ')})`,
           });
         }
+      }
+    }
+
+    // J64, Kontrakt 16: eine Weiche nennt zwei bis fünf verschiedene Ausgänge.
+    // Ein Platzhalter darin wird erst zur Laufzeit eingesetzt und dort geprüft.
+    for (const step of flow.schritte) {
+      const roh = step.werkzeug === 'freigabe_anfordern' ? step.parameter?.ausgaenge : undefined;
+      if (roh === undefined || (typeof roh === 'string' && roh.includes('{{'))) {
+        continue;
+      }
+      if (Array.isArray(roh) && roh.some(e => String(e).includes('{{'))) {
+        continue;
+      }
+      try {
+        ausgaengeAus(roh);
+      } catch (err) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['schritte'],
+          message: `Schritt "${step.name}": ${err.message}`,
+        });
       }
     }
 

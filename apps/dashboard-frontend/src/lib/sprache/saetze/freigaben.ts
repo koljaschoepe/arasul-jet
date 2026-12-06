@@ -25,6 +25,10 @@ export const SAETZE_FREIGABEN: Record<string, string> = {
   '{} Freigaben liegen bei anderen': '{} approvals are with others',
   '· liegt bei {} ·': '· with {} ·',
   '„{}" freigegeben. Der Lauf läuft weiter.': '“{}” approved. The run continues.',
+  // Weiche und Entscheider je Stufe (J64)
+  '„{}": {} gewählt. Der Lauf läuft weiter.': '“{1}”: {2} chosen. The run continues.',
+  'Diese Stufe entscheidet nur {}.': 'Only {} decides this tier.',
+  'Ausgang wählen: {}': 'Choose an outcome: {}',
   '„{}" freigegeben, 1 Feld geändert. Der Lauf läuft weiter.':
     '“{}” approved, 1 field changed. The run continues.',
   '„{}" freigegeben, {} Felder geändert. Der Lauf läuft weiter.':

@@ -775,6 +775,9 @@ verlieren.
 | `felder_schritt`    | text                     | ✅       |                                         |
 | `original`          | text                     | ✅       |                                         |
 | `korrekturen`       | jsonb                    | ✅       |                                         |
+| `ausgaenge`         | jsonb                    | ✅       |                                         |
+| `ausgang`           | text                     | ✅       |                                         |
+| `stufe_entscheider` | jsonb                    | ✅       |                                         |
 
 **Primary key:** `id`
 
@@ -823,10 +826,41 @@ verlieren.
 > Prozess wie nach einem Neustart. JSON an der Anfrage statt einer Tabelle:
 > eine Korrektur gibt es nur mit ihrer Entscheidung.
 
+> `ausgaenge`, `ausgang`, `stufe_entscheider` (Migration 220, J64): eine
+> Weiche trägt zwei bis fünf benannte Ausgänge (`[{name, bezeichnung}]`,
+> `NULL` = Freigabe ja/nein), das Bestätigen schreibt den gewählten
+> (`ausgang`, eine Kennung aus `ausgaenge`) in derselben Anweisung an die
+> Anfrage und an `flow_runs.ausgang`. `stufe_entscheider` ist die Abschrift des
+> Entscheiders der Stufe beim Anlegen (`{konto}` oder `{rolle}`, sonst `NULL`);
+> den Kreis selbst schreibt das Gerät in `entscheider_ids` / `entscheider_rolle`,
+> zusammengeführt mit der Regel des Laufs.
+
 **Indexes:** `idx_approvals_offen` — `(app_id, stand) WHERE status = 'offen'` ·
 `idx_approvals_liegt_bei` — `(liegt_bei) WHERE status = 'offen'` ·
 `idx_approvals_run` — `(run_id)` ·
 `idx_approvals_eine_offene_je_lauf` — UNIQUE `(run_id) WHERE status = 'offen'`
+
+## `app_stufen_entscheider`
+
+> Wer je App und Freigabestufe ALLEIN entscheidet (Migration 220, J64): eine
+> Person oder die Rolle `admin`, gesetzt vom Admin auf der Seite der App. Jede
+> neue Freigabe der Stufe hat ihn als einzigen Kreis.
+
+| Column        | Type                     | Nullable | Default |
+| ------------- | ------------------------ | -------- | ------- |
+| `app_id`      | text                     | ⛔       |         |
+| `stufe`       | text                     | ⛔       |         |
+| `user_id`     | bigint                   | ✅       |         |
+| `rolle`       | text                     | ✅       |         |
+| `gesetzt_von` | bigint                   | ✅       |         |
+| `gesetzt_am`  | timestamp with time zone | ⛔       | `now()` |
+
+**Primary key:** `(app_id, stufe)` · **Check:** genau eines von `user_id` und
+`rolle`; `rolle` nur `'admin'`
+
+**Foreign Keys:** `app_id` → `apps.id` (`ON DELETE CASCADE`) · `user_id` →
+`admin_users.id` (`ON DELETE CASCADE`) · `gesetzt_von` → `admin_users.id`
+(`ON DELETE SET NULL`)
 
 ## `app_stufen_personen`
 
@@ -2242,8 +2276,13 @@ Ollama und keine Selbstheilung.
 | `abschluss`      | jsonb                    | ✅       |                                         |
 | `ereignis`       | text                     | ✅       |                                         |
 | `titel`          | text                     | ✅       |                                         |
+| `ausgang`        | text                     | ✅       |                                         |
 | `created_at`     | timestamp with time zone | ⛔       | `now()`                                 |
 | `finished_at`    | timestamp with time zone | ✅       |                                         |
+
+> `ausgang` (Migration 220, J64): der zuletzt gewählte Ausgang einer Weiche
+> dieses Laufs, geschrieben in derselben Anweisung wie die Entscheidung;
+> `NULL` = keine Weiche. Die App liest ihn unter `GET /flows/runs/:id`.
 
 > `einreicher_id`/`freigabe_regel` (Migration 185, J35): wer den Lauf einer App
 > ausgelöst hat (aus `X-Arasul-User`, von der App genannt) und wer seine

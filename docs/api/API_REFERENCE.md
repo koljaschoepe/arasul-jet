@@ -675,6 +675,7 @@ benannten Tester. Sie haben getrennte Pfade und getrennte Container.
 | GET    | `/api/apps/modell-hinweise`                          | Schritte, deren Modell fehlt oder deren Wahl nicht mehr passt, über alle Apps (M5)                                                                                                       |
 | GET    | `/api/apps/:id/stufen`                               | Die Freigabestufen der App mit Standardperson, wählbaren Personen und Hinweis (M5)                                                                                                       |
 | PUT    | `/api/apps/:id/stufen/:stufe`                        | Standardperson einer Stufe setzen `{ benutzer_id }`, `null` nimmt sie zurück (M5)                                                                                                        |
+| PUT    | `/api/apps/:id/stufen/:stufe/entscheider`            | Wer die Stufe allein entscheidet: `{ benutzer_id }` oder `{ rolle: "admin" }`, beides `null` nimmt ihn zurück (J64)                                                                      |
 | POST   | `/api/apps/:id/laeufe/:runId/erneut`                 | Die Übergabe eines Laufs auf `nicht_uebergeben` noch einmal an die App (M5, Kontrakt 11)                                                                                                 |
 | GET    | `/api/laeufe`                                        | Die Läufe aller Apps mit Filtern, Fehler zuerst (Admin, M5)                                                                                                                              |
 | GET    | `/api/laeufe/:id`                                    | Ein Lauf samt Schritten, Freigaben und Person, aus jeder App (Admin, M5)                                                                                                                 |
@@ -695,6 +696,15 @@ Konten mit Zugang zur App. **PUT `/api/apps/:id/stufen/:stufe`** mit
 `{ "benutzer_id": 7 }` oder `{ "benutzer_id": null }`: `404`, wenn kein Flow der
 App die Stufe nennt, `400`, wenn die Person keinen Zugang hat. Offene Freigaben
 bleiben, wo sie liegen; die Person gilt für jede neue.
+
+Seit J64 (Kontrakt 16) nennt jede Stufe zusätzlich `entscheider`:
+`{ "id": 7, "username": "probe-j36-a" }`, `{ "rolle": "admin" }` oder `null`
+(jeder im Kreis). **PUT `/api/apps/:id/stufen/:stufe/entscheider`** mit
+`{ "benutzer_id": 7 }`, `{ "rolle": "admin" }` oder `{}`: dann entscheidet nur
+er, jeder andere bekommt `403` mit dem Namen. `404` ohne die Stufe, `400`, wenn
+die Person keinen Zugang hat oder beides genannt ist. Hat der Entscheider den
+Zugang verloren, steht in `hinweis`, dass niemand mehr entscheiden kann.
+Sicherheitsprotokoll: `stufe_entscheider_gesetzt`.
 
 **POST /api/apps/:id/einspielen:** Body `{ "version": "1.0.0", "stand": "test" }`.
 Ohne `stand` geht es in den **Teststand** — gerollt wird nach `test`, live
@@ -2410,10 +2420,19 @@ Sitzung, nicht über einen Schlüssel.
 | GET    | `/api/freigabe-anfragen`                 | Die offenen Freigaben, die beim Aufrufer liegen (M5: „Für Sie")          |
 | GET    | `/api/freigabe-anfragen/bei-anderen`     | Was der Aufrufer entscheiden dürfte, das aber bei einem anderen liegt    |
 | GET    | `/api/freigabe-anfragen/eingereicht`     | Was der Aufrufer eingereicht hat und noch offen ist, mit dem Kreis       |
-| POST   | `/api/freigabe-anfragen/:id/bestaetigen` | Ja. Body `{}` oder `{ felder }` (M5). Der Lauf läuft weiter              |
+| POST   | `/api/freigabe-anfragen/:id/bestaetigen` | Ja. Body `{}`, `{ felder }` (M5), bei einer Weiche `{ ausgang }` (J64)   |
 | POST   | `/api/freigabe-anfragen/:id/ablehnen`    | Nein, Body `{ begruendung }` (Pflicht). Der Lauf endet als `abgebrochen` |
 | POST   | `/api/freigabe-anfragen/:id/uebernehmen` | Die Anfrage liegt danach beim Aufrufer (Body `{}`, M5)                   |
 | POST   | `/api/freigabe-anfragen/:id/weitergeben` | Body `{ an }` (Benutzername): liegt danach bei ihm (M5)                  |
+
+**Weiche und Entscheider je Stufe (J64, Kontrakt 16).** Trägt die Anfrage
+`ausgaenge` (`[{ name, bezeichnung }]`, zwei bis fünf), verlangt
+`…/bestaetigen` `{ "ausgang": "labor" }` (Kennung oder Wort), sonst `400` mit
+den möglichen; eine Anfrage ohne `ausgaenge` weist einen `ausgang` mit `400`
+ab, ebenso eine Ablehnung mit Ausgang. Die Antwort nennt `ausgang`. Jede Liste
+nennt je Anfrage `ausgaenge` und `stufe_entscheider` (`{ konto }`, `{ rolle }`
+oder `null`). Wer nicht Entscheider der Stufe ist, bekommt beim Entscheiden
+und Übernehmen `403` mit dem Namen dessen, der dran ist.
 
 **Bei wem eine Freigabe liegt (M5, 04.10.2026).** Eine neue Anfrage liegt bei
 der **Standardperson ihrer Stufe** (`app_stufen_personen`, gesetzt unter `PUT
