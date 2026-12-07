@@ -284,10 +284,10 @@ describe('Freigabe als Weiche (6.2.0)', () => {
     ],
   };
 
-  it('zeigt je Ausgang einen Knopf statt Bestätigen, Ablehnen bleibt', async () => {
+  it('zeigt je Ausgang einen Knopf statt Bestätigen, ohne Nein keinen Ablehnen-Knopf', async () => {
     const { beiBestaetigen } = zeige([WEICHE]);
     expect(screen.queryByTestId('freigabe-9-bestaetigen')).toBeNull();
-    expect(screen.getByTestId('freigabe-9-ablehnen')).toBeInTheDocument();
+    expect(screen.queryByTestId('freigabe-9-ablehnen')).toBeNull();
     fireEvent.click(screen.getByTestId('freigabe-9-ausgang-praxis'));
     await waitFor(() => expect(beiBestaetigen).toHaveBeenCalledWith(WEICHE, undefined, 'praxis'));
   });
@@ -296,6 +296,74 @@ describe('Freigabe als Weiche (6.2.0)', () => {
     zeige([{ ...WEICHE, status: 'bestaetigt', ausgang: 'labor', entschiedenVon: 'bernd' }]);
     expect(screen.getByTestId('freigabe-9-entscheidung')).toHaveTextContent(
       'Ausgang Labor von bernd'
+    );
+  });
+});
+
+describe('Freigabe: Begründung zum Ausgang und Nein (6.3.0)', () => {
+  const OHNE_NEIN: FreigabeEintrag = {
+    ...OFFEN,
+    id: 11,
+    ausgaenge: [
+      { name: 'labor', bezeichnung: 'Labor' },
+      { name: 'praxis', bezeichnung: 'Praxis' },
+    ],
+  };
+
+  it('gibt die freiwillige Begründung als viertes Argument mit', async () => {
+    const { beiBestaetigen } = zeige([OHNE_NEIN]);
+    fireEvent.change(screen.getByTestId('freigabe-11-ausgang-begruendung'), {
+      target: { value: '  Kronenrand passt nicht  ' },
+    });
+    fireEvent.click(screen.getByTestId('freigabe-11-ausgang-labor'));
+    await waitFor(() =>
+      expect(beiBestaetigen).toHaveBeenCalledWith(
+        OHNE_NEIN,
+        undefined,
+        'labor',
+        'Kronenrand passt nicht'
+      )
+    );
+  });
+
+  it('lässt die Begründung weg, wenn keine geschrieben ist', async () => {
+    const { beiBestaetigen } = zeige([OHNE_NEIN]);
+    fireEvent.click(screen.getByTestId('freigabe-11-ausgang-praxis'));
+    await waitFor(() =>
+      expect(beiBestaetigen).toHaveBeenCalledWith(OHNE_NEIN, undefined, 'praxis')
+    );
+  });
+
+  it('behält Ablehnen, wenn die Weiche einen Ausgang Nein kennt', () => {
+    zeige([
+      {
+        ...OHNE_NEIN,
+        ausgaenge: [
+          { name: 'labor', bezeichnung: 'Labor' },
+          { name: 'nein', bezeichnung: 'Nein' },
+        ],
+      },
+    ]);
+    expect(screen.getByTestId('freigabe-11-ablehnen')).toBeInTheDocument();
+  });
+
+  it('behält Ablehnen bei Ja/Nein und ohne Ausgänge', () => {
+    zeige([OFFEN]);
+    expect(screen.getByTestId('freigabe-7-ablehnen')).toBeInTheDocument();
+    expect(screen.queryByTestId('freigabe-7-ausgang-begruendung')).toBeNull();
+  });
+
+  it('zeigt die Begründung auch nach einer Bestätigung', () => {
+    zeige([
+      {
+        ...OHNE_NEIN,
+        status: 'bestaetigt',
+        ausgang: 'labor',
+        begruendung: 'Kronenrand passt nicht',
+      },
+    ]);
+    expect(screen.getByTestId('freigabe-11-entscheidung')).toHaveTextContent(
+      'Grund: Kronenrand passt nicht'
     );
   });
 });

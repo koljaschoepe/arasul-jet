@@ -2415,15 +2415,15 @@ Ein Flow kann anhalten und um Freigabe bitten (Werkzeug `freigabe_anfordern`).
 Der Lauf steht dann auf `wartend`, und ein **Mensch** entscheidet — über die
 Sitzung, nicht über einen Schlüssel.
 
-| Method | Endpoint                                 | Description                                                              |
-| ------ | ---------------------------------------- | ------------------------------------------------------------------------ |
-| GET    | `/api/freigabe-anfragen`                 | Die offenen Freigaben, die beim Aufrufer liegen (M5: „Für Sie")          |
-| GET    | `/api/freigabe-anfragen/bei-anderen`     | Was der Aufrufer entscheiden dürfte, das aber bei einem anderen liegt    |
-| GET    | `/api/freigabe-anfragen/eingereicht`     | Was der Aufrufer eingereicht hat und noch offen ist, mit dem Kreis       |
-| POST   | `/api/freigabe-anfragen/:id/bestaetigen` | Ja. Body `{}`, `{ felder }` (M5), bei einer Weiche `{ ausgang }` (J64)   |
-| POST   | `/api/freigabe-anfragen/:id/ablehnen`    | Nein, Body `{ begruendung }` (Pflicht). Der Lauf endet als `abgebrochen` |
-| POST   | `/api/freigabe-anfragen/:id/uebernehmen` | Die Anfrage liegt danach beim Aufrufer (Body `{}`, M5)                   |
-| POST   | `/api/freigabe-anfragen/:id/weitergeben` | Body `{ an }` (Benutzername): liegt danach bei ihm (M5)                  |
+| Method | Endpoint                                 | Description                                                                                            |
+| ------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| GET    | `/api/freigabe-anfragen`                 | Die offenen Freigaben, die beim Aufrufer liegen (M5: „Für Sie")                                        |
+| GET    | `/api/freigabe-anfragen/bei-anderen`     | Was der Aufrufer entscheiden dürfte, das aber bei einem anderen liegt                                  |
+| GET    | `/api/freigabe-anfragen/eingereicht`     | Was der Aufrufer eingereicht hat und noch offen ist, mit dem Kreis                                     |
+| POST   | `/api/freigabe-anfragen/:id/bestaetigen` | Ja. Body `{}`, `{ felder }` (M5), bei einer Weiche `{ ausgang }` (J64), `begruendung` freiwillig (J65) |
+| POST   | `/api/freigabe-anfragen/:id/ablehnen`    | Nein, Body `{ begruendung }` (Pflicht). Der Lauf endet als `abgebrochen`                               |
+| POST   | `/api/freigabe-anfragen/:id/uebernehmen` | Die Anfrage liegt danach beim Aufrufer (Body `{}`, M5)                                                 |
+| POST   | `/api/freigabe-anfragen/:id/weitergeben` | Body `{ an }` (Benutzername): liegt danach bei ihm (M5)                                                |
 
 **Weiche und Entscheider je Stufe (J64, Kontrakt 16).** Trägt die Anfrage
 `ausgaenge` (`[{ name, bezeichnung }]`, zwei bis fünf), verlangt
@@ -2433,6 +2433,14 @@ ab, ebenso eine Ablehnung mit Ausgang. Die Antwort nennt `ausgang`. Jede Liste
 nennt je Anfrage `ausgaenge` und `stufe_entscheider` (`{ konto }`, `{ rolle }`
 oder `null`). Wer nicht Entscheider der Stufe ist, bekommt beim Entscheiden
 und Übernehmen `403` mit dem Namen dessen, der dran ist.
+
+**Begründung zum Ausgang (J65, Kontrakt 17).** `…/bestaetigen` nimmt zusätzlich
+`{ "begruendung": "…" }` (freiwillig, höchstens 2000 Zeichen), zu jedem Ausgang
+und zu Ja. Sie steht an der Anfrage (`begruendung` unter `GET /freigaben`, wie
+beim Ablehnen) und am Lauf (`ausgang_begruendung` unter `GET
+/api/v1/external/flows/runs/:id`). Eine Weiche, die keinen Ausgang `nein`,
+`ablehnen` oder `abgelehnt` kennt, zeigt in der Oberfläche keinen Knopf
+„Ablehnen“; der Weg `…/ablehnen` bleibt.
 
 **Bei wem eine Freigabe liegt (M5, 04.10.2026).** Eine neue Anfrage liegt bei
 der **Standardperson ihrer Stufe** (`app_stufen_personen`, gesetzt unter `PUT

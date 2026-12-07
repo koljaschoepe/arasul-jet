@@ -211,7 +211,13 @@ export function useEingereichteFreigaben() {
  * gehen die Felder mit, die der Mensch geändert hat (M5).
  */
 export type Entscheidung =
-  | { id: number; status: 'bestaetigt'; felder?: Record<string, string>; ausgang?: string }
+  | {
+      id: number;
+      status: 'bestaetigt';
+      felder?: Record<string, string>;
+      ausgang?: string;
+      begruendung?: string;
+    }
   | { id: number; status: 'abgelehnt'; begruendung: string };
 
 /**
@@ -242,6 +248,7 @@ export function useFreigabeEntscheiden() {
           : {
               ...(e.felder ? { felder: e.felder } : {}),
               ...(e.ausgang ? { ausgang: e.ausgang } : {}),
+              ...(e.begruendung ? { begruendung: e.begruendung } : {}),
             };
       const res = await api.post<{ data: FreigabeEntschieden }>(pfad, leib);
       return res.data;

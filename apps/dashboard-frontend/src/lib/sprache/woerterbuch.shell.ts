@@ -196,6 +196,9 @@ export const WOERTER_SHELL: Record<string, string> = {
   Beendet: 'Finished',
   Befehle: 'Commands',
   'Begründung für die Ablehnung von': 'Reason for rejecting',
+  'Begründung (freiwillig): sie steht danach dabei.':
+    'Reason (optional): it is shown with the decision.',
+  'Begründung zur Wahl bei': 'Reason for the choice on',
   'Bei der ersten Anmeldung wählen Sie ein eigenes Passwort.':
     'At your first sign-in you choose your own password.',
   'Bei einem Anbieter': 'With a provider',

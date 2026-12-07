@@ -1085,9 +1085,10 @@ async function entscheide(
         AND ${beiIhm(2)}
         AND ${AUSGANG_PASST}
       RETURNING a.id, a.run_id, a.app_id, a.stand, a.flow_name, a.titel, a.status,
-                a.frist, a.entschieden_am, a.korrekturen, a.ausgang, a.ausgaenge
+                a.frist, a.entschieden_am, a.korrekturen, a.ausgang, a.ausgaenge,
+                a.begruendung
      ), lauf AS (
-       UPDATE flow_runs r SET ausgang = e.ausgang
+       UPDATE flow_runs r SET ausgang = e.ausgang, ausgang_begruendung = e.begruendung
          FROM e WHERE r.id = e.run_id AND e.ausgang IS NOT NULL
      )
      SELECT * FROM e`,

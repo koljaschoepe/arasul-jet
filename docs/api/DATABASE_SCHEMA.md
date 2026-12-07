@@ -835,6 +835,10 @@ verlieren.
 > den Kreis selbst schreibt das Gerät in `entscheider_ids` / `entscheider_rolle`,
 > zusammengeführt mit der Regel des Laufs.
 
+> `approvals.begruendung` trägt seit J65 (Migration 221) auch zu einer
+> Bestätigung die freiwillige Begründung zum gewählten Ausgang; sie steht in
+> derselben Anweisung an `flow_runs.ausgang_begruendung`.
+
 **Indexes:** `idx_approvals_offen` — `(app_id, stand) WHERE status = 'offen'` ·
 `idx_approvals_liegt_bei` — `(liegt_bei) WHERE status = 'offen'` ·
 `idx_approvals_run` — `(run_id)` ·
