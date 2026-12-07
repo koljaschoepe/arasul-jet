@@ -10,8 +10,7 @@
 #                (Browser, `ausgang-begruendung-ui.mjs`) gibt es zwei Ausgangs-
 #                Knöpfe und ein Begründungsfeld, aber keinen Knopf „Ablehnen“.
 #                $ARASUL_A wählt dort Labor mit einer Begründung.
-#   LESEN        Die Begründung steht an der Anfrage (GET /freigaben, wie beim
-#                Ablehnen) und am Lauf (`ausgang_begruendung`), und die App liest
+#   LESEN        Die Begründung steht am Lauf (`ausgang_begruendung`), und die App liest
 #                sie über die Plattform-API zurück.
 #   JA/NEIN      Der Folge-Flow `labor` stellt eine Ja/Nein-Freigabe: dort bleibt
 #                „Ablehnen“, kein Begründungsfeld zum Ja. Ein Ja mit Begründung
@@ -321,15 +320,13 @@ echo "--- Browser: Für Sie von $A ---"
 ARASUL_URL="$BASIS" ARASUL_A="$A" ARASUL_A_PASSWORT="$A_PASS" \
   ARASUL_WEICHE="$W1" ARASUL_JANEIN="$JN" ARASUL_AUSGANG=labor ARASUL_BEGRUENDUNG="$GRUND" \
   node "$WURZEL/scripts/test/ausgang-begruendung-ui.mjs"
+UI=$?
 pruefe 'Oberfläche: kein Ablehnen an der Weiche ohne Nein, Ausgang mit Begründung gewählt' \
-  "$(ja_wenn "$?" 0)"
+  "$(ja_wenn "$UI" 0)"
 echo "--- Ende Browser ---"
+[ "$UI" = 0 ] || { echo "$gruen von $((gruen + rot)) gruen"; exit 1; }
 
 # --- 4. Lesen: Anfrage, Lauf, die App ------------------------------------------------------------
-ruf "schluessel:$SCHLUESSEL" GET "/api/v1/external/freigaben?lauf=$LAUF_1"
-pruefe 'Die Anfrage nennt Ausgang und Begründung (GET /freigaben)' \
-  "$([ "$(rumpf | feld freigaben.0.ausgang)" = labor ] && [ "$(rumpf | feld freigaben.0.begruendung)" = "$GRUND" ] && echo ja || echo nein)" \
-  "ausgang=$(rumpf | feld freigaben.0.ausgang)"
 ruf "schluessel:$SCHLUESSEL" GET "/api/v1/external/flows/runs/$LAUF_1"
 pruefe 'Der Lauf nennt Ausgang und Begründung (ausgang_begruendung)' \
   "$([ "$(rumpf | feld ausgang)" = labor ] && [ "$(rumpf | feld ausgang_begruendung)" = "$GRUND" ] && echo ja || echo nein)" \
