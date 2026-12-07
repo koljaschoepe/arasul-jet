@@ -77,7 +77,22 @@ try {
   pruefe(`${A} meldet sich an`, r.status() === 200, `HTTP ${r.status()}`);
   const page = await ctx.newPage();
   page.on('pageerror', e => console.log(`  seitenfehler: ${e.message}`));
-  await page.goto(`${URL}/workspace/dashboard`, { waitUntil: 'networkidle' });
+  const liste = async () => {
+    await page.goto(`${URL}/workspace`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page
+      .getByTestId('offene-freigaben')
+      .waitFor({ timeout: 30000 })
+      .catch(() => {});
+    await page.waitForTimeout(800);
+  };
+  // Auf der Startseite steht die Karte; die Knöpfe der Entscheidung stehen in der
+  // Einzelansicht, die der Titel öffnet.
+  const oeffne = async id => {
+    const knopf = page.getByTestId(`freigabe-${id}-oeffnen`);
+    if (await knopf.count()) await knopf.first().click();
+    await page.waitForTimeout(800);
+  };
+  await liste();
 
   const t = (id, teil) => page.getByTestId(`freigabe-${id}-${teil}`);
   const da = async (loc, ms = 20000) =>
@@ -87,6 +102,7 @@ try {
       .then(() => true)
       .catch(() => false);
 
+  await oeffne(WEICHE);
   pruefe(
     'Die Weiche steht in „Für Sie“ mit einem Knopf je Ausgang',
     await da(t(WEICHE, 'ausgaenge'))
@@ -98,6 +114,8 @@ try {
   pruefe('… mit einem Feld für die Begründung', await da(t(WEICHE, 'ausgang-begruendung'), 3000));
 
   if (JANEIN) {
+    await liste();
+    await oeffne(JANEIN);
     pruefe('Eine Ja/Nein-Freigabe steht daneben', await da(t(JANEIN, 'bestaetigen')));
     pruefe('… und behält ihren Knopf „Ablehnen“', (await t(JANEIN, 'ablehnen').count()) === 1);
     pruefe(
@@ -106,6 +124,14 @@ try {
     );
   }
 
+  if (rot > 0) {
+    console.log(
+      'ROT    Abbruch: die Weiche ist nicht wie erwartet zu sehen, nichts wird entschieden.'
+    );
+    process.exit(1);
+  }
+  await liste();
+  await oeffne(WEICHE);
   await t(WEICHE, 'ausgang-begruendung').fill(GRUND);
   const gesendet = page.waitForResponse(
     a =>
