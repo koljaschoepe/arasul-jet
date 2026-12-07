@@ -670,6 +670,15 @@ von …`. Je Ausgang einen anderen **Folge-Flow** startet die **App**: sie liest
 /api/v1/external/freigaben?lauf=<id>` und startet den passenden Flow. Die
 bedingte Stufe hängt so am richtigen Zweig und nicht am Ja.
 
+**Begründung zum Ausgang (J65, Kontrakt 17).** Wer einen Ausgang wählt, kann
+eine Begründung dazuschreiben (freiwillig, auch bei Ja). Sie geht mit
+`{ "ausgang": "labor", "begruendung": "…" }` an `…/bestaetigen` und steht an der
+Anfrage (`begruendung`) und am Lauf (`ausgang_begruendung`), lesbar wie die
+Begründung einer Ablehnung. Kennt die Weiche keinen Ausgang `nein`, `ablehnen`
+oder `abgelehnt`, kennt der Flow kein Nein: Muster `Freigabe` und die Freigabe
+des Dashboards zeigen dann keinen Knopf „Ablehnen“. Ja/Nein-Flows und alte
+Flows bleiben unverändert. Gemessen am Orin: `scripts/test/ausgang-begruendung-abnahme.sh`.
+
 **Ja/Nein ist der Sonderfall mit zwei Ausgängen:** eine Anfrage ohne
 `ausgaenge` nennt unter `GET /freigaben` `ausgang: "ja"` (bestätigt) oder
 `"nein"` (abgelehnt). Alte Flows laufen unverändert, am Lauf bleibt `ausgang`

@@ -456,7 +456,8 @@ export function OffeneFreigaben() {
     status: 'bestaetigt' | 'abgelehnt',
     grund = '',
     felder?: Record<string, string>,
-    ausgang?: string
+    ausgang?: string,
+    ausgangGrund?: string
   ) => {
     const d = await entscheiden.mutateAsync(
       status === 'bestaetigt'
@@ -465,6 +466,7 @@ export function OffeneFreigaben() {
             status,
             ...(felder ? { felder } : {}),
             ...(ausgang ? { ausgang } : {}),
+            ...(ausgangGrund ? { begruendung: ausgangGrund } : {}),
           }
         : { id: Number(e.id), status, begruendung: grund }
     );
@@ -583,8 +585,8 @@ export function OffeneFreigaben() {
             )}
             gewaehlt={gewaehlt}
             beiWahl={id => setGewaehlt(id === null ? null : Number(id))}
-            beiBestaetigen={(e, felder, ausgang) =>
-              entscheide(e, 'bestaetigt', '', felder, ausgang)
+            beiBestaetigen={(e, felder, ausgang, begruendung) =>
+              entscheide(e, 'bestaetigt', '', felder, ausgang, begruendung)
             }
             beiAblehnen={(e, grund) => entscheide(e, 'abgelehnt', grund)}
           />

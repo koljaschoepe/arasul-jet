@@ -146,13 +146,20 @@ beschreibe('Weiche und Entscheider je Stufe gegen echtes Postgres', () => {
       benutzerId: id['jwe-bernd'],
       status: 'bestaetigt',
       ausgang: 'Praxis',
+      begruendung: '  Der Patient ist ohnehin heute da.  ',
     });
     expect(ergebnis.ausgang).toBe('praxis');
+    expect(ergebnis.begruendung).toBe('Der Patient ist ohnehin heute da.');
     const entschieden = await wartet;
     expect(entschieden.ausgang).toBe('praxis');
 
-    const { rows: laeufe } = await db.query('SELECT ausgang FROM flow_runs WHERE id = $1', [r.id]);
+    const { rows: laeufe } = await db.query(
+      'SELECT ausgang, ausgang_begruendung FROM flow_runs WHERE id = $1',
+      [r.id]
+    );
     expect(laeufe[0].ausgang).toBe('praxis');
+    // J65: die Begruendung steht am Lauf wie an der Anfrage.
+    expect(laeufe[0].ausgang_begruendung).toBe('Der Patient ist ohnehin heute da.');
     const [fuerApp] = await freigabeAnfragen.listeFuerApp({
       appId: 'jwe-app',
       stand: 'live',
@@ -160,6 +167,7 @@ beschreibe('Weiche und Entscheider je Stufe gegen echtes Postgres', () => {
     });
     expect(fuerApp.ausgang).toBe('praxis');
     expect(fuerApp.ausgaenge).toHaveLength(2);
+    expect(fuerApp.begruendung).toBe('Der Patient ist ohnehin heute da.');
   });
 
   it('Ja/Nein bleibt der Sonderfall: die App liest ja, ein Ausgang wird abgewiesen', async () => {

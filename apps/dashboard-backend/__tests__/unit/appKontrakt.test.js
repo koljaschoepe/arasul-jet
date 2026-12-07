@@ -458,7 +458,10 @@ describe('Der Fingerabdruck des Kontraktes', () => {
     // an der Anfrage und am Lauf, `stufe_entscheider` an der Anfrage, dazu
     // `freigaben.weiche` und `freigaben.stufe_entscheider`. Ein Kit, das gegen
     // 15 prueft, liest diese Felder nicht; die Zahl geht mit.
-    expect(abdruck).toBe('dfff9c5510559f294907f2ba9ee329c317c59437c5bfaefdd63f2fdd3591ef84');
+    // 07.12.2026 (J65): Kontrakt 17, Begruendung zum Ausgang. `begruendung` beim
+    // Bestaetigen, an der Anfrage und `ausgang_begruendung` am Lauf, dazu
+    // `freigaben.weiche.begruendung`. Ein Kit, das gegen 16 prueft, liest sie nicht.
+    expect(abdruck).toBe('11e30220b0bbebde389c716239b98cc9c668a7115c017eef0cc6b696afe5e5a4');
   });
 
   /**

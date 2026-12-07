@@ -52,6 +52,9 @@ const BestaetigenBody = z
     // Eine Weiche (J64): der gewaehlte Ausgang, Kennung oder Wort. Ob die
     // Anfrage ihn fuehrt, prueft der Dienst.
     ausgang: z.string().trim().min(1).max(60).optional(),
+    // J65: zu jedem gewaehlten Ausgang (auch Ja) eine Begruendung, freiwillig.
+    // Sie steht danach an der Anfrage und am Lauf, wie beim Ablehnen.
+    begruendung: z.string().trim().min(1).max(2000).optional(),
   })
   .strict();
 

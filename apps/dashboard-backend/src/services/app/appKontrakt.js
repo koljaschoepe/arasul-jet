@@ -64,7 +64,16 @@ const { MIN_AUSGAENGE, MAX_AUSGAENGE } = require('../flows/ausgaenge');
  * mitgeht. Das ist die einzige Stelle, an der diese Zahl ueberhaupt eine
  * Bedeutung bekommt.
  */
-const KONTRAKT_VERSION = 16;
+const KONTRAKT_VERSION = 17;
+
+/*
+ * Fassung 17 (J65, 07.12.2026): Begruendung zum Ausgang. `POST
+ * /api/freigabe-anfragen/:id/bestaetigen` nimmt `begruendung` (freiwillig, zu
+ * jedem Ausgang und zu Ja); sie steht an der Anfrage (`begruendung` unter
+ * `GET /freigaben`) und am Lauf (`ausgang_begruendung`). Eine Weiche ohne
+ * Ausgang `nein`, `ablehnen` oder `abgelehnt` zeigt keinen Knopf „Ablehnen“.
+ * Jeder Flow von Fassung 16 laeuft unveraendert.
+ */
 
 /*
  * Fassung 16 (J64, 06.12.2026): Weiche und Entscheider je Stufe. Ein
@@ -490,7 +499,7 @@ const FREIGABE_REGELN = Object.freeze([
   'Der kurze Titel des Laufs (seit Kontrakt 14): `titel` beim Start (höchstens 120 Zeichen, freiwillig), sonst bildet das Gerät ihn bei einer Erkennung aus den ersten drei erkannten Werten in der Reihenfolge von `ergebnis.felder`. Er steht vorn an jeder Freigabe des Laufs (`<titel> – <Grund>`), damit zwei Karten zu unterscheiden sind; `GET /flows/runs/:id` nennt ihn als `titel`. Was die App beim Start nannte, überschreibt das Gerät nicht.',
   'Bei wem eine Freigabe liegt, setzt NIE die App und nie der Flow: eine neue Anfrage liegt bei der Standardperson ihrer Stufe, die der Administrator je App und Stufe in der Verwaltung setzt; ohne sie bei allen im Kreis. Jeder im Kreis kann sie übernehmen oder an einen anderen im Kreis weitergeben; entscheiden kann nur, bei dem sie liegt. `GET /freigaben` nennt je offener Anfrage `liegt_bei`.',
   'Entscheider je Stufe (seit Kontrakt 16): der Administrator kann je App und Stufe einen Entscheider setzen, eine Person oder die Rolle `admin`. Dann entscheidet NUR er: jede neue Freigabe der Stufe hat ihn als einzigen Kreis (enger gezogen mit der Regel des Laufs, nie weiter), liegt bei ihm, und jeder andere bekommt beim Entscheiden oder Übernehmen 403 mit dem Satz, wer dran ist. `GET /freigaben` und `offen` am Lauf nennen ihn als `stufe_entscheider` (`{"konto": "name"}` oder `{"rolle": "admin"}`, null ohne). Kann danach niemand entscheiden (er hat eingereicht oder keinen Zugang), hält der Lauf nicht an, sondern endet als `fehler` mit diesem Grund. Der Flow nennt weiter keine Person: den Entscheider setzt nur der Administrator.',
-  'Weiche (seit Kontrakt 16): ein `freigabe_anfordern`-Schritt mit `parameter.ausgaenge` (zwei bis fünf, etwa `[Labor, Praxis]`) fragt nicht Ja/Nein, sondern nach einem Ausgang. Die Kennung eines Ausgangs entsteht aus seinem Wort (Kleinbuchstaben, Umlaute ausgeschrieben, sonst `_`: `Zurück zur Klärung` → `zurueck_zur_klaerung`); keine zweimal. Wer entscheidet, bestätigt mit `{"ausgang": "labor"}` (Kennung oder Wort); ohne Ausgang oder mit einem fremden antwortet das Gerät 400 mit den möglichen. Ablehnen bleibt möglich und beendet den Lauf. Der gewählte Ausgang steht an der Anfrage (`ausgang`, `ausgaenge` unter `GET /freigaben`) und am Lauf (`ausgang` unter `GET /flows/runs/:id`), der Lauf geht danach weiter, und die Ausgabe des Schritts beginnt mit `Ausgang „Labor" (labor) gewählt von …`. Je Ausgang einen anderen Folge-Flow startet die APP: sie liest `ausgang` am Lauf und startet den passenden Flow mit `POST flows/<name>/run`.',
+  'Weiche (seit Kontrakt 16): ein `freigabe_anfordern`-Schritt mit `parameter.ausgaenge` (zwei bis fünf, etwa `[Labor, Praxis]`) fragt nicht Ja/Nein, sondern nach einem Ausgang. Die Kennung eines Ausgangs entsteht aus seinem Wort (Kleinbuchstaben, Umlaute ausgeschrieben, sonst `_`: `Zurück zur Klärung` → `zurueck_zur_klaerung`); keine zweimal. Wer entscheidet, bestätigt mit `{"ausgang": "labor"}` (Kennung oder Wort); ohne Ausgang oder mit einem fremden antwortet das Gerät 400 mit den möglichen. Ablehnen bleibt über den Weg möglich und beendet den Lauf; die Oberfläche zeigt den Knopf nur, wenn die Weiche einen Ausgang `nein`, `ablehnen` oder `abgelehnt` kennt (seit Kontrakt 17). Zu dem gewählten Ausgang kann `{"begruendung": "…"}` mitkommen (freiwillig, seit Kontrakt 17): sie steht an der Anfrage (`begruendung`) und am Lauf (`ausgang_begruendung`). Der gewählte Ausgang steht an der Anfrage (`ausgang`, `ausgaenge` unter `GET /freigaben`) und am Lauf (`ausgang` unter `GET /flows/runs/:id`), der Lauf geht danach weiter, und die Ausgabe des Schritts beginnt mit `Ausgang „Labor" (labor) gewählt von …`. Je Ausgang einen anderen Folge-Flow startet die APP: sie liest `ausgang` am Lauf und startet den passenden Flow mit `POST flows/<name>/run`.',
   'Ja/Nein ist der Sonderfall mit zwei Ausgängen: eine Anfrage ohne `ausgaenge` nennt unter `GET /freigaben` `ausgang` `ja` (bestätigt) oder `nein` (abgelehnt), offen null; `ausgaenge` ist null, und am Lauf bleibt `ausgang` null. Alte Flows laufen unverändert.',
 ]);
 
@@ -981,6 +990,12 @@ function kontrakt() {
         entscheiden: { weg: '/api/freigabe-anfragen/:id/bestaetigen', feld: 'ausgang' },
         anfrage: ['ausgaenge', 'ausgang'],
         lauf: { weg: '/api/v1/external/flows/runs/:id', feld: 'ausgang' },
+        // J65, Kontrakt 17: die freiwillige Begruendung zum Ausgang.
+        begruendung: {
+          entscheiden: 'begruendung',
+          anfrage: 'begruendung',
+          lauf: 'ausgang_begruendung',
+        },
         ja_nein: ['ja', 'nein'],
       },
       // J64, Kontrakt 16: wer eine Stufe allein entscheidet.

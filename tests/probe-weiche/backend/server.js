@@ -10,7 +10,7 @@
  *
  *   POST /einreichen?nummer=<nr>  startet `reklamation` mit dem Menschen aus
  *                                 X-Arasul-User als Einreicher, { lauf }
- *   GET  /lauf?lauf=<id>          { status, ausgang, freigabe } aus dem Geraet
+ *   GET  /lauf?lauf=<id>          { status, ausgang, ausgang_begruendung, freigabe } aus dem Geraet
  *   POST /weiter?lauf=<id>        liest den Ausgang am Lauf und startet je
  *                                 Ausgang den Folge-Flow, { ausgang, flow, lauf }
  *
@@ -114,6 +114,7 @@ const server = http.createServer(async (anfrage, antwort) => {
       antwort: code,
       status: rumpf?.status ?? null,
       ausgang: rumpf?.ausgang ?? null,
+      ausgang_begruendung: rumpf?.ausgang_begruendung ?? null,
       freigabe: rumpf?.freigabe ?? null,
     });
     return;

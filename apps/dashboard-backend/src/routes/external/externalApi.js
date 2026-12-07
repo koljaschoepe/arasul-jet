@@ -1076,6 +1076,7 @@ router.post(
       result: run.result || null,
       error: run.error || null,
       ausgang: run.ausgang ?? null,
+      ausgang_begruendung: run.ausgang_begruendung ?? null,
       steps_used: run.steps_used ?? null,
       schritte: schritteFuerApp(run),
       // Wer entscheidet und wo (J35) -- siehe GET /flows/runs/:id. Aus den
@@ -1190,6 +1191,7 @@ router.get(
       // Der zuletzt gewaehlte Ausgang einer Weiche (J64, Kontrakt 16), sonst
       // null. Daran startet die App je Ausgang ihren Folge-Flow.
       ausgang: run.ausgang ?? null,
+      ausgang_begruendung: run.ausgang_begruendung ?? null,
       steps_used: run.steps_used ?? null,
       // Die Kette selbst (Phase H7): `steps_used` ist ihre Laenge, `schritte`
       // ist sie. Der Kontrakt verspricht sie seit C5.

@@ -81,6 +81,7 @@ export const SAETZE_FREIGABEN: Record<string, string> = {
   'Vorschlag der KI: {}': 'AI suggestion: {}',
   'Frist: {}': 'Deadline: {}',
   'Begründung für die Ablehnung von {}': 'Reason for rejecting {}',
+  'Begründung zur Wahl bei {}': 'Reason for the choice on {}',
   'seit {}': 'since {}',
   '{} von Ihnen': '{} from you',
   '{} in diesem Filter': '{} in this filter',
