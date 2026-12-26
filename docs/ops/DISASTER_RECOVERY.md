@@ -108,7 +108,7 @@ docker compose up -d postgres-db
 # 1. JetPack auf neuem Jetson flashen (NVIDIA SDK Manager)
 
 # 2. Aus dem Auslieferungsartefakt installieren (docs/ops/AUSLIEFERUNG.md):
-curl -fsSL https://arasul.de/api/install | bash
+curl -fsSL https://www.arasul.de/api/install | sh -s -- --token=IHR_INSTALLATIONSCODE
 #    oder von Hand aus dem Release:
 #    tar xzf arasul-<fassung>.tar.gz && cd arasul-<fassung> && ./install.sh
 

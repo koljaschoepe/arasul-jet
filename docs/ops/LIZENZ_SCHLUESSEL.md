@@ -1,6 +1,6 @@
 # Lizenzschlüssel und Abo-Dateien
 
-Stand: 30.11.2026 (Auftrag abo-lizenzdatei, J63). Für den Inhaber von Arasul,
+Stand: 26.12.2026 (Stufen des Abos; davor Auftrag abo-lizenzdatei, J63). Für den Inhaber von Arasul,
 nicht für Kunden.
 
 Das Gerät prüft eine **signierte Lizenzdatei** gegen den öffentlichen
@@ -62,13 +62,16 @@ Das Werkzeug gibt nur aus, was gegen `config/public_license_key.pem` besteht.
    ```bash
    node scripts/util/lizenz-signieren.js --abo \
      --kunde "Muster Metallbau GmbH" \
+     --stufe team \
      --geraet <fingerabdruck> \
      --bis 2027-12-31 \
      --aus muster-metallbau-2027.arasul-lizenz
    ```
 
    `--abo` schreibt `art: "abo"`, die Firma, die Laufzeit (heute bis
-   `--bis`, 23:59:59 UTC, oder `--tage`) und unbegrenzt Apps und Nutzer. Ohne
+   `--bis`, 23:59:59 UTC, oder `--tage`), unbegrenzt Apps und die Nutzergrenze
+   der Stufe: `--stufe start` bis 5, `team` bis 25, `firma` ohne Grenze (Vorgabe,
+   wie auf der Website). Es sind dieselben Felder, die die Website ausstellt. Ohne
    `--geraet` stellt das Werkzeug kein Abo aus: das Gerät lehnt eine Abo-Datei
    ohne Bindung ab, sonst schaltete eine Datei jedes Gerät jeder Firma frei.
 
@@ -82,13 +85,13 @@ Ablauf schicken. Der Admin spielt sie ein, sie gilt sofort, ohne Ausfall.
 
 | Fall                                         | Ergebnis                                                         |
 | -------------------------------------------- | ---------------------------------------------------------------- |
-| gültig, an dieses Gerät gebunden             | freigeschaltet, unbegrenzt Apps und Personen                     |
+| gültig, an dieses Gerät gebunden             | freigeschaltet, Apps ohne Grenze, Personen nach der Stufe        |
 | falsche Signatur oder veränderter Inhalt     | abgelehnt, nichts geschrieben, bisherige Lizenz bleibt           |
 | an ein anderes Gerät gebunden (fremde Firma) | abgelehnt, die Meldung nennt die Firma der Datei                 |
 | Abo-Datei ohne Bindung oder ohne Firma       | abgelehnt (fail-closed)                                          |
 | abgelaufen, höchstens 30 Tage                | arbeitet weiter, Hinweis an den Admin mit dem Tag „nur lesen ab“ |
 | abgelaufen, mehr als 30 Tage                 | nur lesen: ansehen und exportieren, nichts anlegen oder ändern   |
-| keine Datei                                  | Community (drei Konten, drei Apps), wie seit J35                 |
+| keine Datei                                  | ohne Lizenz (drei Konten, drei Apps), wie seit J35               |
 
 Gemessen in `scripts/test/lizenz-signatur.js` (Abschnitt 11) und
 `apps/dashboard-backend/__tests__/unit/nurLesen.test.js`. Das Gerät ruft

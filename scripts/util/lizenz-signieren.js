@@ -20,9 +20,12 @@
  * `docs/ops/LIZENZ_SCHLUESSEL.md`.
  *
  * DAS ABO (J63, 30.11.2026): `--abo` stellt die Datei fuer das Abo aus --
- * Firma, Laufzeit, unbegrenzt Apps und Nutzer, und PFLICHTGEMAESS an das
- * Geraet der Firma gebunden (`--geraet`); ohne Bindung lehnt das Geraet eine
- * Abo-Datei ab. Die Laufzeit endet mit `--bis JJJJ-MM-TT` (Ende des bezahlten
+ * Firma, Laufzeit, unbegrenzt Apps, Nutzer nach der Stufe, und PFLICHTGEMAESS
+ * an das Geraet der Firma gebunden (`--geraet`); ohne Bindung lehnt das Geraet
+ * eine Abo-Datei ab. Die Stufe (Beschluss 26.12.2026) nennt `--stufe`: `start`
+ * bis 5 Nutzer, `team` bis 25, `firma` ohne Grenze. Ohne Angabe gilt `firma`,
+ * wie auf der Website (`STUFE_OHNE_ANGABE`). Die Nutzlast ist dieselbe wie dort
+ * (arasul-website, `lib/license.ts`). Die Laufzeit endet mit `--bis JJJJ-MM-TT` (Ende des bezahlten
  * Zeitraums, 23:59:59 UTC) oder nach `--tage`. Verlaengert wird, indem die
  * neue Datei vor dem Ablauf eingespielt wird: sie ersetzt die alte sofort.
  *
@@ -33,7 +36,7 @@
  *
  * Aufruf:
  *   node scripts/util/lizenz-signieren.js --abo --kunde "Muster GmbH" \
- *     --geraet <hardwareFingerprint> --bis 2027-12-31 --aus muster.arasul-lizenz
+ *     --stufe team --geraet <hardwareFingerprint> --bis 2027-12-31 --aus muster.arasul-lizenz
  *   node scripts/util/lizenz-signieren.js --kunde "Muster GmbH" \
  *     --stufe professional [--max-apps 5] [--max-konten 10] --tage 365 \
  *     [--geraet <hardwareFingerprint>] [--aus lizenz.key]
@@ -55,6 +58,8 @@ const WURZEL = path.resolve(__dirname, '..', '..');
 const OEFFENTLICH =
   process.env.LICENSE_PUBLIC_KEY_PATH || path.join(WURZEL, 'config/public_license_key.pem');
 const STUFEN = ['professional', 'enterprise'];
+/** Die Stufen des Abos und ihre Nutzergrenze, -1 heisst ohne Grenze. */
+const ABO_STUFEN = { start: 5, team: 25, firma: -1 };
 const SCHLUESSELBUND = { dienst: 'Arasul Lizenz privat', konto: 'arasul' };
 const BITWARDEN_EINTRAG = 'Arasul Lizenz privat';
 
@@ -64,7 +69,7 @@ function abbruch(meldung) {
 }
 
 function argumente(argv) {
-  const a = { stufe: 'professional', tage: 365, schluesselStdin: false };
+  const a = { tage: 365, schluesselStdin: false };
   for (let i = 0; i < argv.length; i += 1) {
     const name = argv[i];
     const wert = () => {
@@ -125,8 +130,10 @@ function argumente(argv) {
   if (!a.kunde) {
     abbruch('--kunde fehlt: eine Lizenz nennt, fuer wen sie gilt');
   }
-  if (!STUFEN.includes(a.stufe)) {
-    abbruch(`--stufe ${a.stufe} gibt es nicht (${STUFEN.join(', ')})`);
+  a.stufe = a.stufe ?? (a.abo ? 'firma' : 'professional');
+  const erlaubt = a.abo ? Object.keys(ABO_STUFEN) : STUFEN;
+  if (!erlaubt.includes(a.stufe)) {
+    abbruch(`--stufe ${a.stufe} gibt es ${a.abo ? 'im Abo ' : ''}nicht (${erlaubt.join(', ')})`);
   }
   // Beide Grenzen duerfen in der Nutzlast stehen und muessen nicht (J35):
   // ohne sie gilt die Vorgabe der Stufe, und die ist fuer professional und
@@ -145,16 +152,17 @@ function argumente(argv) {
     a[feld] = zahl;
   }
   if (a.abo) {
-    // Das Abo heisst unbegrenzt Apps und Nutzer (Beschluss 24.11.2026) und
-    // gilt nur auf dem Geraet der Firma, die es bezahlt.
+    // Das Abo gilt nur auf dem Geraet der Firma, die es bezahlt, und seine
+    // Grenzen kommen allein aus der Stufe.
     if (!a.geraet) {
       abbruch('--abo braucht --geraet: eine Abo-Lizenz ohne Bindung lehnt das Geraet ab');
     }
     if (a.maxApps !== undefined || a.maxUsers !== undefined) {
       abbruch(
-        '--abo ist unbegrenzt bei Apps und Nutzern; --max-apps und --max-konten passen nicht'
+        '--abo nimmt die Grenzen aus --stufe (start, team, firma); --max-apps und --max-konten passen nicht'
       );
     }
+    a.aboStufe = a.stufe;
     a.stufe = 'professional';
   }
   if (a.bis !== undefined) {
@@ -267,7 +275,8 @@ function main() {
   };
   if (a.abo) {
     nutzlast.maxApps = -1;
-    nutzlast.maxUsers = -1;
+    nutzlast.maxUsers = ABO_STUFEN[a.aboStufe];
+    nutzlast.stufe = a.aboStufe;
   }
   if (a.maxApps !== undefined) {
     nutzlast.maxApps = a.maxApps;
@@ -300,7 +309,7 @@ function main() {
     process.stdout.write(`${lizenz}\n`);
   }
   process.stderr.write(
-    `lizenz-signieren: ${a.abo ? 'Abo, ' : ''}${nutzlast.tier}, ` +
+    `lizenz-signieren: ${a.abo ? `Abo ${a.aboStufe}, ` : ''}${nutzlast.tier}, ` +
       `maxApps ${nutzlast.maxApps ?? '(Vorgabe der Stufe)'}, ` +
       `maxUsers ${nutzlast.maxUsers ?? '(Vorgabe der Stufe)'}, ` +
       `fuer "${nutzlast.customer}", bis ${nutzlast.expires_at.slice(0, 10)}` +

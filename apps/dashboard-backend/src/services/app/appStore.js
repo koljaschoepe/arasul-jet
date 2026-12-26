@@ -578,10 +578,11 @@ async function pruefeAppGrenze(appId) {
   }
   const namen = rows.map(z => z.id);
   throw new ConflictError(
-    `Die Lizenz dieses Geräts trägt ${grenze.limit} Apps, es sind ${grenze.current}: ` +
+    `${await licenseService.grenzeInWorten(grenze.limit, 'Apps')}, es sind ${grenze.current}: ` +
       `${namen.join(', ')}. „${appId}“ kommt nicht dazu. Test und Live zählen zusammen, ` +
       'jede eingespielte App belegt einen Platz. Entfernen Sie eine App (Einstellungen → Apps → ' +
-      'App entfernen) oder erweitern Sie die Lizenz (Verwaltung → Gerät → Lizenz).',
+      `App entfernen) oder spielen Sie die Lizenzdatei eines Abos ein (${licenseService.PREIS_SEITE}, ` +
+      'Verwaltung → Gerät → Lizenz).',
     { grenze: grenze.limit, belegt: grenze.current, apps: namen, abgewiesen: appId }
   );
 }

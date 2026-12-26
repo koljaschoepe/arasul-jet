@@ -609,13 +609,14 @@ ist, dazu seine eigenen Flow-Läufe. Alles andere beantwortet das Gerät mit
 **Verwaltung → Gerät → Lizenz** zeigt, was das Gerät trägt: die **Stufe**,
 die **Personen** (genutzt von erlaubt) und bis wann sie **gültig** ist;
 aufgeklappt die **Apps** (genutzt von erlaubt) und den Fingerabdruck. Ohne Lizenz steht das
-Gerät auf **Community**: drei Konten, drei Apps. Der Administrator zählt mit,
+Gerät auf **Ohne Lizenz**: drei Konten, drei Apps. Der Administrator zählt mit,
 ein stillgelegtes Konto nicht; bei den Apps zählt jede eingespielte App, Test-
 und Livestand zusammen. Ist eine Grenze erreicht, lehnt das Gerät das vierte
 Konto (und die vierte App) mit einem Satz ab, der hierher zeigt. Einen Platz
 machen Sie frei, indem Sie ein Konto stilllegen oder eine App entfernen.
 
-Mit einer gekauften Lizenz (**Professional**) gibt es keine Grenze. Die Lizenz
+Wie viele Personen Sie anlegen können, sagt die Stufe Ihres Abos (nächster
+Abschnitt); Apps sind darin ohne Grenze. Die Lizenz
 ist eine Zeile Text; „Einspielen“ öffnet einen Dialog mit einem Feld dafür,
 und sie wird geprüft, bevor sie gilt. Ist sie an ein Gerät gebunden, braucht
 der Aussteller dessen **Fingerabdruck**, er steht aufgeklappt unter
@@ -631,20 +632,24 @@ Ohne Anmeldung, per SSH am Gerät (so spielt das Ara-Kit sie ein):
 ```
 
 `entfernen` nimmt die Lizenz wieder vom Gerät, wie **DELETE /api/license**:
-danach steht es auf Community (Stand 25.09.2026).
+danach steht es auf „Ohne Lizenz“.
 
 #### Das Abo (seit 30.11.2026)
 
-Arasul kostet 390 € im Monat je Firma (jährlich 3.900 €), ohne Grenze bei
-Apps und Personen. Das Abo kommt als **Lizenzdatei**: Firma, Laufzeit und
-„unbegrenzt“ stehen darin, unterschrieben von Arasul und an Ihr Gerät
-gebunden. Das Gerät prüft die Datei selbst und meldet nichts nach außen.
+Arasul ist ein Abo je Firma in drei Stufen: bis 5 Nutzer, bis 25 Nutzer oder
+ohne Nutzergrenze, Apps überall ohne Grenze. Die Preise stehen auf
+<https://www.arasul.de/preis>. Das Abo kommt als **Lizenzdatei**: Firma,
+Laufzeit und Nutzergrenze stehen darin, unterschrieben von Arasul und an Ihr
+Gerät gebunden. Das Gerät prüft die Datei selbst und meldet nichts nach außen.
 
 - **Einspielen und verlängern:** Verwaltung → Gerät → Lizenz, „Einspielen“,
   dann „Datei wählen“ (oder den Inhalt einfügen). Die neue Datei gilt sofort,
   ohne Neustart. Spielen Sie die Verlängerung vor dem Ablauf ein, dann gibt es
   keinen Ausfall. Die Seite zeigt **Firma**, **gültig bis** und darunter, ab
   wann die Laufzeit gilt.
+- **Stufe wechseln:** Die Datei der neuen Stufe einspielen, ihre Grenze gilt
+  sofort. Haben Sie nach einem Wechsel nach unten mehr Personen als erlaubt,
+  arbeiten alle weiter; neue kommen erst dazu, wenn wieder Platz ist.
 - **Eine Datei, die nicht passt,** ändert nichts: falsche Unterschrift, eine
   Datei für das Gerät einer anderen Firma oder eine Abo-Datei ohne Bindung an
   ein Gerät lehnt das Gerät mit einem Satz ab, und die bisherige Lizenz bleibt.

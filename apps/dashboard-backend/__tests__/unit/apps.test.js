@@ -476,6 +476,8 @@ jest.mock('../../src/utils/auditLog', () => ({ logSecurityEvent: jest.fn() }));
 jest.mock('../../src/services/app/licenseService', () => ({
   checkLimit: jest.fn().mockResolvedValue({ allowed: true, limit: -1, current: 0 }),
   istNurLesen: jest.fn().mockResolvedValue(false),
+  grenzeInWorten: jest.fn(async (zahl, was) => `Das Abo dieses Geräts trägt ${zahl} ${was}`),
+  PREIS_SEITE: 'https://www.arasul.de/preis',
 }));
 // Die Datenbank je App (H7) legt im Cluster an und fragt `pg_database`. Das
 // hat mit den Wegen dieser Datei nichts zu tun -- gemessen wird hier, dass

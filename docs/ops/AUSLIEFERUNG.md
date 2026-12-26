@@ -18,8 +18,8 @@ Tag `v1.2.0` im Jet-Repo
         └─ scripts/deploy/artefakt-bauen.sh
              └─ arasul-1.2.0.tar.gz  (+ .sha256)
                   └─ GitHub-Release am öffentlichen Jet-Repo
-                       └─ ARA_INSTALLER_URL der Website zeigt darauf
-                            └─ curl arasul.de/api/install | bash
+                       └─ /api/download der Website nimmt das neueste
+                            └─ curl …/api/install | sh -s -- --token=…
                                  └─ install.sh im Artefakt
                                       └─ ./arasul bootstrap
 ```
@@ -63,6 +63,23 @@ git push origin v0.3.1
 
 Der Grund hängt damit für immer am Tag-Objekt und nicht in einem
 Lauf-Protokoll, das nach dreißig Tagen weg ist.
+
+### Eine Fassung freigeben
+
+1. Notizen schreiben: `docs/releases/<Fassung>.md`, für den Menschen, der das
+   Gerät betreibt. `release.yml` nimmt sie als Text des Releases; fehlt die
+   Datei, steht dort nur die Anleitung zum Installieren.
+2. Den PR mergen und auf ein grünes `main` warten (CI **und** Deploy).
+3. Die Spitze von `main` taggen und schieben, sonst nichts:
+
+   ```bash
+   git fetch origin && git tag -a v<Fassung> origin/main -m "Arasul <Fassung>"
+   git push origin v<Fassung>
+   ```
+
+4. Den Lauf „Release“ abwarten, dann nachrechnen: `gh release view v<Fassung>`
+   nennt `.tar.gz` und `.sha256`, und `/api/download?token=…&pruefen=1` nennt
+   nach höchstens zehn Minuten dieselbe Fassung.
 
 ### Die Sperre prüft den Tag. Sie kann nicht prüfen, was danach kommt.
 
@@ -559,8 +576,9 @@ J39 spielt das Gerät es selbst ein (oben).
 
 ## Die Adresse des Artefakts
 
-Die Website bekommt **eine** Umgebungsvariable, `ARA_INSTALLER_URL`, und sie
-zeigt auf die Release-Datei:
+Die Website fragt zur Laufzeit nach dem **neuesten Release** und nimmt dessen
+`.tar.gz` (seit 22.09.2026; `ARA_INSTALLER_URL` ist nur noch der Rückfall). Ein
+Release anlegen heißt also ausliefern, spätestens nach zehn Minuten:
 
 ```
 https://github.com/koljaschoepe/arasul-jet/releases/download/v<Fassung>/arasul-<Fassung>.tar.gz
@@ -568,10 +586,11 @@ https://github.com/koljaschoepe/arasul-jet/releases/download/v<Fassung>/arasul-<
 
 `arasul.de/api/download` streamt diese Datei hinter dem Kunden-Token;
 `arasul.de/api/install` liefert ein kleines Shell-Skript, das sie lädt,
-auspackt und den Einstiegspunkt aufruft. Beide bleiben unverändert — hier steht
-nur die Form der Adresse, das Website-Repo zieht eine eigene Phase nach.
+auspackt und die Installation startet. Es ruft `./arasul bootstrap`; der gibt aus
+einem frischen Artefakt an `install.sh` ab (`uebergib_an_install`, gemessen in
+`scripts/test/bootstrap-uebergabe.sh`).
 
-Solange die Website die Adresse noch nicht hat, geht es direkt:
+Ohne die Website geht es direkt:
 
 ```bash
 curl -fsSLO https://github.com/koljaschoepe/arasul-jet/releases/download/v1.2.0/arasul-1.2.0.tar.gz
@@ -786,7 +805,7 @@ bash scripts/util/kit-schluessel.sh widerrufen aras_ab12cd3
 ```bash
 # Am Gerät, der zerstörende Teil:
 sudo bash scripts/setup/factory-reset.sh
-curl -fsSL https://arasul.de/api/install | bash
+curl -fsSL https://www.arasul.de/api/install | sh -s -- --token=IHR_INSTALLATIONSCODE
 
 # Am Gerät, direkt danach: lief der Bootstrap bis zum Ende durch?
 bash scripts/test/bootstrap-abnahme.sh

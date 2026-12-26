@@ -17,4 +17,10 @@
 export const PLATFORM_NAME = import.meta.env.VITE_PLATFORM_NAME || 'Arasul';
 export const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL || 'info@arasul.de';
 /** Öffentliche Website — u. a. für „Passwort vergessen"-Hilfe verlinkt. */
+/** Die Preisseite: Abo abschließen oder eine größere Stufe nehmen. */
+export const PREIS_SEITE = 'https://www.arasul.de/preis';
+
+/** Dieselbe Adresse, wie sie auf der Seite steht. */
+export const PREIS_SEITE_TEXT = PREIS_SEITE.replace('https://', '');
+
 export const PLATFORM_WEBSITE = import.meta.env.VITE_PLATFORM_WEBSITE || 'https://arasul.de';

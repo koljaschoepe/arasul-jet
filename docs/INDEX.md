@@ -63,6 +63,7 @@ docs/
 | Document                                                           | Topic                                                                               |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | [`ops/AUSLIEFERUNG.md`](ops/AUSLIEFERUNG.md)                       | Das Artefakt, seine Adresse, `install.sh`, woher die Fassung kommt                  |
+| [`releases/`](releases/0.9.0.md)                                   | Notizen je Fassung, der Text des Releases                                           |
 | [`ops/LIZENZ_SCHLUESSEL.md`](ops/LIZENZ_SCHLUESSEL.md)             | Lizenzschlüssel erzeugen (Bitwarden), Abo-Datei ausstellen und verlängern           |
 | [`ops/SCHLEIFE_ABNAHME.md`](ops/SCHLEIFE_ABNAHME.md)               | Die Schleife am Orin abnehmen: Meldung, Werkstatt, Kit, Test, Live, mit Prüfskript  |
 | [`ops/spark-erster-tag.md`](ops/spark-erster-tag.md)               | Der erste Tag am DGX Spark als Messplan: jeder Messpunkt mit Befehl und Sollwert    |
@@ -87,7 +88,7 @@ docs/
 | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
 | [`features/APPS.md`](features/APPS.md)                                               | Apps: Manifest `app.json`, die zwei Stände, Tester-Kreis, Auslieferung |
 | [`features/APP-PAKET.md`](features/APP-PAKET.md)                                     | Das App-Paket: was hineingehört, der Deploy-Schlüssel, der Kontrakt    |
-| [`features/DEMO.md`](features/DEMO.md)                                               | Demo ohne Gerät: echtes Frontend, gespielte Antworten, Auslieferung    |
+| [`features/DEMO.md`](features/DEMO.md)                                               | Demo ohne Gerät: echtes Frontend, gespielte Antworten, nur Prüfstand   |
 | [`features/FLOWS.md`](features/FLOWS.md)                                             | Flows: Definitionen, Argumente, Werkzeuge, Läufe, externer Trigger     |
 | [`features/LAST.md`](features/LAST.md)                                               | Last: zwölf Personen gleichzeitig, Wartezeiten am Orin, Einstellungen  |
 | [`features/FIRMENORDNER.md`](features/FIRMENORDNER.md)                               | Der Firmenordner: OpenCloud am Gerät, zwei Ebenen, die zweite Ablage   |

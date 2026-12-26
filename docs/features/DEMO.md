@@ -1,11 +1,9 @@
 # Demo ohne Gerät
 
-> Stand: 30.11.2026, J46, J51, J54, J55, J58, J61 und J62 (M7). Das echte Frontend dieses Repos als
-> statischer Bau mit gespielten Antworten statt Backend, kostenlos gehostet.
-> Einstieg für Fremde ohne Gerät, verlinkt von der Website.
-> Adresse: <https://arasul-demo.vercel.app> (Vercel-Projekt `arasul-demo`,
-> Team `arasuls-projects`, Hobby-Tarif). `demo.arasul.de` ist vorgesehen,
-> siehe [Eigene Adresse](#eigene-adresse).
+> Stand: 26.12.2026, davor J46, J51, J54, J55, J58, J61 und J62 (M7). Das echte
+> Frontend dieses Repos als statischer Bau mit gespielten Antworten statt
+> Backend. Seit dem 26.12.2026 nur noch Prüfstand, nicht mehr öffentlich
+> ([Nicht mehr ausgeliefert](#nicht-mehr-ausgeliefert-26122026)).
 
 ## Was der Besucher sieht
 
@@ -195,7 +193,6 @@ npm run demo:bauen                       # nach dist-demo/, dist/ bleibt unberü
 npx vitest run demo src/lib/sprache      # Antworten, Suche und Wörterbuch
 ARASUL_PLAYWRIGHT=<Ordner mit node_modules/playwright> \
   node demo/abnahme.mjs [--bilder <ordner>] [--protokoll <datei>]
-ARASUL_DEMO_URL=https://arasul-demo.vercel.app node demo/abnahme.mjs   # gegen die Auslieferung
 ```
 
 Die Abnahme geht je Sprache (der Browser meldet `de-DE` oder `en-US`) bei 360, 390, 768 und 1440 px durch die
@@ -218,53 +215,14 @@ Passt der Chromium nicht zur Playwright-Fassung: `ARASUL_CHROMIUM=<Pfad>`.
 Die CI baut die Demo im Job „Frontend" mit (`Demo bauen (J46)`); die Tests
 unter `demo/` laufen mit Vitest.
 
-## Ausliefern
+## Nicht mehr ausgeliefert (26.12.2026)
 
-**Aus der CI** (seit J51): `.github/workflows/demo.yml` baut nach jedem Merge
-auf `main`, der Frontend, Werkstatt oder Bibliothek ändert (oder von Hand mit
-`workflow_dispatch`), und legt `dist-demo/` als Produktion auf
-`arasul-demo`. Danach fragt er die Adresse einmal ab („Steht die Demo?“).
-Das Repo hat dafür das Geheimnis `VERCEL_TOKEN` (Team-Token des Teams
-`arasuls-projects`, gesetzt am 02.12.2026, gültig bis 02.12.2027; erneuern
-unter vercel.com › Account Settings › Tokens und im Repo unter Settings ›
-Secrets › Actions, setzen kann es nur der Inhaber). Der Lauf liefert aus einer
-Kopie von `dist-demo/` außerhalb des Repos aus (`$RUNNER_TEMP/demo`, ohne
-`.vercel/` und ohne `package.json`, also ohne Fernbau) und nennt das Projekt
-über `VERCEL_ORG_ID` und `VERCEL_PROJECT_ID`; so entsteht in Vercel kein
-zweites Projekt. Fehlt das Geheimnis oder scheitert die Auslieferung, endet
-der Lauf **rot** mit „Demo nicht ausgeliefert“, nie grün: `auftrag.py befunde`
-zählt einen roten letzten Lauf wie einen roten Deploy. **Ein Handgriff ist
-nach dem Merge nicht nötig.**
-
-**Von Hand** nur, wenn die CI ausfällt oder das Token abgelaufen ist; immer aus
-einer Kopie, nie aus `dist-demo/` selbst (der Bau löscht dort `.vercel/`, und
-ein Deploy ohne Verknüpfung legt still ein Fremdprojekt `dist-demo` an):
-
-```bash
-cd apps/dashboard-frontend
-npm run demo:bauen
-rm -rf /tmp/demo && cp -R dist-demo /tmp/demo && rm -rf /tmp/demo/.vercel
-cd /tmp/demo
-VERCEL_ORG_ID=team_yPTWEB2NeJKTTWBTrz3JxxR1 \
-VERCEL_PROJECT_ID=prj_RAyF3ag51Trbskt0udzO79u0Ylln \
-vercel deploy --prod --yes
-```
-
-`dist-demo/vercel.json` bringt die Umschreibung von `/workspace/…` auf
-`index.html` und eine CSP mit, die nur die eigene Herkunft erlaubt. Der Bau
-legt kein Geheimnis ab; `.vercel/` ist ignoriert und wird nicht hochgeladen; der Bau schreibt es neu.
-In der Ausgabe von `deploy` muss `Aliased https://arasul-demo.vercel.app` stehen.
+Die öffentliche Demo fällt weg (Beschluss vom 26.12.2026). `demo.yml` ist
+entfernt, kein Merge legt mehr einen Stand auf Vercel. Der Code unter `demo/`
+bleibt als Prüfstand: die Tests der Sprache (`uebersetzungen.test.ts`) und der
+gespielten Antworten lesen ihn, und `demo/abnahme.mjs` prüft die Oberfläche im
+Browser ohne Gerät, gegen den lokalen Bau.
 
 **Das Gerät bleibt unberührt.** `demo/` und `dist-demo/` stehen in
 `.dockerignore`; das Abbild des Frontends baut weiter aus `index.html` nach
-`dist/`. Ein Merge mit Änderungen hier deployt wie jeder andere auf den Orin,
-mit demselben Abbild.
-
-## Eigene Adresse
-
-`demo.arasul.de` ist nicht gesetzt (Stand 20.11.2026). Zwei Schritte von Hand:
-
-1. Im Vercel-Dashboard, Projekt `arasul-demo`, Domains: `demo.arasul.de`
-   hinzufügen (die CLI weist das mit `domain_not_owned` ab).
-2. Bei Hetzner (DNS von `arasul.de`): `demo` als CNAME auf
-   `cname.vercel-dns.com`.
+`dist/`.

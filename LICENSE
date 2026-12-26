@@ -9,8 +9,9 @@ Der Quelltext ist einsehbar, die Nutzung braucht eine Lizenz.
 
 2. Nutzung. Das Betreiben der Software, ganz oder in Teilen, auf einem
    Arasul-Gerät oder anderswo, im Unternehmen, für Kunden oder öffentlich,
-   setzt eine gültige Lizenz von Arasul voraus. Die Lizenz kommt mit dem
-   Gerät oder mit einem Vertrag; deren Bedingungen gehen diesem Text vor.
+   setzt eine gültige Lizenz von Arasul voraus. Die Lizenz kommt mit
+   einem Abo (https://www.arasul.de/preis) oder mit einem Vertrag; deren
+   Bedingungen gehen diesem Text vor.
 
 3. Weitergabe. Kopieren, Verändern und Weitergeben des Quelltexts oder
    daraus gebauter Artefakte an Dritte, mit oder ohne Änderungen, ist ohne
@@ -33,4 +34,4 @@ Der Quelltext ist einsehbar, die Nutzung braucht eine Lizenz.
 Das Ara-Kit, mit dem Apps für Arasul gebaut werden, liegt in einem eigenen
 Repository unter Apache 2.0. Diese Lizenz gilt nur für dieses Repository.
 
-Lizenzanfragen: https://arasul.de
+Abo und Preise: https://www.arasul.de/preis

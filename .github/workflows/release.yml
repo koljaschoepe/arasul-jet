@@ -4,9 +4,9 @@ name: Release
 #
 # Ein Tag `v<Nummer>` erzeugt ein GitHub-Release mit genau zwei Dateien:
 # `arasul-<Fassung>.tar.gz` und der zugehoerigen `.sha256`. Von dieser Datei
-# holt die Website das Artefakt (`ARA_INSTALLER_URL`), und `curl
-# arasul.de/api/install` packt es aus und ruft `install.sh` darin auf. Die Form
-# der Adresse steht in docs/ops/AUSLIEFERUNG.md.
+# holt die Website das Artefakt: `/api/download` nimmt immer das neueste Release.
+# Ein Tag liefert also an jeden zahlenden Kunden aus. Der Ablauf und die Form der
+# Adresse stehen in docs/ops/AUSLIEFERUNG.md.
 #
 # WARUM ALS RELEASE UND NICHT IN EINEN OBJEKTSPEICHER: das Repo ist oeffentlich,
 # GitHub-Releases kosten nichts und haben kein Ablaufdatum. Die Website legt
@@ -125,16 +125,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FASSUNG: ${{ steps.fassung.outputs.fassung }}
         run: |
+          # Der Text kommt aus docs/releases/<Fassung>.md. Ein Kunde liest ihn,
+          # bevor er aktualisiert.
+          notizen="docs/releases/${FASSUNG}.md"
+          if [ ! -s "$notizen" ]; then
+            echo "::warning::$notizen fehlt, das Release bekommt nur die Anleitung."
+            notizen="$RUNNER_TEMP/notizen.md"
+            {
+              echo "Installation mit dem Installationscode (https://www.arasul.de/preis):"
+              echo
+              echo '    curl -fsSL https://www.arasul.de/api/install | sh -s -- --token=IHR_INSTALLATIONSCODE'
+              echo
+              echo "Von Hand: Datei herunterladen, auspacken, im Ordner ./install.sh starten."
+            } > "$notizen"
+          fi
           gh release create "${GITHUB_REF_NAME}" \
             --title "Arasul ${FASSUNG}" \
-            --notes "Artefakt der Auslieferung. Installation:
-
-          \`\`\`
-          curl -fsSL https://arasul.de/api/install | bash
-          \`\`\`
-
-          Von Hand: Datei herunterladen, \`tar xzf arasul-${FASSUNG}.tar.gz\`,
-          \`cd arasul-${FASSUNG}\`, \`./install.sh\`.
-          Was dabei passiert: docs/ops/AUSLIEFERUNG.md" \
+            --notes-file "$notizen" \
             "dist/arasul-${FASSUNG}.tar.gz" \
             "dist/arasul-${FASSUNG}.tar.gz.sha256"

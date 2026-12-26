@@ -4,7 +4,7 @@
 # =============================================================================
 # Ein Mensch mit einem frischen Jetson tippt eine Zeile:
 #
-#   curl -fsSL https://arasul.de/api/install | bash
+#   curl -fsSL https://www.arasul.de/api/install | sh -s -- --token=IHR_INSTALLATIONSCODE
 #
 # Die Website laedt das Artefakt hinter ihrem Token, packt es aus und ruft
 # GENAU DIESE DATEI auf. Ihr Name steht im Artefakt selbst
@@ -143,6 +143,11 @@ done
 if ! docker compose version >/dev/null 2>&1; then
   fehler "Es fehlt: docker compose (Plugin V2)"
   fehlt=1
+fi
+if [ "$fehlt" -ne 0 ]; then
+  fehler "Docker mit Compose installieren (Befehle in docs/ops/DEPLOYMENT.md, Abschnitt 2)"
+  fehler "  oder das Ara-Kit das Geraet vorbereiten lassen, dann ./install.sh wiederholen."
+  exit 1
 fi
 if ! docker info >/dev/null 2>&1; then
   fehler "Docker antwortet nicht. Laeuft der Dienst, und darf dieser Benutzer ihn ansprechen?"

@@ -43,10 +43,11 @@ import {
 import { SkeletonText } from '@/components/ui/Skeleton';
 import { useToast } from '@/contexts/ToastContext';
 import type { ApiError } from '@/hooks/useApi';
+import { PREIS_SEITE, PREIS_SEITE_TEXT } from '@/config/branding';
 import { useLizenz, useLizenzEinspielen, type Belegung, type Stufe } from './useLizenz';
 
 const STUFEN_NAME: Record<Stufe, string> = {
-  community: 'Community',
+  community: 'Ohne Lizenz',
   professional: 'Professional',
   enterprise: 'Enterprise',
 };
@@ -194,7 +195,7 @@ export function Lizenz() {
                     {abo ? 'Abo' : (STUFEN_NAME[n.stufe] ?? n.stufe)}
                   </span>
                 }
-                fussnote={zeigtLaufzeit ? data.customer : 'ohne Lizenz'}
+                fussnote={zeigtLaufzeit ? data.customer : 'Abo noch nicht eingespielt'}
               />
               <Kennzahl
                 beschriftung="Personen"
@@ -242,6 +243,19 @@ export function Lizenz() {
                 <AlertDescription>{data.error}</AlertDescription>
               </Alert>
             )}
+
+            <p className="text-sm text-muted-foreground">
+              Abo abschließen oder eine größere Stufe nehmen:{' '}
+              <a
+                href={PREIS_SEITE}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline"
+                data-testid="lizenz-preis"
+              >
+                {PREIS_SEITE_TEXT}
+              </a>
+            </p>
 
             <Collapsible open={offen} onOpenChange={setOffen}>
               <CollapsibleTrigger asChild>

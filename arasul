@@ -1504,6 +1504,24 @@ cmd_modell() {
 }
 
 # Bootstrap command
+# Ein frisch ausgepacktes Artefakt geht zuerst ueber `install.sh`: dort stehen
+# die Fassung, die Pruefung der UID, das Startpasswort und die Uebernahme eines
+# vorhandenen Geraets. Das Skript der Website ruft `./arasul bootstrap`
+# (26.12.2026 gefunden), und ueber `curl | sh` haette das interaktive Setup
+# keine Tastatur. Woran man es erkennt: die Fassung des Artefakts steht noch
+# nicht in der `.env`; `install.sh` schreibt sie, bevor es hierher zurueckkommt.
+# Mit einer Option (`--skip-build`, `--aktualisierung`, ...) weiss der Aufrufer,
+# was er tut.
+uebergib_an_install() {
+    [ "$1" -eq 0 ] || return 0
+    [ -f "${SCRIPT_DIR}/arasul-release.json" ] || return 0
+    local fassung
+    fassung=$(sed -n 's/.*"fassung"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${SCRIPT_DIR}/arasul-release.json")
+    [ -n "$fassung" ] || return 0
+    [ "$(env_wert SYSTEM_VERSION)" != "$fassung" ] || return 0
+    exec bash "${SCRIPT_DIR}/install.sh"
+}
+
 cmd_bootstrap() {
     # Persistent bootstrap log (feldsupport: Fehler nach Neustart nachvollziehen)
     local logdir="${SCRIPT_DIR}/logs"
@@ -2026,6 +2044,7 @@ case "${1:-help}" in
                 --aktualisierung) AKTUALISIERUNG=true ;;
             esac
         done
+        uebergib_an_install "$#"
         cmd_bootstrap
         ;;
     start)

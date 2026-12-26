@@ -24,7 +24,7 @@ export interface Belegung {
 export interface LizenzInfo {
   valid: boolean;
   tier: Stufe;
-  /** `abo` seit J63: Firma, Laufzeit, unbegrenzt, an das Gerät gebunden. */
+  /** `abo` seit J63: Firma, Laufzeit, Nutzer nach der Stufe, an das Gerät gebunden. */
   art?: 'abo' | 'lizenz';
   graceMode?: boolean;
   /** Nachfrist vorbei: das Gerät steht nur zum Lesen bereit (J63). */
