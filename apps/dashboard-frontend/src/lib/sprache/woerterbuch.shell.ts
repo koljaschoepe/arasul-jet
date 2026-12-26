@@ -49,8 +49,6 @@ export const WOERTER_SHELL: Record<string, string> = {
   ', um': ', at',
   ', unbegrenzt erlaubt': ', unlimited allowed',
   ', verschlüsselt': ', encrypted',
-  '. Bis dahin gilt sie weiter; danach steht das Gerät auf Community.':
-    '. Until then it remains valid; after that the device is on Community.',
   '. Das Gerät sichert vorher und geht bei einem Fehler von selbst zurück. Konten, Lizenz, Apps mit ihren Daten, Flows, Modelle und der Firmenordner bleiben, wie sie sind.':
     '. The device makes a backup first and returns by itself if there is an error. Accounts, licence, apps with their data, flows, models and the company folder stay as they are.',
   '. Das ist ein Tausch: dieselbe Rückfrage bringt':
@@ -1418,7 +1416,9 @@ export const WOERTER_SHELL: Record<string, string> = {
   'offenen Punkten abgeschlossen': 'open items completed',
   'ohne Angabe, für wen': 'no person given',
   'ohne Frist': 'no deadline',
-  'ohne Lizenz': 'no licence',
+  'Abo noch nicht eingespielt': 'subscription not installed yet',
+  'Abo abschließen oder eine größere Stufe nehmen:': 'Subscribe or choose a larger plan:',
+  'Ohne Lizenz': 'No licence',
   'ohne Meldung': 'without notice',
   'ohne Oberfläche': 'without interface',
   'ohne Person': 'no person',

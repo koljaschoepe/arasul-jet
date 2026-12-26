@@ -224,6 +224,43 @@ describe('Lizenz als Abo (J63)', () => {
     expect(screen.getByTestId('lizenz-bis')).toHaveTextContent('30.11.2027');
   });
 
+  it('ohne Lizenz und in der Stufe start: Grenze und Weg zur Preisseite', async () => {
+    antworte({
+      '/license/info': {
+        valid: false,
+        tier: 'community',
+        error: 'No license file found',
+        hardwareFingerprint: 'f'.repeat(32),
+        nutzung: {
+          stufe: 'community',
+          konten: { belegt: 1, grenze: 3 },
+          apps: { belegt: 0, grenze: 3 },
+        },
+      },
+    });
+    const { unmount } = render(<Lizenz />, { wrapper: huelle });
+    expect(await screen.findByTestId('lizenz-stufe')).toHaveTextContent('Ohne Lizenz');
+    expect(screen.getByTestId('lizenz-preis')).toHaveAttribute(
+      'href',
+      'https://www.arasul.de/preis'
+    );
+    unmount();
+
+    antworte({
+      '/license/info': {
+        ...ABO,
+        nutzung: {
+          stufe: 'professional',
+          konten: { belegt: 5, grenze: 5 },
+          apps: { belegt: 9, grenze: -1 },
+        },
+      },
+    });
+    render(<Lizenz />, { wrapper: huelle });
+    expect(await screen.findByTestId('lizenz-stufe')).toHaveTextContent('Abo');
+    expect(screen.getByTestId('lizenz-konten')).toHaveTextContent('5 von 5');
+  });
+
   it('nimmt eine neue Datei an und spielt ihren Inhalt ein', async () => {
     const user = userEvent.setup();
     antworte({ '/license/info': ABO });

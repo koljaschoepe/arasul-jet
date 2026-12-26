@@ -45,7 +45,8 @@
  *      Datei ist weg, danach community -- und ein zweites Mal ist kein
  *      Fehler. Gemessen als eigener Prozess, wie ihn `docker exec` startet.
  *  11. Das Abo (J63, 30.11.2026): eine Datei mit Firma, Laufzeit und
- *      unbegrenzt Apps und Nutzern, an das Geraet gebunden. Gueltig schaltet
+ *      unbegrenzt Apps, Nutzer nach der Stufe (5, 25, ohne Grenze,
+ *      26.12.2026), an das Geraet gebunden. Gueltig schaltet
  *      frei; abgelaufen in der Nachfrist arbeitet weiter mit Hinweis; nach
  *      der Nachfrist nur lesen (kein Rueckfall auf community); falsche
  *      Signatur, fremde Firma (an deren Geraet gebunden) und eine Abo-Datei
@@ -143,7 +144,7 @@ async function main() {
   pruefe('Aktivieren wird abgelehnt', ergebnis.success === false);
   pruefe(
     'und die Meldung nennt den Grund: der Schluessel fehlt',
-    /Lizenzschlüssel fehlt/.test(ergebnis.error || '') && /community/.test(ergebnis.error || ''),
+    /Lizenzschlüssel fehlt/.test(ergebnis.error || '') && /ohne Lizenz/.test(ergebnis.error || ''),
     ergebnis.error
   );
   pruefe('Es liegt danach keine Lizenzdatei', !fs.existsSync(LIZENZ));
@@ -173,7 +174,7 @@ async function main() {
   pruefe('Eine Lizenz aus einem fremden Schluessel wird abgelehnt', ergebnis.success === false);
   pruefe(
     'und die Meldung nennt den Grund: die Signatur',
-    /Signatur/.test(ergebnis.error || '') && /community/.test(ergebnis.error || ''),
+    /Signatur/.test(ergebnis.error || '') && /ohne Lizenz/.test(ergebnis.error || ''),
     ergebnis.error
   );
   pruefe('Es liegt danach keine Lizenzdatei', !fs.existsSync(LIZENZ));
@@ -624,8 +625,51 @@ async function abo(A, B, werkzeug) {
     );
     lauf = werkzeug(['--abo', '--kunde', 'X', '--geraet', geraet, '--max-apps', '3']);
     pruefe(
-      'und kein Abo mit Grenze (das Abo ist unbegrenzt)',
+      'und keine Grenze von Hand (sie kommt aus --stufe)',
       lauf.status !== 0 && lauf.stdout.trim() === ''
+    );
+
+    // Die Stufen (Beschluss 26.12.2026): 5, 25, ohne Grenze. Die Nutzlast ist
+    // die der Website (arasul-website, `aboNutzlast` in lib/license.ts).
+    for (const [stufe, nutzer] of [
+      ['start', 5],
+      ['team', 25],
+      ['firma', -1],
+    ]) {
+      const args = ['--abo', '--kunde', 'M GmbH', '--geraet', geraet, '--stufe', stufe];
+      lauf = werkzeug(args);
+      const inhalt = JSON.parse(
+        Buffer.from(lauf.stdout.split('.')[0], 'base64').toString('utf8') || '{}'
+      );
+      pruefe(
+        `--stufe ${stufe}: dieselben Felder wie die Website, maxUsers ${nutzer}`,
+        Object.keys(inhalt).sort().join() ===
+          'art,customer,expires_at,hardware_id,issued_at,maxApps,maxUsers,stufe,tier' &&
+          inhalt.stufe === stufe &&
+          inhalt.tier === 'professional' &&
+          inhalt.maxApps === -1 &&
+          inhalt.maxUsers === nutzer,
+        lauf.stderr.trim()
+      );
+      const d = frisch();
+      const angenommen = await d.activateLicense(lauf.stdout.trim());
+      const belegt = nutzer === -1 ? 500 : nutzer;
+      pruefe(
+        `und das Geraet nimmt sie an und haelt die Grenze (${belegt} belegt)`,
+        angenommen.success === true &&
+          (await d.checkLimit('maxUsers', belegt)).allowed === (nutzer === -1) &&
+          (await d.checkLimit('maxUsers', belegt - 1)).allowed === true &&
+          (await d.checkLimit('maxApps', 500)).allowed === true,
+        angenommen.error
+      );
+    }
+    aufraeumen();
+    fs.writeFileSync(SCHLUESSEL, A.publicKey);
+    lauf = werkzeug(['--abo', '--kunde', 'X', '--geraet', geraet, '--stufe', 'gold']);
+    pruefe(
+      'eine unbekannte Stufe stellt das Werkzeug nicht aus',
+      lauf.status !== 0 && lauf.stdout.trim() === '' && /start, team, firma/.test(lauf.stderr),
+      lauf.stderr.trim()
     );
 
     // falsche Signatur

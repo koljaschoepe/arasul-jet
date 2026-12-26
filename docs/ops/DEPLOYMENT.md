@@ -93,11 +93,12 @@ Das ist die Auslieferung. Sie ist in
 [AUSLIEFERUNG.md](AUSLIEFERUNG.md) beschrieben; hier die Kurzform.
 
 ```bash
-curl -fsSL https://arasul.de/api/install | bash
+curl -fsSL https://www.arasul.de/api/install | sh -s -- --token=IHR_INSTALLATIONSCODE
 ```
 
-Die Website lädt das versionierte Artefakt hinter ihrem Token, packt es aus und
-ruft den Einstiegspunkt `install.sh` darin auf. Von Hand, direkt aus dem
+Den **Installationscode** (`ara_…`) bekommt die Firma mit ihrem Abo, sofort nach
+der Zahlung und per Mail (Preise: <https://www.arasul.de/preis>). Die Website
+lädt damit das neueste Artefakt, packt es aus und startet die Installation. Von Hand, direkt aus dem
 GitHub-Release:
 
 ```bash
@@ -114,6 +115,11 @@ größte Teil davon Docker-Builds am Gerät.
 
 Am Ende zeigt der Bootstrap **einmal** das Startpasswort des Administrators und
 den Deploy-Schlüssel für das Ara-Kit.
+
+**Die Lizenzdatei** gehört zum Abo und ist an das Gerät gebunden. Das Ara-Kit
+spielt sie mit ein; von Hand liegt sie im Portal der Website und kommt unter
+**Verwaltung → Gerät → Lizenz** auf das Gerät. Ohne sie trägt das Gerät drei
+Konten und drei Apps.
 
 ### Weg B — aus dem Quellbaum (Entwicklung, Prüfstand)
 

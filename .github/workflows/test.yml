@@ -210,7 +210,8 @@ jobs:
 
       # Die Demo ohne Geraet (J46, M7): dasselbe Frontend als statischer Bau
       # mit gespielten Antworten. Gebaut wird nach `dist-demo/`, nie nach
-      # `dist/`; ausgeliefert wird nach dem Merge von `demo.yml`.
+      # `dist/`. Ausgeliefert wird sie nicht mehr (Beschluss 26.12.2026);
+      # gebaut wird sie weiter, weil Tests der Oberflaeche auf ihr stehen.
       - name: Demo bauen (J46)
         working-directory: apps/dashboard-frontend
         run: npm run demo:bauen
@@ -735,6 +736,10 @@ jobs:
 
       - name: Selbsttest der Waechter
         run: bash scripts/test/waechter-selbsttest.sh
+
+      # Das Skript der Website ruft `./arasul bootstrap`, nicht `install.sh`.
+      - name: Bootstrap aus einem Artefakt geht ueber install.sh
+        run: bash scripts/test/bootstrap-uebergabe.sh
 
       # Die Sperre aus release.yml laeuft im Ernstfall einmal je Release, und
       # wenn sie dann durchwinkt, steht der Fehler fuer immer im Netz. Der

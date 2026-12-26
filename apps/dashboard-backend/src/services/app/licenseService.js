@@ -28,11 +28,13 @@
  * Der Grace-Mode, der bleibt, ist ein anderer: eine abgelaufene Lizenz
  * laeuft `LICENSE_GRACE_PERIOD_DAYS` lang weiter -- geprueft, nur abgelaufen.
  *
- * DAS ABO (J63, 30.11.2026). Seit dem Beschluss vom 24.11.2026 kauft eine
- * Firma ein Abo (390 Euro im Monat), und das Geraet prueft dafuer eine
- * signierte Datei mit `art: "abo"`: Firma (`customer`), Laufzeit (`issued_at`
- * bis `expires_at`), unbegrenzt Apps und Nutzer, und PFLICHTGEMAESS an ein
- * Geraet gebunden (`hardware_id`). Eine Abo-Datei ohne Bindung lehnt das
+ * DAS ABO (J63, 30.11.2026). Eine Firma kauft ein Abo in einer von drei Stufen
+ * (Beschluss 26.12.2026, Preise: https://www.arasul.de/preis), und das Geraet
+ * prueft dafuer eine signierte Datei mit `art: "abo"`: Firma (`customer`),
+ * Laufzeit (`issued_at` bis `expires_at`), unbegrenzt Apps (`maxApps: -1`),
+ * Nutzer nach der Stufe (`maxUsers` 5, 25 oder -1), und PFLICHTGEMAESS an ein
+ * Geraet gebunden (`hardware_id`). `tier` ist immer `professional`; den Namen
+ * der Stufe (`stufe`: start, team, firma) ueberliest das Geraet. Eine Abo-Datei ohne Bindung lehnt das
  * Geraet ab: sonst schaltete eine Datei jedes Geraet jeder Firma frei. Eine
  * Datei, die an das Geraet einer anderen Firma gebunden ist, ebenso.
  *
@@ -126,6 +128,9 @@ function tag(datum) {
   const zwei = n => String(n).padStart(2, '0');
   return `${zwei(d.getUTCDate())}.${zwei(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
 }
+
+/** Wo es das Abo und die groessere Stufe gibt; steht in den Meldungen der Riegel. */
+const PREIS_SEITE = 'https://www.arasul.de/preis';
 
 class LicenseService {
   constructor() {
@@ -293,7 +298,7 @@ class LicenseService {
       const parts = licenseData.split('.');
       if (parts.length !== 2) {
         return abgelehnt(
-          'Die Lizenz hat nicht die Form <Nutzlast>.<Signatur>. Das Gerät bleibt community.'
+          'Die Lizenz hat nicht die Form <Nutzlast>.<Signatur>. Das Gerät bleibt ohne Lizenz.'
         );
       }
 
@@ -309,11 +314,11 @@ class LicenseService {
         publicKey = await fs.readFile(LICENSE_PUBLIC_KEY, 'utf8');
       } catch {
         logger.warn(
-          `Öffentlicher Lizenzschlüssel fehlt (${LICENSE_PUBLIC_KEY}); Gerät bleibt community`
+          `Öffentlicher Lizenzschlüssel fehlt (${LICENSE_PUBLIC_KEY}); Gerät bleibt ohne Lizenz`
         );
         return abgelehnt(
           `Der öffentliche Lizenzschlüssel fehlt am Gerät (${LICENSE_PUBLIC_KEY}). ` +
-            'Ohne ihn lässt sich keine Lizenz prüfen; das Gerät bleibt community.'
+            'Ohne ihn lässt sich keine Lizenz prüfen; das Gerät bleibt ohne Lizenz.'
         );
       }
 
@@ -327,7 +332,7 @@ class LicenseService {
       if (!isValid) {
         return abgelehnt(
           'Die Signatur der Lizenz ist ungültig: sie stammt nicht vom Lizenzschlüssel ' +
-            'dieses Produkts. Das Gerät bleibt community.'
+            'dieses Produkts. Das Gerät bleibt ohne Lizenz.'
         );
       }
 
@@ -341,7 +346,7 @@ class LicenseService {
       // ist abgelehnt, nicht durchgewunken.
       if (abo) {
         if (typeof license.customer !== 'string' || !license.customer.trim()) {
-          return abgelehnt('Die Abo-Lizenz nennt keine Firma. Das Gerät bleibt community.');
+          return abgelehnt('Die Abo-Lizenz nennt keine Firma. Das Gerät bleibt ohne Lizenz.');
         }
         if (typeof license.hardware_id !== 'string' || !license.hardware_id) {
           return abgelehnt(
@@ -370,7 +375,9 @@ class LicenseService {
       const now = new Date();
       const expiresAt = new Date(license.expires_at);
       if (Number.isNaN(expiresAt.getTime())) {
-        return abgelehnt('Die Lizenz nennt kein gültiges Ablaufdatum. Das Gerät bleibt community.');
+        return abgelehnt(
+          'Die Lizenz nennt kein gültiges Ablaufdatum. Das Gerät bleibt ohne Lizenz.'
+        );
       }
       const graceDeadline = new Date(expiresAt.getTime() + GRACE_PERIOD_DAYS * 86400_000);
 
@@ -399,7 +406,7 @@ class LicenseService {
       if (!Object.prototype.hasOwnProperty.call(FEATURE_TIERS, tier)) {
         return abgelehnt(
           `Die Lizenz nennt die Stufe "${tier}", die dieses Gerät nicht kennt ` +
-            `(bekannt: ${Object.keys(FEATURE_TIERS).join(', ')}). Das Gerät bleibt community.`
+            `(bekannt: ${Object.keys(FEATURE_TIERS).join(', ')}). Das Gerät bleibt ohne Lizenz.`
         );
       }
 
@@ -408,8 +415,8 @@ class LicenseService {
       // selbst nennen -- sonst kennte die bezahlte Stufe nur -1, und ob eine
       // Lizenz eine Grenze wirklich hebt, liesse sich nie von oben messen. Die
       // Zahl ist unterschrieben wie alles andere darin.
-      // Das Abo heisst "unbegrenzt Apps und Nutzer" (Beschluss 24.11.2026);
-      // nennt die Datei trotzdem eine Grenze, gilt die signierte Zahl.
+      // Das Abo staffelt nach Nutzern (Beschluss 26.12.2026): die Grenze der
+      // Stufe steht als `maxUsers` in der Datei. Ohne Angabe ist es unbegrenzt.
       const features = abo ? { ...UNBEGRENZT, priority: 1 } : { ...FEATURE_TIERS[tier] };
       for (const schluessel of GRENZEN_AUS_NUTZLAST) {
         if (license[schluessel] === undefined) {
@@ -419,7 +426,7 @@ class LicenseService {
         if (!Number.isInteger(zahl) || (zahl < 1 && zahl !== -1)) {
           return abgelehnt(
             `Die Lizenz nennt ${schluessel} ${JSON.stringify(zahl)}; erlaubt ist eine ganze ` +
-              'Zahl ab 1 oder -1 für unbegrenzt. Das Gerät bleibt community.'
+              'Zahl ab 1 oder -1 für unbegrenzt. Das Gerät bleibt ohne Lizenz.'
           );
         }
         features[schluessel] = zahl;
@@ -479,6 +486,19 @@ class LicenseService {
       return { allowed: true, limit: -1, current: currentCount };
     }
     return { allowed: currentCount < limit, limit, current: currentCount };
+  }
+
+  /**
+   * Der Anfang der Meldung, wenn eine Grenze erreicht ist: „Das Abo dieses
+   * Geräts trägt 5 Konten". Ein Mensch kennt sein Abo, nicht die technische
+   * Stufe `professional` oder `community`.
+   */
+  async grenzeInWorten(zahl, was) {
+    const lizenz = await this.validateLicense();
+    if (!lizenz.valid) {
+      return `Dieses Gerät hat keine Lizenz und trägt ${zahl} ${was}`;
+    }
+    return `${lizenz.art === 'abo' ? 'Das Abo' : 'Die Lizenz'} dieses Geräts trägt ${zahl} ${was}`;
   }
 
   /**
@@ -599,3 +619,4 @@ class LicenseService {
 
 module.exports = new LicenseService();
 module.exports.FEATURE_TIERS = FEATURE_TIERS;
+module.exports.PREIS_SEITE = PREIS_SEITE;

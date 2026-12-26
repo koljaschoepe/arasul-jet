@@ -43,7 +43,7 @@
 # Ablauf am Geraet:
 #
 #   sudo bash scripts/setup/factory-reset.sh          (Werksreset)
-#   curl -fsSL https://arasul.de/api/install | bash   (oder aus dem Release)
+#   curl -fsSL https://www.arasul.de/api/install | sh -s -- --token=IHR_INSTALLATIONSCODE   (oder aus dem Release)
 #
 # Rueckgabe 0, wenn jede Pruefung gruen war, sonst 1.
 # =============================================================================
@@ -310,6 +310,6 @@ echo
 echo "Was dieses Skript NICHT gemessen hat, und was die Abnahme braucht:"
 echo "  1. Werksreset am Geraet:  sudo bash scripts/setup/factory-reset.sh"
 echo "  2. Installation NUR aus dem Artefakt:"
-echo "     curl -fsSL https://arasul.de/api/install | bash"
+echo "     curl -fsSL https://www.arasul.de/api/install | sh -s -- --token=IHR_INSTALLATIONSCODE"
 echo "  3. Danach im Browser:     https://${NETZNAME}/  (oder https://${NETZNAME}.local/)"
 exit 0

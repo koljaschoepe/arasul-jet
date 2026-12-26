@@ -468,7 +468,7 @@ nicht beide am letzten Platz vorbei.
 {
   "error": {
     "code": "CONFLICT",
-    "message": "Die Lizenz dieses Geräts (community) trägt 3 Konten, aktiv sind 3: admin, mia, tom. ute kommt nicht dazu. Der Administrator zählt mit, stillgelegte Konten nicht. Ein Konto stilllegen (Verwaltung → Personen) oder die Lizenz erweitern (Verwaltung → Gerät → Lizenz).",
+    "message": "Dieses Gerät hat keine Lizenz und trägt 3 Konten, aktiv sind 3: admin, mia, tom. ute kommt nicht dazu. Der Administrator zählt mit, stillgelegte Konten nicht. Ein Konto stilllegen (Verwaltung → Personen) oder die größere Stufe nehmen (https://www.arasul.de/preis) und die neue Lizenzdatei einspielen (Verwaltung → Gerät → Lizenz).",
     "details": {
       "grenze": 3,
       "belegt": 3,
@@ -1493,8 +1493,9 @@ dieselben Zählungen wie die Riegel und dieselbe Antwort wie
 zeigt sie.
 
 **Das Abo (J63, 30.11.2026).** Eine Nutzlast mit `art: "abo"` traegt Firma
-(`customer`, Pflicht), Laufzeit (`issued_at` bis `expires_at`), `maxApps: -1`
-und `maxUsers: -1` und **muss** an ein Geraet gebunden sein (`hardware_id`);
+(`customer`, Pflicht), Laufzeit (`issued_at` bis `expires_at`), `maxApps: -1`,
+`maxUsers` nach der Stufe (5, 25 oder -1; Name in `stufe`, den das Geraet
+ueberliest) und **muss** an ein Geraet gebunden sein (`hardware_id`);
 ohne Bindung oder fuer ein anderes Geraet (die Datei einer fremden Firma) wird
 sie mit 400 abgelehnt. `GET /api/license/info` nennt dazu `art` (`abo` oder
 `lizenz`), `issuedAt`, `nachfristBis` und `nurLesen`. Nach `expires_at` gilt
@@ -1593,7 +1594,7 @@ Datei ist das kein Fehler (`entfernt: false`). Protokolliert als
 {
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Der öffentliche Lizenzschlüssel fehlt am Gerät (/arasul/config/public_license_key.pem). Ohne ihn lässt sich keine Lizenz prüfen; das Gerät bleibt community."
+    "message": "Der öffentliche Lizenzschlüssel fehlt am Gerät (/arasul/config/public_license_key.pem). Ohne ihn lässt sich keine Lizenz prüfen; das Gerät bleibt ohne Lizenz."
   }
 }
 
@@ -1601,7 +1602,7 @@ Datei ist das kein Fehler (`entfernt: false`). Protokolliert als
 {
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Die Signatur der Lizenz ist ungültig: sie stammt nicht vom Lizenzschlüssel dieses Produkts. Das Gerät bleibt community."
+    "message": "Die Signatur der Lizenz ist ungültig: sie stammt nicht vom Lizenzschlüssel dieses Produkts. Das Gerät bleibt ohne Lizenz."
   }
 }
 ```

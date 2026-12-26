@@ -103,10 +103,11 @@ async function pruefeKontenGrenze(client, wer) {
   const { tier } = await licenseService.validateLicense();
   const namen = rows.map(z => z.username);
   throw new ConflictError(
-    `Die Lizenz dieses Geräts (${tier}) trägt ${grenze.limit} Konten, aktiv sind ` +
+    `${await licenseService.grenzeInWorten(grenze.limit, 'Konten')}, aktiv sind ` +
       `${grenze.current}: ${namen.join(', ')}. ${wer} kommt nicht dazu. Der Administrator ` +
       'zählt mit, stillgelegte Konten nicht. Ein Konto stilllegen (Verwaltung → ' +
-      'Personen) oder die Lizenz erweitern (Verwaltung → Gerät → Lizenz).',
+      `Personen) oder die größere Stufe nehmen (${licenseService.PREIS_SEITE}) und die neue ` +
+      'Lizenzdatei einspielen (Verwaltung → Gerät → Lizenz).',
     { grenze: grenze.limit, belegt: grenze.current, stufe: tier, konten: namen, abgewiesen: wer }
   );
 }
