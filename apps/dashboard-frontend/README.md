@@ -11,7 +11,7 @@ Single Page Application (SPA) for the Arasul Platform dashboard.
 | Build     | Vite 6                            |
 | Styling   | Tailwind CSS v4 + shadcn/ui       |
 | Icons     | lucide-react                      |
-| Routing   | React Router 6 (lazy loading)     |
+| Routing   | React Router 7 (lazy loading)     |
 | Charts    | Recharts                          |
 | Tests     | Vitest 3 + React Testing Library  |
 

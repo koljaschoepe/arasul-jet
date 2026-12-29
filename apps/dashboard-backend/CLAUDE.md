@@ -241,8 +241,9 @@ docker compose up -d --build dashboard-backend
 docker compose logs -f dashboard-backend
 ```
 
-There is **no local dev server** — the user tests in the browser after a
-container rebuild. Iterating without rebuild is a footgun.
+`make dev-backend` starts Express on the host for a quick look, without GPU
+services. Acceptance happens on the device after a container rebuild; a result
+that only ran on the host does not count.
 
 **Lockfile:** root-only (see root `CLAUDE.md` rule 7). There is no
 `apps/dashboard-backend/package-lock.json`. The Dockerfile installs from the

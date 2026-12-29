@@ -34,16 +34,17 @@ docs/
 
 ## Development
 
-| Document                                                               | Topic                                                   |
-| ---------------------------------------------------------------------- | ------------------------------------------------------- |
-| [`development/ONBOARDING.md`](development/ONBOARDING.md)               | 30-min cold-clone-to-first-PR walkthrough               |
-| [`development/DEVELOPMENT.md`](development/DEVELOPMENT.md)             | Backend + frontend patterns, debugging, hooks           |
-| [`development/TESTING.md`](development/TESTING.md)                     | Jest + Vitest + pytest workflows, coverage              |
-| [`development/DESIGN.md`](development/DESIGN.md)                       | Das Design: Palette, Themes, Maße, Baustein-Set, Regeln |
-| [`../packages/marken/README.md`](../packages/marken/README.md)         | Das Designsystem, das Shell und Apps teilen (Phase D7)  |
-| [`development/FRONTEND_HANDBOOK.md`](development/FRONTEND_HANDBOOK.md) | Frontend patterns, folder layout, testing               |
-| [`development/PYTHON_SERVICES.md`](development/PYTHON_SERVICES.md)     | LLM service, embedding service, document indexer        |
-| [`CICD.md`](CICD.md)                                                   | CI checks, deploy workflow, local deploy script         |
+| Document                                                               | Topic                                                          |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [`development/ONBOARDING.md`](development/ONBOARDING.md)               | 30-min cold-clone-to-first-PR walkthrough                      |
+| [`development/DEVELOPMENT.md`](development/DEVELOPMENT.md)             | Backend + frontend patterns, debugging, hooks                  |
+| [`development/TESTING.md`](development/TESTING.md)                     | Jest + Vitest + pytest workflows, coverage                     |
+| [`development/DESIGN.md`](development/DESIGN.md)                       | Das Design: Palette, Themes, Maße, Baustein-Set, Regeln        |
+| [`../packages/marken/README.md`](../packages/marken/README.md)         | Das Designsystem, das Shell und Apps teilen (Phase D7)         |
+| [`development/FRONTEND_HANDBOOK.md`](development/FRONTEND_HANDBOOK.md) | Frontend patterns, folder layout, testing                      |
+| [`development/frontend-struktur.md`](development/frontend-struktur.md) | Der Baum von `apps/dashboard-frontend/src/`, Ordner für Ordner |
+| [`development/PYTHON_SERVICES.md`](development/PYTHON_SERVICES.md)     | LLM service, embedding service, document indexer               |
+| [`CICD.md`](CICD.md)                                                   | CI checks, deploy workflow, local deploy script                |
 
 ---
 
@@ -92,6 +93,8 @@ docs/
 | [`features/FLOWS.md`](features/FLOWS.md)                                             | Flows: Definitionen, Argumente, Werkzeuge, Läufe, externer Trigger     |
 | [`features/LAST.md`](features/LAST.md)                                               | Last: zwölf Personen gleichzeitig, Wartezeiten am Orin, Einstellungen  |
 | [`features/FIRMENORDNER.md`](features/FIRMENORDNER.md)                               | Der Firmenordner: OpenCloud am Gerät, zwei Ebenen, die zweite Ablage   |
+| [`features/RUECKMELDUNG.md`](features/RUECKMELDUNG.md)                               | Rückmeldung im Rahmen: Icon über jeder App, Foto, Vertrag              |
+| [`features/TERMINAL.md`](features/TERMINAL.md)                                       | Terminal für Entwickler: Tür, Linux-Nutzer, Trennung                   |
 | [`features/SELF_HEALING_IMPLEMENTATION.md`](features/SELF_HEALING_IMPLEMENTATION.md) | Self-healing agent architecture                                        |
 | [`features/PLATFORM_COMPATIBILITY.md`](features/PLATFORM_COMPATIBILITY.md)           | Multi-device support, GPU error handling                               |
 
