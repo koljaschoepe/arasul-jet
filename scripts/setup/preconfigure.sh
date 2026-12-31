@@ -490,7 +490,7 @@ if command -v docker >/dev/null 2>&1; then
   cd "$PROJECT_ROOT"
 
   # Start only postgres to run migrations
-  POSTGRES_RUNNING=$(docker compose ps --status running postgres-db 2>/dev/null | grep -c postgres || true)
+  POSTGRES_RUNNING=$(docker compose ps --status running --services 2>/dev/null | grep -cx postgres-db || true)
 
   if [ "$POSTGRES_RUNNING" -gt 0 ]; then
     log_info "PostgreSQL läuft bereits"
@@ -532,7 +532,7 @@ else
 
   if command -v docker >/dev/null 2>&1; then
     # Check if LLM service is running
-    LLM_RUNNING=$(docker compose ps --status running llm-service 2>/dev/null | grep -c llm || true)
+    LLM_RUNNING=$(docker compose ps --status running --services 2>/dev/null | grep -cx llm-service || true)
 
     if [ "$LLM_RUNNING" -eq 0 ]; then
       log_info "Starte LLM-Service..."

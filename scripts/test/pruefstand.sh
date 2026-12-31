@@ -79,9 +79,9 @@ sicherheitsnetz() {
   # faellt, ist die Trennung kaputt und ein Werksreset wuerde den Arbeitsstand
   # loeschen. Lieber gar nicht starten.
   local gerendert pfad envdatei
-  gerendert=$(compose config 2>/dev/null || true)
+  gerendert=$(compose config --format json 2>/dev/null || true)
 
-  pfad=$(echo "$gerendert" | grep -oE "source: ${WURZEL}/data(/|$)" | head -1 || true)
+  pfad=$(echo "$gerendert" | grep -oE "\"source\": *\"${WURZEL}/data(/|\")" | head -1 || true)
   if [ -n "$pfad" ]; then
     echo "ABBRUCH: der Pruefstand zeigt auf ${WURZEL}/data, also auf die echten Daten."
     echo "DATA_PATH in ${UMGEBUNG} pruefen."
@@ -91,7 +91,7 @@ sicherheitsnetz() {
   # Die .env ist keine Nebensache: der Werksreset SCHREIBT in sie und entwertet
   # ADMIN_PASSWORD. Zeigt der Pruefstand auf die echte, nimmt ein Testlauf dem
   # Normalbetrieb sein Erstpasswort.
-  envdatei=$(echo "$gerendert" | grep -oE "source: ${WURZEL}/\.env$" | head -1 || true)
+  envdatei=$(echo "$gerendert" | grep -oE "\"source\": *\"${WURZEL}/\.env\"" | head -1 || true)
   if [ -n "$envdatei" ]; then
     echo "ABBRUCH: der Pruefstand zeigt auf ${WURZEL}/.env, also auf die echte Umgebungsdatei."
     echo "ENV_DATEI in ${UMGEBUNG} pruefen."
@@ -102,7 +102,7 @@ sicherheitsnetz() {
   # "Fabrikzustand" das Erstpasswort des Arbeitsgeraets, und ein Werksreset
   # dort fasst die echten Dateien an.
   local geheim
-  geheim=$(echo "$gerendert" | grep -oE "file: ${WURZEL}/config/secrets/" | head -1 || true)
+  geheim=$(echo "$gerendert" | grep -oE "\"file\": *\"${WURZEL}/config/secrets/" | head -1 || true)
   if [ -n "$geheim" ]; then
     echo "ABBRUCH: der Pruefstand zeigt auf ${WURZEL}/config/secrets, also auf die echten Geheimnisse."
     echo "SECRETS_PFAD in ${UMGEBUNG} pruefen."
@@ -121,9 +121,9 @@ ordner_anlegen() {
   while read -r pfad; do
     [ -n "$pfad" ] || continue
     mkdir -p "$pfad"
-  done < <(compose config 2>/dev/null |
-    grep -oE "source: ${WURZEL}/(data|logs)-pruefstand[^ ]*" |
-    sed 's/^source: //' |
+  done < <(compose config --format json 2>/dev/null |
+    grep -oE "\"source\": *\"${WURZEL}/(data|logs)-pruefstand[^\"]*" |
+    sed 's/^"source": *"//' |
     # Datei-Mounts aussortieren, an ihrer Endung erkannt. Ein Ordner mit Punkt
     # im Namen faellt hier faelschlich mit heraus; unter data-pruefstand gibt es
     # keinen, und ein neuer waere ohnehin ein Grund, hier nachzusehen.

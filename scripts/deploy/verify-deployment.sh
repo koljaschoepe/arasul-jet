@@ -236,7 +236,10 @@ else
 fi
 
 # Docker socket protection
-SOCKET_SERVICES=$(docker compose config 2>/dev/null | grep -c "docker.sock" || echo "0")
+SOCKET_SERVICES=$(docker compose config --format json 2>/dev/null | python3 -I -c '
+import json, sys
+dienste = json.load(sys.stdin)["services"].values()
+print(sum(any("docker.sock" in str(m.get("source", "")) for m in d.get("volumes") or []) for d in dienste))' 2>/dev/null || echo "0")
 if [ "$SOCKET_SERVICES" -le 3 ]; then
   check_pass "Docker socket access limited ($SOCKET_SERVICES services)"
 else
