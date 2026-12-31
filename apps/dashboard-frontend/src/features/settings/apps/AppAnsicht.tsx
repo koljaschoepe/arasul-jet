@@ -279,15 +279,16 @@ export function AppAnsicht({ appId, onZurueck }: { appId: string; onZurueck: () 
             <div className="mt-3" data-testid="app-ki-fehlt">
               <Meldung art="warnung" titel={kiFehlt.text}>
                 <p>KI-Schritte dieser App melden das, bis der KI-Zugang vollständig ist.</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-2"
-                  onClick={() => oeffneAnsicht({ type: 'verwaltung', bereich: 'ki-zugang' })}
-                  data-testid="app-ki-einrichten"
-                >
-                  KI-Zugang einrichten
-                </Button>
+                <div className="mt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => oeffneAnsicht({ type: 'verwaltung', bereich: 'ki-zugang' })}
+                    data-testid="app-ki-einrichten"
+                  >
+                    KI-Zugang einrichten
+                  </Button>
+                </div>
               </Meldung>
             </div>
           )}
