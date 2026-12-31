@@ -142,7 +142,7 @@ fi
 
 TOK=$(arasul_token)
 pruefe 'Anmeldung als Administrator' "$([ -n "$TOK" ] && echo ja || echo nein)" \
-  "${ARASUL_TOKEN:+geteilter Token}${ARASUL_TOKEN:-HTTP $(arasul_anmeldecode)}"
+  "$([ -n "${ARASUL_TOKEN:-}" ] && echo 'geteilter Token' || echo "HTTP $(arasul_anmeldecode)")"
 [ -z "$TOK" ] && { echo; echo "Ohne Anmeldung bleibt der Rest ungemessen."; exit 1; }
 
 echo

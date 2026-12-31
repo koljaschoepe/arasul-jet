@@ -158,7 +158,7 @@ echo
 # `arasul_token` nimmt den geteilten Token, den abgelegten oder meldet einmal an.
 TOK=$(arasul_token)
 pruefe 'Anmeldung als Administrator' "$([ -n "$TOK" ] && echo ja || echo nein)" \
-  "${ARASUL_TOKEN:+geteilter Token}${ARASUL_TOKEN:-HTTP $(arasul_anmeldecode)}"
+  "$([ -n "${ARASUL_TOKEN:-}" ] && echo 'geteilter Token' || echo "HTTP $(arasul_anmeldecode)")"
 [ -z "$TOK" ] && { echo; echo "Ohne Anmeldung geht nichts weiter (HTTP $(arasul_anmeldecode); 429 heisst Anmeldedrossel)."; exit 1; }
 
 # Die eigene Nummer wird in Abschnitt 8 gebraucht. Ohne sie stuende dort
