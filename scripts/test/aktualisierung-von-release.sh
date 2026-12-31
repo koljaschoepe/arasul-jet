@@ -24,8 +24,8 @@
 set -uo pipefail
 
 # Fassung und Pruefsumme gehoeren zusammen: beide aus dem Release abschreiben.
-VON='0.9.0'
-VON_SHA256='d57451c0513b5b0e54f0d77d7e5ca46ab8afcb108a402f7e648b9eb92cfafa61'
+VON='0.12.0'
+VON_SHA256='889a867ddcf70a469abed67a6fb07c851e09eb2c11d08591411d0f205d4b4b23'
 NACH='99.0.0'
 ADRESSE="https://github.com/koljaschoepe/arasul-jet/releases/download/v${VON}/arasul-${VON}.tar.gz"
 
@@ -45,7 +45,6 @@ wert() { sed -n "s/^${2}=//p" "$1" 2>/dev/null | sed -n '$p'; }
 dienste() { (cd "$1" && docker compose config --services 2>/dev/null | LC_ALL=C sort); }
 volumes() { (cd "$1" && docker compose config --volumes 2>/dev/null | LC_ALL=C sort); }
 hat_ki() { grep -qx llm-service "$1" && grep -qx embedding-service "$1"; }
-ohne_profil() { ! grep -q lokale-ki "$1"; }
 # Jede Zeile der ersten Datei steht auch in der zweiten, und die erste ist nicht leer.
 enthalten() { [ -s "$1" ] && [ -z "$(LC_ALL=C comm -23 "$1" "$2")" ]; }
 abbruch() {
@@ -78,17 +77,17 @@ geraet() { # <name> <zusaetzliches profil oder leer>
 
   mkdir -p "$ort"
   tar xzf "${TMP}/alt.tar.gz" -C "$ort"
-  (cd "$alt" && ./install.sh --nur-vorbereiten --passwort 'AbnahmeCi2026x') >"${ort}/install.log" 2>&1 \
+  (cd "$alt" && ./install.sh --nur-vorbereiten --mit-lokaler-ki --passwort 'AbnahmeCi2026x') >"${ort}/install.log" 2>&1 \
     || abbruch "install.sh der Fassung ${VON} laeuft durch" "${ort}/install.log"
   if [ -n "$profil" ]; then
     sed -i '/^COMPOSE_PROFILES=/d' "${alt}/.env"
-    printf '\nCOMPOSE_PROFILES=%s\n' "$profil" >>"${alt}/.env"
+    printf '\nCOMPOSE_PROFILES=%s,lokale-ki\n' "$profil" >>"${alt}/.env"
   fi
   dienste "$alt" >"${ort}/dienste-vorher"
   volumes "$alt" >"${ort}/volumes-vorher"
   cp "${alt}/.env" "${ort}/env-vorher"
   probe "  ${VON} startet beide KI-Dienste" hat_ki "${ort}/dienste-vorher"
-  probe "  ${VON} kennt das Profil lokale-ki nicht" ohne_profil "${alt}/.env"
+  probe "  ${VON} haelt die Wahl fest" test "$(wert "${alt}/.env" ARASUL_LOKALE_KI)" = ja
 
   mkdir -p "${alt}/data/updates/fassungen"
   cp "${TMP}/dist/arasul-${NACH}.tar.gz" "${TMP}/dist/arasul-${NACH}.tar.gz.sha256" "${alt}/data/updates/fassungen/"

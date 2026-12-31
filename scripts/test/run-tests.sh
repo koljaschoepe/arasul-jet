@@ -488,6 +488,16 @@ run_installation_haertet_und_holt_check() {
   fi
 }
 
+run_installation_wiederholbar_check() {
+  echo ""
+  echo "-> Pruefe Wiederaufnahme, SSH-Beleg und Compose-Ausgabe (J72)..."
+  if bash "${PROJECT_ROOT}/scripts/test/installation-wiederholbar.sh"; then
+    :
+  else
+    EXIT_CODE=1
+  fi
+}
+
 run_wurzelpfad_check() {
   echo ""
   echo "-> Pruefe, ob jedes Skript sein Wurzelverzeichnis richtig ausrechnet..."
@@ -552,7 +562,7 @@ run_frontend_tests() {
         EXIT_CODE=1
       fi
       cd "$PROJECT_ROOT"
-    elif grep -q "Up" <<<"$(docker compose ps dashboard-frontend 2>/dev/null)"; then
+    elif grep -qx dashboard-frontend <<<"$(docker compose ps --status running --services 2>/dev/null)"; then
       echo "   Running in Docker container..."
       if docker compose exec -T dashboard-frontend sh -c "npx vitest run --reporter=verbose"; then
         echo "   Frontend tests: PASSED"
@@ -618,7 +628,7 @@ run_python_tests() {
           echo "   ${service_dir}: NICHT BESTANDEN oder nicht pruefbar (siehe CI)"
           PYTHON_UNGEPRUEFT=$((PYTHON_UNGEPRUEFT + 1))
         fi
-      elif grep -q "Up\|running" <<<"$(docker compose ps "$(basename "$service_dir")" 2>/dev/null)"; then
+      elif grep -qx "$(basename "$service_dir")" <<<"$(docker compose ps --status running --services 2>/dev/null)"; then
         if docker compose exec -T "$(basename "$service_dir")" pytest tests/ -v --tb=short -q 2>/dev/null; then
           echo "   ${service_dir}: PASSED"
         else
@@ -703,6 +713,7 @@ run_wurzelpfad_check
 run_systemd_einheiten_check
 run_sicherung_wege_check
 run_installation_haertet_und_holt_check
+run_installation_wiederholbar_check
 run_dienste_check
 run_endpunkte_check
 run_anleitungen_check
