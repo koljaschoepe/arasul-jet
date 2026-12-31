@@ -304,6 +304,22 @@ describe('Fernzugriff', () => {
     expect(screen.getByTestId('fernzugriff-technik')).toHaveTextContent('100.121.244.80');
   });
 
+  it.each([
+    ['firmennetz', 'nur im Firmennetz', true],
+    [null, 'nur im Firmennetz', true],
+    ['privat', 'nur im privaten Netz', false],
+    ['oeffentlich', 'öffentlich im Internet', false],
+  ])('ausgeschaltet nennt es das Netz, in dem das Gerät steht: %s', async (zugang, satz, name) => {
+    antworte({
+      '/tailscale/status': { ...VERBUNDEN, connected: false, dnsName: null },
+      '/system/network': { mdns: 'arasul.local', zugang },
+    });
+    render(<Fernzugriff />, { wrapper: huelle });
+    await waitFor(() => expect(screen.getByTestId('fernzugriff-aus')).toHaveTextContent(satz));
+    if (name) expect(await screen.findByTestId('fernzugriff-firmennetz')).toBeInTheDocument();
+    else expect(screen.queryByTestId('fernzugriff-firmennetz')).not.toBeInTheDocument();
+  });
+
   it('Ausschalten fragt nach; ohne Ja geschieht nichts', async () => {
     const user = userEvent.setup();
     antworte({ '/tailscale/status': VERBUNDEN });

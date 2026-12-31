@@ -72,12 +72,34 @@ export function sitzungLaeuftUeberFernzugriff(
   return false;
 }
 
-/** Der Satz, der vor dem Trennen erscheint. */
-export function trennFrage(ueberFernzugriff: boolean): {
+/** Wer das Gerät erreicht; `null` auf einem Gerät von vor 0.11.0. */
+export type Zugang = 'firmennetz' | 'privat' | 'oeffentlich' | null;
+
+/**
+ * Der Satz, der vor dem Trennen erscheint. Auf einem Server mit privatem Netz
+ * gibt es kein Firmennetz als Rückfall: ist Tailscale das einzige private Netz,
+ * bleibt nur der Weg über den Server selbst.
+ */
+export function trennFrage(
+  ueberFernzugriff: boolean,
+  zugang: Zugang = null
+): {
   title: string;
   message: string;
   confirmText: string;
 } {
+  if (zugang === 'privat') {
+    return {
+      title: ueberFernzugriff
+        ? 'Fernzugriff ausschalten und diese Sitzung verlieren?'
+        : 'Fernzugriff ausschalten?',
+      message:
+        'Dieses Gerät ist nur im privaten Netz erreichbar. Ist Tailscale das einzige, ' +
+        'erreicht es danach niemand mehr, und einschalten geht nur noch auf dem Server ' +
+        'selbst, mit „sudo tailscale up“.',
+      confirmText: ueberFernzugriff ? 'Trotzdem ausschalten' : 'Ausschalten',
+    };
+  }
   if (ueberFernzugriff) {
     return {
       title: 'Fernzugriff ausschalten und diese Sitzung verlieren?',

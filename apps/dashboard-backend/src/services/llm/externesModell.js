@@ -95,21 +95,46 @@ function platzGeben() {
 
 // --- Fehler -----------------------------------------------------------------
 
-function satzZuStatus(zugang, status) {
+/**
+ * Ein Satz mit zwei Schluessen: wer eine App benutzt, wendet sich an den
+ * Administrator; der Administrator selbst liest auf der Seite KI-Zugang, was er
+ * tun soll (`fuerAdmin`, gelesen in kiZugang.js).
+ */
+function mitRat(satz, fuerAlle, fuerAdmin) {
+  const fehler = new ServiceUnavailableError(`${satz} ${fuerAlle}`);
+  fehler.fuerAdmin = `${satz} ${fuerAdmin}`;
+  return fehler;
+}
+
+function fehlerZuStatus(zugang, status) {
   const wer = `Der KI-Anbieter „${zugang.anbieter}"`;
   if (status === 401 || status === 403) {
-    return `${wer} weist den Schlüssel ab (HTTP ${status}). Ein Administrator prüft den Zugang.`;
+    return mitRat(
+      `${wer} weist den Schlüssel ab (HTTP ${status}).`,
+      'Ein Administrator prüft den Zugang.',
+      'Bitte den Schlüssel neu eintragen.'
+    );
   }
   if (status === 404) {
-    return `${wer} kennt die Adresse oder das Modell „${zugang.modell}" nicht (HTTP 404). Ein Administrator prüft den Zugang.`;
+    return mitRat(
+      `${wer} kennt die Adresse oder das Modell „${zugang.modell}" nicht (HTTP 404).`,
+      'Ein Administrator prüft den Zugang.',
+      'Bitte Adresse und Modellnamen prüfen.'
+    );
   }
   if (status === 429) {
-    return `${wer} nimmt gerade keine weiteren Anfragen an (HTTP 429). Bitte später noch einmal versuchen.`;
+    return new ServiceUnavailableError(
+      `${wer} nimmt gerade keine weiteren Anfragen an (HTTP 429). Bitte später noch einmal versuchen.`
+    );
   }
   if (status >= 500) {
-    return `${wer} ist gerade gestört (HTTP ${status}). Bitte später noch einmal versuchen.`;
+    return new ServiceUnavailableError(
+      `${wer} ist gerade gestört (HTTP ${status}). Bitte später noch einmal versuchen.`
+    );
   }
-  return `${wer} hat die Anfrage an das Modell „${zugang.modell}" abgewiesen (HTTP ${status}).`;
+  return new ServiceUnavailableError(
+    `${wer} hat die Anfrage an das Modell „${zugang.modell}" abgewiesen (HTTP ${status}).`
+  );
 }
 
 function istFrist(err) {
@@ -125,13 +150,14 @@ function alsFehler(zugang, err, signal) {
     `Externes Modell ${anzeigeName(zugang)}: ${status ? `HTTP ${status}` : err.code || 'keine Antwort'}`
   );
   if (status) {
-    return new ServiceUnavailableError(satzZuStatus(zugang, status));
+    return fehlerZuStatus(zugang, status);
   }
   return istFrist(err)
     ? zuLangsam(zugang)
-    : new ServiceUnavailableError(
-        `Der KI-Anbieter „${zugang.anbieter}" ist nicht erreichbar. ` +
-          'Ein Administrator prüft die Adresse des Zugangs und die Internetverbindung.'
+    : mitRat(
+        `Der KI-Anbieter „${zugang.anbieter}" ist nicht erreichbar.`,
+        'Ein Administrator prüft die Adresse des Zugangs und die Internetverbindung.',
+        'Bitte die Adresse und die Internetverbindung des Geräts prüfen.'
       );
 }
 
@@ -188,9 +214,10 @@ function uebersetze(zugang, daten) {
   const wahl = daten?.choices?.[0]?.message;
   if (!wahl || typeof wahl !== 'object') {
     logger.warn(`Externes Modell ${anzeigeName(zugang)}: Antwort ohne choices[0].message`);
-    throw new ServiceUnavailableError(
-      `Der KI-Anbieter „${zugang.anbieter}" hat unlesbar geantwortet. ` +
-        'Ein Administrator prüft, ob die Adresse OpenAI-kompatibel ist.'
+    throw mitRat(
+      `Der KI-Anbieter „${zugang.anbieter}" hat unlesbar geantwortet.`,
+      'Ein Administrator prüft, ob die Adresse OpenAI-kompatibel ist.',
+      'Bitte prüfen, ob die Adresse OpenAI-kompatibel ist.'
     );
   }
   const aufrufe = Array.isArray(wahl.tool_calls) ? wahl.tool_calls : [];

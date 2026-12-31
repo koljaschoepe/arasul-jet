@@ -255,7 +255,7 @@ Returns user info headers on success:
 | ------ | --------------------------- | ----------------------------------- |
 | GET    | `/api/system/status`        | System health (OK/WARNING/CRITICAL) |
 | GET    | `/api/system/info`          | Version, build hash, uptime         |
-| GET    | `/api/system/network`       | IP addresses, mDNS, connectivity    |
+| GET    | `/api/system/network`       | IP addresses, mDNS, `zugang`        |
 | GET    | `/api/system/heartbeat`     | Lebenszeichen, ohne Anmeldung       |
 | GET    | `/api/system/ca-zertifikat` | CA-Zertifikat des Geräts, als Datei |
 

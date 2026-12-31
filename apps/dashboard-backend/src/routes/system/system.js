@@ -187,6 +187,8 @@ router.get(
     res.json({
       ip_addresses: ipAddresses,
       mdns: `${mdnsHostname}.local`,
+      // firmennetz | privat | oeffentlich; null auf einem Geraet von vor 0.11.0.
+      zugang: process.env.ARASUL_ZUGANG || null,
       internet_reachable: internetReachable,
       timestamp: new Date().toISOString(),
     });

@@ -76,6 +76,15 @@ describe('trennFrage', () => {
     expect(f.confirmText).toBe('Trotzdem ausschalten');
   });
 
+  it('verspricht auf einem Server mit privatem Netz kein Firmennetz', () => {
+    for (const darueber of [true, false]) {
+      const f = trennFrage(darueber, 'privat');
+      expect(f.message).toMatch(/privaten Netz/);
+      expect(f.message).toMatch(/sudo tailscale up/);
+      expect(f.message).not.toMatch(/Firmennetz/);
+    }
+  });
+
   it('nennt sonst nur die Folge, ohne zu dramatisieren', () => {
     const f = trennFrage(false);
     expect(f.message).toMatch(/von unterwegs nicht mehr erreichbar/);
