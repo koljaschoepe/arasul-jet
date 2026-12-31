@@ -94,6 +94,7 @@ describe('GET /contract', () => {
       bild: false,
       einbettung: true,
       anbieter: null,
+      flows_ohne_ki: true,
     });
     expect(Object.keys(antwort.body.data.ki.felder)).toEqual(
       Object.keys(antwort.body.data.ki.stand)

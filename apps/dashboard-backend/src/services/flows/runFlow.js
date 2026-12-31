@@ -39,6 +39,7 @@ const { bauAusgabeAnweisungen, erzeugeDokument, DOKUMENT_FORMATE } = require('./
 const pruefungService = require('./pruefung');
 const abschlussService = require('./abschluss');
 const schrittModelle = require('./schrittModelle');
+const { brauchtModell } = require('./modellbedarf');
 const { RunLimits } = require('./limits');
 const modelService = require('../llm/modelService');
 const modellWeg = require('../llm/modellWeg');
@@ -154,6 +155,7 @@ async function runFlow(
     tracker = changeTracker,
     resolveModel = () => modelService.getDefaultModel(),
     waehleWeg = modellWeg.waehle,
+    modellVorhanden = modellWeg.vorhanden,
     pruefe = pruefungService.pruefeUndKorrigiere,
     felderNachFreigabe = freigabeAnfragen.felderNachFreigabe,
     uebergebe = abschlussService.uebergebe,
@@ -200,9 +202,17 @@ async function runFlow(
   //    sonst das Gerät selbst, sonst sein externer Zugang (J67). `extern` reicht
   //    bis in `callOllama` durch; `model` bleibt daneben stehen, weil jeder
   //    Schritt seinen Modellnamen protokolliert.
-  const extern = await waehleWeg({ flowExtern: flow.extern || null });
-  const model = extern?.modell || flow.modell || (await resolveModel());
-  if (!model) {
+  //
+  //    Fehlt jede KI, scheitert der Lauf HIER mit einem Satz, vor dem ersten
+  //    Schritt und vor der ersten Freigabe -- es sei denn, er braucht keine
+  //    (J73, `modellbedarf`). Ein Lauf, der nur noch auf die Bestaetigung seines
+  //    Ergebnisses wartete (`ende`), hat alles Gerechnete schon hinter sich.
+  const ohneModell =
+    (Boolean(fortsetzenAb?.ende) || !brauchtModell(flow)) &&
+    !(await modellVorhanden({ flowExtern: flow.extern || null }));
+  const extern = ohneModell ? null : await waehleWeg({ flowExtern: flow.extern || null });
+  const model = ohneModell ? null : extern?.modell || flow.modell || (await resolveModel());
+  if (!model && !ohneModell) {
     throw new ValidationError('Kein Modell verfügbar, bitte im Model Store eines laden.');
   }
 
@@ -605,6 +615,7 @@ async function runFlow(
             vorabQuelleLaufId,
             fortsetzung: Boolean(fortsetzenAb),
             schrittPlan,
+            ohneModell,
             felderNachFreigabe,
           })
         : await runLoop({

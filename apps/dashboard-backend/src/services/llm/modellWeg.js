@@ -45,6 +45,15 @@ async function waehle({ flowExtern = null, bild = false } = {}) {
 }
 
 /**
+ * Gibt es fuer diesen Flow ueberhaupt einen Weg zu einem Modell? Dieselbe Reihe
+ * wie `waehle`, ohne zu werfen: ein Flow ohne KI-Schritt laeuft auch bei „nein"
+ * (J73). Wie dort zaehlt „eingerichtet", nicht „antwortet gerade".
+ */
+async function vorhanden({ flowExtern = null } = {}) {
+  return Boolean(flowExtern) || lokaleKiAn() || Boolean(await kiZugang.hole());
+}
+
+/**
  * Derselbe Zugang mit seinem Modell fuer Bilder. Die Einstellung an einem Flow
  * kennt nur EIN Modell, dort ist es die Wahl des Administrators.
  */
@@ -69,4 +78,4 @@ function fuerRolle({ rolle, extern = null, modellErzwungen = false }) {
   return rolle?.modell && !modellErzwungen && lokaleKiAn() ? null : extern;
 }
 
-module.exports = { waehle, fuerBilder, fuerRolle, KEIN_MODELL, KEIN_BILDMODELL };
+module.exports = { waehle, vorhanden, fuerBilder, fuerRolle, KEIN_MODELL, KEIN_BILDMODELL };

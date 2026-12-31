@@ -2,10 +2,10 @@
  * Die Proben-App der Abnahme „Arten" (M5, 04.10.2026).
  *
  * Ein Messgeraet und keine Vorlage. Sie startet einen ihrer Flows (`texte`,
- * `beleg`, `nur-autonom`, `rollenmodell`) mit dem Menschen aus X-Arasul-User als Einreicher.
+ * `beleg`, `nur-autonom`, `rollenmodell`, `freigabe`, `gemischt`) mit dem Menschen aus X-Arasul-User als Einreicher.
  *
  *   POST /starten?flow=<name>&datum=<text>&unsicher=<text>  startet, antwortet { lauf }
- *   GET  /lauf?lauf=<id>          { status, freigabe, hinweise, fehler } aus dem Geraet
+ *   GET  /lauf?lauf=<id>          { status, freigabe, hinweise, ergebnis, fehler } aus dem Geraet
  *   POST /v1/chat/completions     ein FESTES Modell (seit 04.10.2026)
  *
  * WARUM EIN FESTES MODELL. Die Abnahme liess bis zum 04.10.2026 das echte
@@ -115,6 +115,8 @@ const ARGUMENTE = {
   texte: p => ({ thema: p.get('thema') || 'Wartung' }),
   beleg: p => ({ datum: p.get('datum') || '', unsicher: p.get('unsicher') || '' }),
   'nur-autonom': () => ({}),
+  freigabe: () => ({}),
+  gemischt: () => ({}),
   rollenmodell: p => ({ pruefung: p.get('pruefung') || '{"stimmt": "ja"}' }),
 };
 
@@ -190,6 +192,7 @@ const server = http.createServer(async (anfrage, antwort) => {
       status: rumpf?.status ?? null,
       freigabe: rumpf?.freigabe ?? null,
       hinweise: rumpf?.hinweise ?? null,
+      ergebnis: rumpf?.result ?? null,
       fehler: rumpf?.error ?? null,
     });
     return;

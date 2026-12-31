@@ -39,6 +39,8 @@ export interface AppFlow {
   /** Kommt es vom Administrator (`true`) oder aus dem Paket (`false`)? */
   modell_ueberschrieben: boolean;
   extern: ExternesModell | null;
+  /** Hat er einen KI-Schritt? Ohne läuft er auch an einem Gerät ohne KI (J73). */
+  braucht_ki?: boolean;
   /** Die Arten, die der Flow-Kopf nennt (Kontrakt 8); ohne Angabe nur `autonom`. */
   arten: FlowArt[];
   /** Die Art, mit der der nächste Lauf startet. */
@@ -212,6 +214,7 @@ export interface FlowDefinition {
   modell: string | null;
   modell_ueberschrieben: boolean;
   extern: ExternesModell | null;
+  braucht_ki?: boolean;
 }
 
 /** Ein Lauf in der Liste. */

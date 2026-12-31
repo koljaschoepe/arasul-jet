@@ -244,6 +244,27 @@ vor dem Zugang. Eingetragen wird er unter **Verwaltung → KI-Zugang** (J68); �
 je Schritt" steht auf so einem Gerät nicht an der App, es gibt nichts zu wählen. **Mit lokaler KI geht nichts von selbst nach draußen,** auch nicht,
 wenn sie ausfällt; der Lauf scheitert dann mit einem Satz.
 
+**Ein Flow ohne KI-Schritt läuft auch ohne jede KI (J73).** Gibt es weder lokale
+KI noch einen Zugang, entscheidet eine Regel (`apps/dashboard-backend/src/services/flows/modellbedarf.js`),
+vor dem ersten Schritt:
+
+| Der Flow                                                                                                | ohne jede KI                                                                                   |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| nennt `schritte`, alle `typ: werkzeug`, und kein Ausgabedokument                                        | läuft bis zum Ende, samt Freigaben und `ergebnis_bestaetigen`, auch über einen Neustart hinweg |
+| nennt keine `schritte`, hat einen Schritt `typ: subagent` oder verlangt ein Dokument (`ausgabe.format`) | endet als `fehler` mit „Kein KI-Modell eingerichtet …", ohne Schritt und ohne Freigabe         |
+
+Den Text aus dem Rumpf schreibt dann niemand. Das Ergebnis ist die Ausgabe des
+Schritts, bei mehreren je Schritt ein Absatz `<name>: <Ausgabe>`; ein `hinweis` mit
+dem Namen `ohne_ki` sagt es am Lauf und in `hinweise`. Mit KI, lokal oder über den
+Zugang, bleibt alles wie zuvor: das Modell schreibt den Text. Ein Lauf, der nur noch
+auf die Bestätigung seines Ergebnisses wartete, braucht zum Fortsetzen kein Modell.
+
+**Für das Kit:** `ki.stand.flows_ohne_ki` im Kontrakt (und `ki.flows_ohne_ki` in
+`GET /api/v1/external/models`) ist `true`. Fehlt das Feld, ist das Gerät älter als
+0.12.2 und bricht bei `betriebsart: ohne` jeden Lauf ab; nur dann holt eine App den
+Vorgang gleich zurück in Arbeit. Sonst wartet er auf seine Freigabe wie mit KI.
+Dieselbe Regel steht im Kontrakt unter `ki.regeln`.
+
 Scheitert eine Rolle, kann der Lauf trotzdem zu Ende kommen. Er sagt es dann: ein
 Schritt der Art `hinweis` mit dem Namen `rolle_gescheitert`, einmal je Rolle, und
 derselbe Satz in `hinweise` von `GET /api/v1/external/flows/runs/:id`.

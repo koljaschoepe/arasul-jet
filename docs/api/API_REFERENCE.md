@@ -895,7 +895,8 @@ Partners an das Modell, und wer ihn braucht, hat das Paket.
 
 **PUT /api/apps/:id/flows/:name/art** (nur Admin, M5): `{ "art": "autonom" }`,
 `{ "art": "ergebnis_bestaetigen" }` oder `{ "art": null }` (zurück zum Paket).
-`GET /api/apps/:id/flows` und `…/flows/:name` nennen dazu `arten` (was der Kopf
+`GET /api/apps/:id/flows` und `…/flows/:name` nennen `braucht_ki` (J73: ob er ohne
+jede KI nicht startet) und dazu `arten` (was der Kopf
 der Flow-Datei erlaubt, ohne Angabe `["autonom"]`), `art` (womit der nächste
 Lauf startet) und `art_ueberschrieben`. Eine Art, die der Kopf nicht nennt,
 weist das Backend mit `400` ab, ein unbekannter Flow ist `404`. Die Wahl gilt ab
@@ -963,7 +964,8 @@ app_name, flow, schritt, original, gewaehlt, gilt, text }] }`, leer, wenn alles
 passt (Admin-Hinweise der Startseite). **Ohne lokale KI (J68)** gibt es kein
 Modell am Gerät, zwischen denen man wählt: `modelle` und `moegliche` sind leer,
 `gilt` ist `null`, `herkunft` ist `zugang`. Die Hinweise nennen dann je App, was
-am KI-Zugang fehlt: `{ app_id, app_name, bereich: "ki-zugang", text }`. Im Lauf steht jede Abweichung als Schritt
+am KI-Zugang fehlt: `{ app_id, app_name, bereich: "ki-zugang", text }`; eine App, deren Flows
+keinen KI-Schritt haben, steht nicht darin (J73). Im Lauf steht jede Abweichung als Schritt
 der Art `hinweis` mit dem Namen `modell`.
 
 **PUT /api/apps/:id/flows/:name/modell:** eine Entscheidung, drei Antworten:
@@ -3762,7 +3764,8 @@ darin ist auf jedem Gerät gleich:
   "text": true,
   "bild": false,
   "einbettung": false,
-  "anbieter": "Beispiel KI"
+  "anbieter": "Beispiel KI",
+  "flows_ohne_ki": true
 }
 ```
 
@@ -3770,6 +3773,11 @@ darin ist auf jedem Gerät gleich:
 KI-Zugangs) oder `ohne` (es ist keine KI eingerichtet). `text`, `bild` und
 `einbettung` heißen: eingerichtet, nicht: antwortet gerade. Fehlt `ki`, ist das
 Gerät älter und rechnet lokal.
+
+`flows_ohne_ki` (J73, seit 0.12.2, additiv) ist keine Lage, sondern eine Fähigkeit
+der Fassung: ein Flow ohne KI-Schritt läuft auch bei `ohne` bis zum Ende, samt
+Freigabe. Fehlt das Feld, bricht das Gerät dort jeden Lauf ab. Welcher Flow KI
+braucht, steht in [FLOWS.md](../features/FLOWS.md#ohne-lokale-ki-und-wenn-eine-rolle-scheitert-j67).
 
 `kontrakt` ist die **Kontraktversion**. Sie zählt hoch, wenn sich etwas ändert,
 worauf ein Kit sich verlassen hat, und nicht, wenn eine Beschreibung präziser
