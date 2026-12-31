@@ -197,6 +197,39 @@ zustand_vorhanden() {
 }
 
 # -----------------------------------------------------------------------------
+# Eine Erstinstallation, die nicht fertig wurde (J72, 31.12.2026)
+# -----------------------------------------------------------------------------
+# Bis 0.12.0 hielt `install.sh` jeden Ordner mit `.env` fuer ein laufendes
+# Geraet. Brach die erste Installation danach ab, war der zweite Lauf eine
+# "Aktualisierung", und die haertet nicht nach: ein Server im Internet stand ohne
+# Firewall und fail2ban da.
+#
+# `install.sh` legt deshalb vor der `.env` diesen Zettel ab, der Bootstrap nimmt
+# ihn weg, wenn alles durch ist. Er liegt unter `config/device` und zieht damit in
+# den naechsten Fassungsordner um: oft bringt erst eine neuere Fassung die
+# Reparatur. Nach sieben Tagen gilt er nicht mehr. Wer ein Geraet mit rotem
+# Rauchtest so lange benutzt, hat ein Geraet, und dem legt kein Update ungefragt
+# SSH um (der Vorfall vom 26.09.2026).
+ARASUL_ERSTINSTALLATION='config/device/erstinstallation-offen'
+
+erstinstallation_beginnen() { # <ordner>
+  mkdir -p "$1/config/device" && : > "$1/${ARASUL_ERSTINSTALLATION}"
+}
+erstinstallation_fertig() { rm -f "$1/${ARASUL_ERSTINSTALLATION}"; }
+
+erstinstallation_offen() { # <ordner>
+  local ordner="$1" passwort
+  [ -f "${ordner}/.env" ] || return 1
+  if [ -n "$(find "${ordner}/${ARASUL_ERSTINSTALLATION}" -mtime -7 2>/dev/null)" ]; then return 0; fi
+  [ ! -e "${ordner}/${ARASUL_ERSTINSTALLATION}" ] || return 1
+  # Ohne Zettel: eine Fassung bis 0.12.0 brach ab. Sicher ist das nur, wenn das
+  # Startpasswort noch im Klartext da steht UND es nie eine Datenbank gab.
+  passwort="$(sed -n 's/^ADMIN_PASSWORD=//p' "${ordner}/.env" 2>/dev/null | sed -n '$p')"
+  case "$passwort" in ''|*REDACTED_AFTER_BOOTSTRAP*) return 1 ;; esac
+  ! zustand_vorhanden
+}
+
+# -----------------------------------------------------------------------------
 # Die Uebernahme
 # -----------------------------------------------------------------------------
 # Der Zustand ZIEHT UM, er wird nicht kopiert. Zwei Kopien desselben Geraets

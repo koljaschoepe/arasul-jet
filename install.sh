@@ -53,6 +53,11 @@
 # EINE ERSTINSTALLATION PRUEFT ALLES VORHER (J69, scripts/lib/vorabpruefung.sh)
 # und nennt jeden Verstoss mit Abhilfe, bevor sie irgendetwas aendert.
 #
+# BRICHT SIE DANACH AB, GEHT ES MIT DEMSELBEN BEFEHL WEITER (J72): als
+# Erstinstallation, also mit Haertung und Erstausgabe, auch als root nach
+# `--benutzer-anlegen` und auch mit einer neueren Fassung
+# (`erstinstallation_offen` in scripts/lib/installation.sh).
+#
 # UND ES AKTUALISIERT. Findet dieses Artefakt eine vorhandene Installation in
 # einem ANDEREN Verzeichnis, uebernimmt es sie: der Zustand des Geraets zieht
 # hierher um -- Geheimnisse, Geraete-CA, Datenbankzugang, Apps, Flows,
@@ -159,7 +164,57 @@ erstinstallation() {
 ERSTINSTALLATION=false
 if erstinstallation; then ERSTINSTALLATION=true; fi
 
-if [ "$ERSTINSTALLATION" = true ]; then
+# Oder ist eine Erstinstallation liegengeblieben, hier oder im Ordner davor?
+# `--uebernehmen` ruft auch das Einspielen aus der Oberflaeche: dort steht ein
+# Geraet in Betrieb.
+FORTSETZUNG=false
+ZUGANG_NEU=false
+if [ -z "$UEBERNEHMEN" ]; then
+  if [ -f "${WURZEL}/.env" ]; then vorher="$WURZEL"; else vorher="$(installation_finden)"; fi
+  if [ -n "$vorher" ] && erstinstallation_offen "$vorher"; then FORTSETZUNG=true; fi
+fi
+
+# Als root: den Benutzer mit UID 1000 einrichten und dort weitermachen.
+als_benutzer_weiter() {
+  local neuer wer heim ordner
+  neuer="$(bash "${WURZEL}/scripts/setup/benutzer-anlegen.sh" "$WURZEL")" || {
+    fehler "Der Benutzer ist nicht eingerichtet, siehe oben."; exit 1; }
+  read -r wer heim ordner <<<"$(printf '%s\n' "$neuer" | sed -n '$p')"
+  gut "Weiter als ${wer} in ${ordner}"
+  cd "$ordner"
+  exec runuser -u "$wer" -- env HOME="$heim" USER="$wer" LOGNAME="$wer" \
+    bash "${ordner}/install.sh" "${SCHALTER[@]+"${SCHALTER[@]}"}"
+}
+
+# Zwei Dinge ausserhalb dieses Ordners, die man vorher gefragt wird. Ohne
+# Tastatur gelten die Schalter (--ssh-behalten) und TAILSCALE_AUTH_KEY.
+fragen_ausserhalb() { # <zugang>
+  local antwort
+  [ -t 0 ] || return 0
+  if [ "$1" = privat ] && [ -z "${TAILSCALE_AUTH_KEY:-}" ] &&
+    [ -z "$(zugang_private_adresse "$PRIVATE_ADRESSE")" ]; then
+    echo ""
+    echo "  Dieser Server steht im Internet, und ein privates Netz hat er noch nicht."
+    echo "  Mit einem Schluessel von Tailscale richtet die Installation es ein"
+    echo "  (login.tailscale.com, Settings, Keys). Ohne Eingabe bleibt Arasul zu, bis"
+    echo "  eines da ist."
+    printf '  Tailscale-Schluessel [Enter = spaeter]: '
+    read -rs TAILSCALE_AUTH_KEY || TAILSCALE_AUTH_KEY=''
+    echo ""
+    if [ -n "$TAILSCALE_AUTH_KEY" ]; then export TAILSCALE_AUTH_KEY; else unset TAILSCALE_AUTH_KEY; fi
+  fi
+  if [ -z "${ENABLE_SSH_HARDENING:-}${ENABLE_FIREWALL:-}" ]; then
+    echo ""
+    echo "  SSH und Firewall haerten? SSH zieht dann auf Port 2222 um und nimmt nur noch"
+    echo "  Schluessel an, dazu kommen fail2ban und ufw (vorhandene ufw-Regeln werden ersetzt)."
+    echo "  Der alte Port bleibt offen, bis Sie sich einmal ueber den neuen angemeldet haben."
+    printf '  Haerten? [J/n] '
+    read -r antwort || antwort=n
+    case "$antwort" in [nN]*) export ENABLE_SSH_HARDENING=false ENABLE_FIREWALL=false ;; esac
+  fi
+}
+
+if [ "$ERSTINSTALLATION" = true ] || [ "$FORTSETZUNG" = true ]; then
   case "$ZUGANG_WUNSCH" in
     ''|firmennetz|privat|oeffentlich) ;;
     *) fehler "--zugang ${ZUGANG_WUNSCH}: es gibt privat, oeffentlich und firmennetz."; exit 2 ;;
@@ -210,45 +265,23 @@ if [ "$ERSTINSTALLATION" = true ] && [ "$NUR_VORBEREITEN" != true ]; then
         [nN]*) fehler "Dann bitte selbst anlegen und ./install.sh dort starten. Geaendert wurde nichts."; exit 1 ;;
       esac
     fi
-    neuer="$(bash "${WURZEL}/scripts/setup/benutzer-anlegen.sh" "$WURZEL")" || {
-      fehler "Der Benutzer ist nicht eingerichtet, siehe oben."; exit 1; }
-    read -r wer heim ordner <<<"$(printf '%s\n' "$neuer" | sed -n '$p')"
-    gut "Weiter als ${wer} in ${ordner}"
     export ARASUL_LOKALE_KI="$LOKALE_KI"
-    cd "$ordner"
-    exec runuser -u "$wer" -- env HOME="$heim" USER="$wer" LOGNAME="$wer" \
-      bash "${ordner}/install.sh" "${SCHALTER[@]+"${SCHALTER[@]}"}"
+    als_benutzer_weiter
   fi
 
-  if [ -t 0 ]; then
-    # Zwei Dinge ausserhalb dieses Ordners, die man vorher gefragt wird. Ohne
-    # Tastatur gelten die Schalter (--ssh-behalten) und TAILSCALE_AUTH_KEY.
-    if [ "$ZUGANG" = privat ] && [ -z "${TAILSCALE_AUTH_KEY:-}" ] &&
-      [ -z "$(zugang_private_adresse "$PRIVATE_ADRESSE")" ]; then
-      echo ""
-      echo "  Dieser Server steht im Internet, und ein privates Netz hat er noch nicht."
-      echo "  Mit einem Schluessel von Tailscale richtet die Installation es ein"
-      echo "  (login.tailscale.com, Settings, Keys). Ohne Eingabe bleibt Arasul zu, bis"
-      echo "  eines da ist."
-      printf '  Tailscale-Schluessel [Enter = spaeter]: '
-      read -rs TAILSCALE_AUTH_KEY || TAILSCALE_AUTH_KEY=''
-      echo ""
-      if [ -n "$TAILSCALE_AUTH_KEY" ]; then export TAILSCALE_AUTH_KEY; else unset TAILSCALE_AUTH_KEY; fi
-    fi
-    if [ -z "${ENABLE_SSH_HARDENING:-}${ENABLE_FIREWALL:-}" ]; then
-      echo ""
-      echo "  SSH und Firewall haerten? SSH zieht dann auf Port 2222 um und nimmt nur noch"
-      echo "  Schluessel an, dazu kommen fail2ban und ufw (vorhandene ufw-Regeln werden ersetzt)."
-      printf '  Haerten? [J/n] '
-      read -r antwort || antwort=n
-      case "$antwort" in [nN]*) export ENABLE_SSH_HARDENING=false ENABLE_FIREWALL=false ;; esac
-    fi
-  fi
+  fragen_ausserhalb "$ZUGANG"
 else
   # Der Benutzer muss UID 1000 haben (J41): alle Container laufen als UID 1000
   # und lesen die Geheimnisse (config/secrets, Rechte 600) als Bindmount. Ein
   # anderer Installateur legt sie mit seiner UID an, und jeder Dienst bricht
   # still mit EACCES ab. `--nur-vorbereiten` startet nichts und ist frei.
+  #
+  # Als root geht es beim Benutzer weiter (J72): mit dem Schalter, und ohne ihn,
+  # wenn dort eine Erstinstallation liegenblieb, die ihn schon eingerichtet hat.
+  if [ "$NUR_VORBEREITEN" != true ] && [ "$(id -u)" -eq 0 ] &&
+    { [ "$BENUTZER_ANLEGEN" = true ] || [ "$FORTSETZUNG" = true ]; }; then
+    als_benutzer_weiter
+  fi
   if [ "$NUR_VORBEREITEN" != true ] && [ "$(id -u)" -ne 1000 ]; then
     fehler "Dieser Benutzer hat UID $(id -u), die Container brauchen UID 1000: als der erste Benutzer des Geraets (UID 1000) neu anmelden und ./install.sh dort starten."
     exit 1
@@ -259,6 +292,22 @@ else
     exit 1
   fi
   gut "Docker ist da und antwortet"
+  if [ "$FORTSETZUNG" = true ]; then
+    sagen "Die erste Installation wurde nicht fertig. Sie geht hier weiter."
+    if [ -n "$PRIVATE_ADRESSE" ]; then
+      adress_satz="$(zugang_adresse_pruefen "$PRIVATE_ADRESSE")"
+      if [ -n "$adress_satz" ]; then fehler "--private-adresse: ${adress_satz}"; exit 1; fi
+    fi
+    # Der Zugang aus dem ersten Lauf bleibt, ausser dieser nennt einen. Eine .env
+    # von vor 0.11.0 nennt keinen, und das hiesse: alle Adressen, auch auf einem
+    # Server im Internet.
+    ZUGANG="$(zugang_art "${vorher}/.env")"
+    if [ -z "$ZUGANG" ] || [ -n "${ZUGANG_WUNSCH}${PRIVATE_ADRESSE}" ]; then
+      ZUGANG="$(zugang_entscheiden "${ZUGANG_WUNSCH:-$ZUGANG}")" || exit 1
+      ZUGANG_NEU=true
+    fi
+    [ "$NUR_VORBEREITEN" = true ] || fragen_ausserhalb "$ZUGANG"
+  fi
 fi
 
 # -----------------------------------------------------------------------------
@@ -404,6 +453,9 @@ else
     # (scripts/test/rohrbruch.py kennt den Fall). `cut` liest zu Ende.
     PASSWORT="Ara$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | cut -c1-15)9"
   fi
+  # VOR der .env: bricht es ab hier ab, weiss der naechste Lauf, dass dies noch
+  # eine Erstinstallation ist.
+  erstinstallation_beginnen "$WURZEL"
   sagen "Schreibe .env"
   ADMIN_PASSWORD="$PASSWORT" \
   ARASUL_NETZNAME="$NETZNAME" \
@@ -427,7 +479,15 @@ unset ARASUL_LOKALE_KI
 
 # Der Zugang (J69). Nur bei der Erstinstallation entschieden; ein Geraet, das es
 # schon gibt, bleibt erreichbar, wie es war.
-if [ "$AKTUALISIERUNG" = true ]; then
+if [ "$FORTSETZUNG" = true ]; then
+  erstinstallation_beginnen "$WURZEL"
+  [ -n "$PRIVATE_ADRESSE" ] || PRIVATE_ADRESSE="$(_ki_env_lesen "${WURZEL}/.env" ARASUL_PRIVATE_ADRESSE)"
+fi
+if [ "$ZUGANG_NEU" = true ]; then
+  zugang_schreiben "${WURZEL}/.env" "$ZUGANG" "$(zugang_bindung "$ZUGANG" "$PRIVATE_ADRESSE")" "$PRIVATE_ADRESSE" || {
+    fehler ".env ist nicht zu schreiben."; exit 1; }
+fi
+if [ "$AKTUALISIERUNG" = true ] && [ "$FORTSETZUNG" != true ]; then
   if [ -n "$ZUGANG_WUNSCH" ]; then
     achtung "--zugang gilt nur bei der Erstinstallation. Hier aendert ihn: ./arasul zugang ${ZUGANG_WUNSCH}"
   fi
@@ -562,10 +622,17 @@ fi
 # Schlussmeldung (`config/ssh-satz`, geschrieben von scripts/security/haerten.sh).
 if [ "${ENABLE_SSH_HARDENING:-true}" = false ] && [ "${ENABLE_FIREWALL:-true}" = false ]; then
   sagen "SSH: bleibt, wie es ist -- die Haertung ist abgewaehlt (--ssh-behalten)."
-elif [ "$AKTUALISIERUNG" = true ] && [ "${ARASUL_HAERTEN:-nein}" != ja ]; then
+elif [ "$AKTUALISIERUNG" = true ] && [ "$FORTSETZUNG" != true ] && [ "${ARASUL_HAERTEN:-nein}" != ja ]; then
   sagen "SSH: bleibt bei dieser Aktualisierung, wie es ist (auch ufw und fail2ban); haerten nur mit --haerten."
 else
   sagen "SSH: wird gehaertet (Port 2222, Anmeldung nur mit Schluessel, fail2ban, Firewall); abwaehlen mit --ssh-behalten."
+  sagen "  Der alte Port bleibt offen, bis Sie sich einmal ueber den neuen angemeldet haben."
+fi
+
+if [ "$FORTSETZUNG" = true ]; then
+  sagen "Bootstrap laeuft. Was schon gebaut ist, wird nicht noch einmal gebaut."
+  echo ""
+  exec bash "${WURZEL}/arasul" bootstrap --aktualisierung --fortsetzen
 fi
 
 if [ "$AKTUALISIERUNG" = true ]; then

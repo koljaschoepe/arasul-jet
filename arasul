@@ -960,7 +960,7 @@ init_admin_user() {
         if command -v htpasswd &>/dev/null; then
             admin_hash=$(htpasswd -nbB -C 12 "" "$admin_pass" | cut -d: -f2)
         # Methode 2: Backend-Container (bcryptjs)
-        elif grep -q "Up\|running" <<<"$(docker compose ps dashboard-backend 2>/dev/null)"; then
+        elif grep -qx dashboard-backend <<<"$(docker compose ps --status running --services 2>/dev/null)"; then
             admin_hash=$(docker compose exec -T dashboard-backend \
                 node -e "const b=require('bcryptjs');process.stdout.write(b.hashSync(process.argv[1],12))" "$admin_pass" \
                 2>/dev/null)
@@ -1401,11 +1401,14 @@ show_completion_summary() {
     # Eine Aktualisierung hat keine Geheimnisse zu nennen -- sie hat schon
     # welche. Was sie zu sagen hat, ist die Fassung, und dass die alten
     # weitergelten. "ist installiert" waere an dieser Stelle schlicht falsch.
-    [ "${AKTUALISIERUNG:-false}" = "true" ] && zusatz+=(--aktualisierung)
+    # Eine fortgesetzte Erstinstallation (J72) IST eine Erstinstallation.
+    local nur_neue_fassung="${AKTUALISIERUNG:-false}"
+    [ "${FORTSETZUNG:-false}" != "true" ] || nur_neue_fassung=false
+    [ "$nur_neue_fassung" = "true" ] && zusatz+=(--aktualisierung)
     [ -n "${MODELL_LOG:-}" ] && zusatz+=(--modell-log "$MODELL_LOG")
     # Der Wiederherstellungscode (J37): einmal bei der Einrichtung, nie bei
     # einer Aktualisierung. Er ist der Sicherungsschluessel in Gruppen zu vier.
-    if [ "${AKTUALISIERUNG:-false}" != "true" ] && [ -s config/secrets/backup_encryption_key ]; then
+    if [ "$nur_neue_fassung" != "true" ] && [ -s config/secrets/backup_encryption_key ]; then
         # shellcheck source=scripts/lib/wiederherstellungscode.sh
         source "${SCRIPT_DIR}/scripts/lib/wiederherstellungscode.sh"
         zusatz+=(--wiederherstellungscode "$(code_aus_schluessel "$(cat config/secrets/backup_encryption_key)")")
@@ -1414,6 +1417,18 @@ show_completion_summary() {
         --passwort "${STARTPASSWORT:-}" \
         --schluessel "${KIT_SCHLUESSEL:-}" \
         "${zusatz[@]+"${zusatz[@]}"}" || true
+}
+
+# Eine fortgesetzte Erstinstallation (J72): der Administrator ist angelegt, seine
+# Geheimnisse hat vielleicht noch niemand gesehen. Sie stehen in der Datei aus dem
+# ersten Lauf, und sie gelten, solange niemand das Startpasswort gewechselt hat.
+erstausgabe_nachlesen() {
+    local datei=config/secrets/erstausgabe.txt
+    [ -f "$datei" ] || return 0
+    KIT_SCHLUESSEL="$(sed -n 's/^Kit-Schluessel  \(aras_.*\)$/\1/p' "$datei" | sed -n 1p)"
+    if [ "$(startpasswoerter)" != "0" ]; then
+        STARTPASSWORT="$(sed -n 's/^Startpasswort   //p' "$datei" | sed -n 1p)"
+    fi
 }
 
 # Remove plaintext ADMIN_PASSWORD from .env after bootstrap
@@ -1512,10 +1527,13 @@ setup_tailscale() {
 # zurueck und sagt stattdessen, was nicht ging und wie man es nachholt.
 #
 # Bei einer Aktualisierung mit `--aktualisierung` (J35, 27.09.2026): dann
-# bleiben SSH, ufw und fail2ban, wie sie sind, ausser `ARASUL_HAERTEN=ja`.
+# bleiben SSH, ufw und fail2ban, wie sie sind, ausser `ARASUL_HAERTEN=ja`. Eine
+# fortgesetzte Erstinstallation (`--fortsetzen`, J72) haertet wie die erste.
 harden_production_security() {
     local zusatz=()
-    [ "${AKTUALISIERUNG:-false}" = "true" ] && zusatz+=(--aktualisierung)
+    if [ "${AKTUALISIERUNG:-false}" = "true" ] && [ "${FORTSETZUNG:-false}" != "true" ]; then
+        zusatz+=(--aktualisierung)
+    fi
     bash "${SCRIPT_DIR}/scripts/security/haerten.sh" "${zusatz[@]+"${zusatz[@]}"}" || true
 }
 
@@ -1839,11 +1857,16 @@ cmd_bootstrap() {
         # `STARTPASSWORT` heisst genau: es ist schon geschehen.
         log_info "Aktualisierung: Administrator und Kit-Schluessel bleiben, wie sie sind"
         ADMIN_USER_INITIALIZED=1
+        [ "${FORTSETZUNG:-false}" != "true" ] || erstausgabe_nachlesen
     elif init_admin_user; then
         ADMIN_USER_INITIALIZED=1
         # Der Kit-Schluessel gehoert einem Administrator (`kit-schluessel.sh`
         # sucht ihn in `admin_users`), also erst hier und nicht frueher.
         init_kit_schluessel
+        # Beide Geheimnisse sofort in die Datei: bricht es vor der Erstausgabe
+        # ab, waeren sie sonst verloren (J72).
+        bash "${SCRIPT_DIR}/scripts/util/erstausgabe.sh" --nur-datei \
+            --passwort "${STARTPASSWORT:-}" --schluessel "${KIT_SCHLUESSEL:-}" || true
         # 15b. Immediately redact plaintext password after admin user creation,
         # so it is not exposed if bootstrap fails in a later step.
         redact_plaintext_password
@@ -1888,6 +1911,7 @@ cmd_bootstrap() {
     show_completion_summary
 
     if [ "$rauchtest" -eq 0 ]; then
+        erstinstallation_fertig "$SCRIPT_DIR"
         generate_error_report 0 "completed"
         return 0
     fi
@@ -2023,6 +2047,11 @@ cmd_zugang() {
     esac
     zugang_schreiben .env "$wahl" "$(zugang_bindung "$wahl" "$adresse")" "$adresse" || { log_error ".env ist nicht zu schreiben"; exit 1; }
     zugang_anwenden || { log_error "Der Reverse Proxy ist nicht umgestellt: ./arasul logs reverse-proxy"; exit 1; }
+    # Die Verwaltung nennt den Zugang beim Fernzugriff; Compose legt das Backend
+    # nur neu an, wenn er sich geaendert hat.
+    if grep -qx dashboard-backend <<<"$(docker compose ps --status running --services 2>/dev/null)"; then
+        docker compose up -d --no-deps dashboard-backend || log_warning "Die Verwaltung zeigt noch den alten Zugang: ./arasul restart dashboard-backend"
+    fi
     zugang_zeigen
 }
 
@@ -2327,6 +2356,9 @@ case "${1:-help}" in
         # `install.sh`, wenn es eine vorhandene Installation uebernommen oder
         # eine vorhandene `.env` vorgefunden hat.
         AKTUALISIERUNG=false
+        # `--fortsetzen`, zusammen mit `--aktualisierung`: es gibt die `.env`
+        # schon, aber die erste Installation wurde nie fertig (J72).
+        FORTSETZUNG=false
         LOKALE_KI_WUNSCH="${ARASUL_LOKALE_KI:-}"
         ki_schalter=""
         case "$LOKALE_KI_WUNSCH" in
@@ -2347,6 +2379,7 @@ case "${1:-help}" in
                 --skip-build)     SKIP_BUILD=true ;;
                 --force-setup)    FORCE_SETUP=true ;;
                 --aktualisierung) AKTUALISIERUNG=true ;;
+                --fortsetzen)     FORTSETZUNG=true ;;
             esac
         done
         # Der KI-Schalter zaehlt nicht als Option: `./arasul bootstrap
