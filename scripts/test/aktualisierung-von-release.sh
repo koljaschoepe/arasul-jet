@@ -31,11 +31,9 @@ ADRESSE="https://github.com/koljaschoepe/arasul-jet/releases/download/v${VON}/ar
 
 WURZEL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FEHLER=0
-PROBEN=0
 
 probe() {
   local was="$1"; shift
-  PROBEN=$((PROBEN + 1))
   if "$@" >/dev/null 2>&1; then
     echo "   ok    $was"
   else
@@ -123,8 +121,18 @@ geraet() { # <name> <zusaetzliches profil oder leer>
     cmp -s "${ort}/dienste-vorher" "${ort}/dienste-zurueck"
 }
 
-geraet frisch ''
-geraet firmenordner firmenordner
+# Nebeneinander: jedes Geraet hat eigenen Ordner, Zeiger und Projektnamen. Die
+# Zahl der Proben kommt aus der Ausgabe, denn Zaehler einer Subshell kommen
+# nicht zurueck.
+(geraet frisch ''; exit "$FEHLER") >"${TMP}/frisch.out" 2>&1 &
+ERSTES=$!
+(geraet firmenordner firmenordner; exit "$FEHLER") >"${TMP}/firmenordner.out" 2>&1 &
+ZWEITES=$!
+wait "$ERSTES" || FEHLER=1
+wait "$ZWEITES" || FEHLER=1
+cat "${TMP}/frisch.out" "${TMP}/firmenordner.out"
+PROBEN="$(cat "${TMP}/frisch.out" "${TMP}/firmenordner.out" | grep -c '^   ok ')"
+[ "$PROBEN" -eq 26 ] || { echo "   FEHLT erwartet sind 26 gruene Proben, es sind ${PROBEN}"; FEHLER=1; }
 
 echo ""
 if [ "$FEHLER" = 0 ]; then
