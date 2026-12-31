@@ -85,6 +85,17 @@ export COMPOSE_FILE="${WURZEL}/docker-compose.yml:${WURZEL}/scripts/test/spark-t
 export CPU_LIMIT_LLM=3
 export MODELL_HOLEN=false
 export INSTALL_SYSTEMD_TIMERS=false
+# Auf manchen arm64-Laeufern haelt GitHub selbst `127.0.0.2:443` (Prozess
+# `outbound-proxy`, am 31.12.2026 auf einem von acht Laeufern gemessen, vor dem
+# ersten eigenen Schritt). Traefik bekommt `0.0.0.0:443` dann nicht. Der Prozess
+# gehoert uns nicht; der Lauf weicht auf `127.0.0.1:443` aus und misst dort
+# dasselbe. An einem Geraet bleibt ein belegter Port ein Fehler.
+belegt_443="$(ss -Hltn '( sport = :443 )' 2>/dev/null || true)"
+if [ -n "$belegt_443" ]; then
+  echo "Port 443 haelt schon ein anderer Prozess dieses Laeufers: ${belegt_443}"
+  echo "Traefik lauscht in diesem Lauf deshalb nur auf 127.0.0.1:443."
+  export HTTPS_PORT=127.0.0.1:443
+fi
 
 bash ./install.sh --ssh-behalten --passwort "$PASSWORT"
 install_rc=$?
