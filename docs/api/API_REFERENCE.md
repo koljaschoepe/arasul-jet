@@ -960,7 +960,10 @@ liegt ohne Stand in `flow_schritt_modelle`, überlebt ein App-Update und steht i
 Sicherheitsprotokoll als `schritt_modell_gesetzt`. Den Prompt ändert nichts
 davon. **GET `/api/apps/modell-hinweise`** liefert `{ data: [{ app_id,
 app_name, flow, schritt, original, gewaehlt, gilt, text }] }`, leer, wenn alles
-passt (Admin-Hinweise der Startseite). Im Lauf steht jede Abweichung als Schritt
+passt (Admin-Hinweise der Startseite). **Ohne lokale KI (J68)** gibt es kein
+Modell am Gerät, zwischen denen man wählt: `modelle` und `moegliche` sind leer,
+`gilt` ist `null`, `herkunft` ist `zugang`. Die Hinweise nennen dann je App, was
+am KI-Zugang fehlt: `{ app_id, app_name, bereich: "ki-zugang", text }`. Im Lauf steht jede Abweichung als Schritt
 der Art `hinweis` mit dem Namen `modell`.
 
 **PUT /api/apps/:id/flows/:name/modell:** eine Entscheidung, drei Antworten:
@@ -996,7 +999,9 @@ Anbieter-Liste im Code gibt es dafür bewusst nicht.
 abgelegt (`flow_settings.extern_schluessel`, Schlüssel aus `JWT_SECRET`) und
 steht in keiner Antwort, keinem Protokoll und keiner Fehlermeldung. Was die
 Oberfläche zeigt, sind die letzten vier Zeichen (`extern_endet_auf`). Fehlt
-`schluessel` in einem sonst vollständigen Body, bleibt ein hinterlegter stehen:
+`schluessel` in einem sonst vollständigen Body, bleibt ein hinterlegter stehen,
+solange `basis_url` auf denselben Server zeigt; bei einem anderen ist das `400`,
+und `null` heißt keiner, wie beim KI-Zugang des Geräts. Der Grund für das Behalten:
 wer nur den Modellnamen ändert, soll ihn nicht erneut abtippen müssen — und
 kann es auch nicht, er sieht ihn nirgends. Wer ihn loswerden will, schaltet mit
 `{"modell": null}` auf das Paket zurück; das räumt die Zeile ganz.
@@ -1340,6 +1345,9 @@ die Platte. Die gestrichenen Gewichte nimmt
 
 ### KI-Zugang des Geräts (J67, 31.12.2026)
 
+In der Oberfläche: **Verwaltung → KI-Zugang** (J68), an der Stelle von „Modelle"
+und nur auf einem Gerät ohne lokale KI.
+
 Ein externer, OpenAI-kompatibler Anbieter für das ganze Gerät. **Benutzt wird er
 nur auf einem Gerät ohne lokale KI.** Mit lokaler KI bleibt jeder Aufruf am
 Gerät, auch wenn sie ausfällt oder überlastet ist: dann scheitert der Aufruf.
@@ -1390,7 +1398,8 @@ Satz mit Anbieter und HTTP-Status, nie mit Adresse, Fehlercode oder Antworttext.
 `/v1/chat/completions`. Ein `model` in der Anfrage nennt ein Modell des Geräts
 und wird ohne lokale KI nicht beachtet; die Antwort nennt in `model`, was
 gerechnet hat, als `<anbieter>/<modell>`. `/v1/embeddings` braucht weiter die
-lokale KI und antwortet ohne sie `503`.
+lokale KI und antwortet ohne sie `503`. `GET /api/v1/external/models` und
+`GET /v1/models` nennen ohne lokale KI die Modelle des Zugangs, ohne Zugang keines.
 
 ### Tailscale
 
@@ -3443,7 +3452,9 @@ mit `503`. Ein `model`, das keine Bilder liest, weist es mit `400` ab und nennt 
 Bildmodelle, die es hat — das Bild wird nie still weggelassen und nie gegen
 eine Beschreibung eines anderen Modells getauscht (`services/llm/bildmodell.js`).
 Welches Modell Bilder liest, sagt `GET /api/v1/external/models` je Eintrag in
-`supports_vision_input`. Dasselbe steht im Kontrakt unter `bilder`.
+`supports_vision_input`. Dasselbe steht im Kontrakt unter `bilder`. Die Antwort
+trägt außerdem `ki`, denselben Stand wie `ki.stand` im Kontrakt (J68); ohne
+lokale KI ist `category` `extern` und `ram_required_gb` `null`.
 
 Die Bildvorgabe ist **gemessen** (26.09.2026, J35): fünf erfundene Belegfotos
 aus `tests/belege/` — Tankquittung, Rechnung, Kassenbon, Bewirtung und ein
@@ -3738,6 +3749,27 @@ Gerät an Last trägt: eine lokale KI-Anfrage rechnet zur Zeit, 20 warten, danac
 Personen (`antwort_sekunden`, `zwoelf_personen`; seit dem zweiten Lauf vom
 14.10.2026 mit den Zahlen dieses Laufs und dem Feld `gemessen`). Die Tabelle und der Weg der
 Messung stehen in [`docs/features/LAST.md`](../features/LAST.md).
+
+`ki` (J68, 31.12.2026, additiv, die Kontraktversion bleibt) nennt die
+Betriebsart der KI. `ki.stand` ist der Stand **dieses** Geräts, alles andere
+darin ist auf jedem Gerät gleich:
+
+```json
+{
+  "betriebsart": "extern",
+  "lokal": false,
+  "extern": true,
+  "text": true,
+  "bild": false,
+  "einbettung": false,
+  "anbieter": "Beispiel KI"
+}
+```
+
+`betriebsart` ist `lokal` (rechnet am Gerät), `extern` (rechnet beim Anbieter des
+KI-Zugangs) oder `ohne` (es ist keine KI eingerichtet). `text`, `bild` und
+`einbettung` heißen: eingerichtet, nicht: antwortet gerade. Fehlt `ki`, ist das
+Gerät älter und rechnet lokal.
 
 `kontrakt` ist die **Kontraktversion**. Sie zählt hoch, wenn sich etwas ändert,
 worauf ein Kit sich verlassen hat, und nicht, wenn eine Beschreibung präziser

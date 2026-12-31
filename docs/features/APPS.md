@@ -655,7 +655,9 @@ Gegenteil einer Entscheidung.
 
 **Kein eigener Einstellungsbereich für externe Modelle** (Entscheidung vom
 26.08.2026). Ein solcher Bereich wäre eine Liste von Zugängen, von denen
-niemand mehr sagen könnte, welcher Flow sie benutzt.
+niemand mehr sagen könnte, welcher Flow sie benutzt. Die Seite **KI-Zugang** (J68)
+ist keiner: sie gibt es nur auf einem Gerät ohne lokale KI, und dort rechnet jeder
+Flow mit dem einen Zugang, der darin steht.
 
 ### Starten
 

@@ -739,6 +739,7 @@ seine Vorlage prüft. Er gibt aus:
 | `paket`            | Format, Packbefehl, Grenzen, Regeln                                        |
 | `apps`             | Die Pfade unter `/apps/<id>/` und die Namen, die der Plattform gehören     |
 | `schluessel`       | Kopfzeile, Präfix, alle Bereiche und die Vorgabe                           |
+| `ki`               | Womit das Gerät rechnet: lokal, extern oder gar nicht, Text und Bild (J68) |
 | `daten`            | Was eine App dauerhaft behält und was nicht (J35)                          |
 | `freigaben`        | Einreicher und Entscheider am Start eines Laufs (J35)                      |
 | `protokoll`        | Welche Modellaufrufe im Protokoll stehen und wie der Mensch genannt wird   |
