@@ -8,6 +8,7 @@
  */
 const express = require('express');
 const request = require('supertest');
+const db = require('../../src/database');
 
 process.env.APPS_DIR = '/tmp/arasul-deploy-test';
 process.env.RATE_LIMIT_ENABLED = 'false';
@@ -78,6 +79,27 @@ function app() {
 beforeEach(() => jest.clearAllMocks());
 
 describe('GET /contract', () => {
+  beforeEach(() => db.query.mockResolvedValue({ rows: [{ text: true, bild: false }] }));
+
+  it('sagt, womit dieses Geraet rechnet (J68)', async () => {
+    const antwort = await request(app())
+      .get('/api/v1/external/contract')
+      .set('x-api-key', 'app-eigener-schluessel')
+      .expect(200);
+    expect(antwort.body.data.ki.stand).toEqual({
+      betriebsart: 'lokal',
+      lokal: true,
+      extern: false,
+      text: true,
+      bild: false,
+      einbettung: true,
+      anbieter: null,
+    });
+    expect(Object.keys(antwort.body.data.ki.felder)).toEqual(
+      Object.keys(antwort.body.data.ki.stand)
+    );
+  });
+
   it('braucht einen Schluessel, aber keinen mit app:deploy', async () => {
     await request(app()).get('/api/v1/external/contract').expect(401);
 

@@ -272,6 +272,11 @@ async function istAktiv({ appId, flowName }) {
   return zeile?.aktiv !== false;
 }
 
+/** Zeigen zwei Adressen auf denselben Server? Eine unlesbare alte: nein. */
+function gleicherServer(a, b) {
+  return URL.canParse(a) && new URL(a).origin === new URL(b).origin;
+}
+
 /**
  * Einen Flow auf ein externes Modell umstellen (Phase D4).
  *
@@ -287,8 +292,12 @@ async function istAktiv({ appId, flowName }) {
  * wirklich loswerden will, schaltet den Flow auf das Paket zurueck
  * (`setzeModell(null)`).
  *
+ * ZIEHT DIE ADRESSE AUF EINEN ANDEREN SERVER UM, muss der Schluessel neu gesagt
+ * werden, wie beim Zugang des Geraets (`llm/kiZugang.setze`). Dort wie hier:
+ * fehlt er, bleibt der hinterlegte; `null` heisst keiner.
+ *
  * @param {{appId: string, flowName: string, anbieter: string, modell: string,
- *          basisUrl: string, schluessel: string|null, durch: number|null}} was
+ *          basisUrl: string, schluessel?: string|null, durch: number|null}} was
  * @returns {Promise<object>} die gespeicherte Zeile, ohne Schluessel
  */
 async function setzeExtern({
@@ -297,7 +306,7 @@ async function setzeExtern({
   anbieter,
   modell,
   basisUrl,
-  schluessel = null,
+  schluessel,
   durch = null,
 }) {
   const adresse = String(basisUrl || '')
@@ -309,10 +318,19 @@ async function setzeExtern({
   if (!anbieter || !modell || !adresse) {
     throw new ValidationError('Ein externes Modell braucht Anbieter, Modell und Basis-Adresse.');
   }
-  if (!/^https?:\/\//i.test(adresse)) {
+  if (!/^https?:\/\//i.test(adresse) || !URL.canParse(adresse)) {
     throw new ValidationError('Die Basis-Adresse beginnt mit http:// oder https://.');
   }
 
+  const behalten = schluessel === undefined;
+  if (behalten) {
+    const vorher = await hole({ appId, flowName });
+    if (vorher?.extern_endet_auf && !gleicherServer(vorher.extern_basis_url, adresse)) {
+      throw new ValidationError(
+        'Die Adresse zeigt auf einen anderen Server. Bitte den Schlüssel dafür neu eintragen, oder null, wenn er keinen braucht.'
+      );
+    }
+  }
   const klartext = schluessel == null ? null : String(schluessel).trim();
   const verschluesselt = klartext ? encryptToken(klartext) : null;
   const endetAuf = klartext ? klartext.slice(-4) : null;
@@ -327,16 +345,15 @@ async function setzeExtern({
             extern_anbieter = EXCLUDED.extern_anbieter,
             extern_modell = EXCLUDED.extern_modell,
             extern_basis_url = EXCLUDED.extern_basis_url,
-            -- COALESCE und nicht EXCLUDED: ohne neuen Schluessel bleibt der
-            -- alte stehen. Siehe Kopf dieser Funktion.
-            extern_schluessel =
-              COALESCE(EXCLUDED.extern_schluessel, public.flow_settings.extern_schluessel),
-            extern_endet_auf =
-              COALESCE(EXCLUDED.extern_endet_auf, public.flow_settings.extern_endet_auf),
+            -- $9: kein Schluessel genannt, der hinterlegte bleibt.
+            extern_schluessel = CASE WHEN $9 THEN flow_settings.extern_schluessel
+                                     ELSE EXCLUDED.extern_schluessel END,
+            extern_endet_auf = CASE WHEN $9 THEN flow_settings.extern_endet_auf
+                                    ELSE EXCLUDED.extern_endet_auf END,
             geaendert_am = NOW(),
             geaendert_von = EXCLUDED.geaendert_von
      RETURNING ${SICHTBAR}`,
-    [appId, flowName, anbieter, modell, adresse, verschluesselt, endetAuf, durch]
+    [appId, flowName, anbieter, modell, adresse, verschluesselt, endetAuf, durch, behalten]
   );
   logger.info(
     `Flow-Modell extern gesetzt: ${appId}/${flowName} -> ${anbieter}/${modell} (${adresse})`

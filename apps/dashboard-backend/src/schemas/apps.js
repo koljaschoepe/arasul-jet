@@ -640,9 +640,10 @@ const ExternesModell = z
      * verschluesselt abgelegt und kommt nie wieder heraus (`flow_settings`).
      * FEHLT ER, bleibt ein hinterlegter stehen: wer nur den Modellnamen
      * aendert, soll ihn nicht erneut abtippen muessen, und er kann es auch
-     * nicht -- er sieht ihn nirgends.
+     * nicht -- er sieht ihn nirgends. Zeigt die Adresse auf einen anderen
+     * Server, muss er dabei sein; `null` heisst keiner.
      */
-    schluessel: z.string().trim().min(1).max(300).optional(),
+    schluessel: z.string().trim().min(1).max(300).nullable().optional(),
   })
   .strict();
 

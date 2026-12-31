@@ -28,6 +28,8 @@ const appFlows = require('./appFlows');
 const appAbschluss = require('./appAbschluss');
 const mitgeliefert = require('./mitgeliefert');
 const appStandard = require('./appStandard');
+const kiZugang = require('../llm/kiZugang');
+const { lokaleKiAn } = require('../../utils/bausteine');
 
 /** Die Staende einer App, als `{ test, live }` mit `null`, wo keiner ist. */
 async function staendeVon(appId) {
@@ -256,10 +258,18 @@ async function holeApp(appId) {
  * Nachinstalliert wird nichts: ein Deploy, der nebenbei sieben Gigabyte laedt,
  * ist keine Installation mehr, sondern ein Abend. Das Geraet sagt, was fehlt;
  * der Administrator holt es ueber die Modellverwaltung.
+ *
+ * `laeuft_mit` sagt, womit die App stattdessen rechnet (J68): ohne lokale KI mit
+ * dem externen Zugang, wenn es einen gibt. `null` heisst: gar nicht oder, mit
+ * lokaler KI, mit einem anderen Modell des Geraets.
  */
 async function modellStand(namen) {
   if (!namen || namen.length === 0) {
     return [];
+  }
+  if (!lokaleKiAn()) {
+    const laeuftMit = (await kiZugang.hole()) ? 'extern' : null;
+    return namen.map(name => ({ name, vorhanden: false, laeuft_mit: laeuftMit }));
   }
   const result = await db.query(
     `SELECT id FROM public.llm_installed_models
@@ -267,7 +277,11 @@ async function modellStand(namen) {
     [namen]
   );
   const da = new Set(result.rows.map(r => r.id));
-  return namen.map(name => ({ name, vorhanden: da.has(name) }));
+  return namen.map(name => ({
+    name,
+    vorhanden: da.has(name),
+    laeuft_mit: da.has(name) ? 'lokal' : null,
+  }));
 }
 
 /**

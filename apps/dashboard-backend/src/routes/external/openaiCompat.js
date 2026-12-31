@@ -23,6 +23,7 @@ const { requireApiKey } = require('../../middleware/apiKeyAuth');
 const llmQueueService = require('../../services/llm/llmQueueService');
 const llmJobService = require('../../services/llm/llmJobService');
 const modelService = require('../../services/llm/modelService');
+const betriebsart = require('../../services/llm/betriebsart');
 const ollamaReadiness = require('../../services/llm/ollamaReadiness');
 const kiProtokoll = require('../../services/app/kiProtokoll');
 const { asyncHandler } = require('../../middleware/errorHandler');
@@ -418,10 +419,10 @@ router.get(
   requireApiKey,
   requireOpenAIEndpoint('openai:models'),
   asyncHandler(async (req, res) => {
-    const installed = await modelService.getInstalledModels();
+    const { modelle } = await betriebsart.modelle();
     const created = Math.floor(Date.now() / 1000);
 
-    const data = installed
+    const data = modelle
       // OCR-only models aren't useful for chat — skip them in the listing
       // to keep the surface focused. They remain reachable via the
       // proprietary /api/models endpoint.
@@ -430,7 +431,7 @@ router.get(
         id: m.id,
         object: 'model',
         created,
-        owned_by: 'arasul',
+        owned_by: m.anbieter || 'arasul',
         permission: [],
         root: m.id,
         parent: null,

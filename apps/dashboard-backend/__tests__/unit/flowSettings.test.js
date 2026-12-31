@@ -114,10 +114,22 @@ describe('setzeExtern', () => {
     // Wer nur den Modellnamen aendert, soll ihn nicht erneut abtippen muessen
     // -- und er kann es auch nicht, er sieht ihn nirgends.
     db.query.mockResolvedValue({ rows: [{}] });
-    await flowSettings.setzeExtern({ ...GUT, schluessel: null });
-    const [sql, werte] = db.query.mock.calls[0];
-    expect(sql).toMatch(/COALESCE\(EXCLUDED\.extern_schluessel/);
+    await flowSettings.setzeExtern({ ...GUT, schluessel: undefined });
+    const [sql, werte] = db.query.mock.calls.at(-1);
+    expect(sql).toMatch(/CASE WHEN \$9 THEN flow_settings\.extern_schluessel/);
+    expect(werte.at(-1)).toBe(true);
     expect(werte.some(w => Buffer.isBuffer(w))).toBe(false);
+  });
+
+  it('verlangt den Schluessel neu, wenn die Adresse auf einen anderen Server zeigt (J68)', async () => {
+    const bisher = { extern_basis_url: GUT.basisUrl, extern_endet_auf: 'abcd' };
+    const ohne = { ...GUT, schluessel: undefined, basisUrl: 'https://anderer.example.test/v1' };
+    db.query.mockResolvedValue({ rows: [bisher] });
+    await expect(flowSettings.setzeExtern(ohne)).rejects.toThrow(/anderen Server/);
+    expect(db.query.mock.calls.some(([sql]) => /INSERT/.test(sql))).toBe(false);
+
+    await flowSettings.setzeExtern({ ...ohne, schluessel: null });
+    expect(db.query.mock.calls.at(-1)[1].at(-1)).toBe(false);
   });
 
   it('schneidet den Schraegstrich am Ende der Adresse weg', async () => {
