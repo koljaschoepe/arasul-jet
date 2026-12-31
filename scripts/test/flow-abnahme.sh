@@ -298,13 +298,13 @@ if [ "$CODE" != "201" ]; then
   exit 1
 fi
 pruefe 'Die Antwort nennt den registrierten Flow' \
-  "$(ja_wenn "$(rumpf | feld data.flows.0)" "$FLOW")" "flows=$(rumpf | feld data.flows)"
+  "$(grep -qF "\"$FLOW\"" <<<"$(rumpf | feld data.flows)" && echo ja || echo nein)" "flows=$(rumpf | feld data.flows)"
 
 schluessel_ruf GET "/api/v1/external/apps/$APP"
 pruefe "GET /apps/$APP antwortet" "$(ja_wenn "$CODE" 200)" "HTTP $CODE"
 pruefe 'Der Flow steht im Teststand' \
-  "$(ja_wenn "$(rumpf | feld data.staende.test.flows.0.name)" "$FLOW")" \
-  "test=$(rumpf | feld data.staende.test.flows.0.name)"
+  "$(grep -qE "\"name\": ?\"$FLOW\"" <<<"$(rumpf | feld data.staende.test.flows)" && echo ja || echo nein)" \
+  "test=$(rumpf | feld data.staende.test.flows | head -c 300)"
 
 sitzungs_ruf GET "/api/apps/$APP/flows"
 pruefe "GET /api/apps/$APP/flows antwortet" "$(ja_wenn "$CODE" 200)" "HTTP $CODE"

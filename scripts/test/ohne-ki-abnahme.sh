@@ -10,6 +10,7 @@
 #   2. `./install.sh --ohne-lokale-ki` bis zum Ende
 #   3. genau die Container ohne KI, alle gesund; Status "OK"
 #   4. anmelden, App einspielen, Flow gegen eine feste OpenAI-Antwort
+#      und der KI-Zugang des Geraets (J67): Beleg, Bild, Rolle mit eigenem Modell
 #   5. sichern und den Datenbankabzug zurueckholen
 #   6. den Stapel neu starten, wie nach einem Stromausfall (systemd-Einheit)
 #   7. danach: Status "OK", App da, und die Selbstheilung hat NICHTS getan
@@ -164,7 +165,7 @@ abschnitt "4. App einspielen, Flow gegen eine feste OpenAI-Antwort"
 cp -R "$PROBE_APP" "$ARBEIT/paket"
 node scripts/test/nachweis-stempeln.mjs "$ARBEIT/paket"
 tar czf "$ARBEIT/paket.tgz" -C "$ARBEIT/paket" .
-ruf POST /api/v1/external/api-keys '{"name":"Abnahme ohne KI","allowed_endpoints":["app:deploy","flow:run"]}'
+ruf POST /api/v1/external/api-keys '{"name":"Abnahme ohne KI","allowed_endpoints":["app:deploy","flow:run","llm:chat","document:extract"]}'
 SCHLUESSEL="$(rumpf | feld api_key)"
 CODE="$(curl -sk -o "$ARBEIT/rumpf" -w '%{http_code}' --max-time 600 -H "x-api-key: $SCHLUESSEL" \
   -F "paket=@$ARBEIT/paket.tgz" "$BASIS/api/v1/external/apps")"
@@ -193,9 +194,9 @@ app_antwortet() {
   done
   echo nein
 }
-flow_laeuft() { # setzt $STATUS
+flow_laeuft() { # [Abfrage]: setzt $STATUS, die Antwort zum Lauf steht im Rumpf
   local lauf frist=$((SECONDS + 180))
-  ruf POST "/apps/$APP/api/starten?flow=texte&thema=Wartung"
+  ruf POST "/apps/$APP/api/starten?${1:-flow=texte&thema=Wartung}"
   lauf="$(rumpf | feld lauf)"
   STATUS="kein Lauf, HTTP $CODE $(rumpf | head -c 200)"
   [ -n "$lauf" ] || return 1
@@ -208,6 +209,79 @@ flow_laeuft() { # setzt $STATUS
   return 1
 }
 pruefe "die App antwortet" "$(app_antwortet)" "HTTP $CODE"
+
+# --- 4b. Der KI-Zugang des Geraets (J67) ----------------------------------------------
+abschnitt "4b. Ein KI-Zugang fuer das ganze Geraet"
+GEHEIM="sk-probe-$(openssl rand -hex 12)"
+satz_statt_technik() { # <Beschriftung>: der Rumpf nennt, was fehlt, und keinen internen Namen
+  pruefe "$1" "$(grep -q 'Kein KI-Modell eingerichtet' "$ARBEIT/rumpf" \
+    && ! grep -qE 'ENOTFOUND|EAI_AGAIN|ECONNREFUSED|llm-service' "$ARBEIT/rumpf" && echo ja || echo nein)" \
+    "HTTP $CODE $(rumpf | head -c 220)"
+}
+app_ruf() { # <pfad> [curl-Angaben...]: mit dem API-Schluessel, setzt $CODE
+  local pfad="$1"; shift
+  CODE="$(curl -sk -o "$ARBEIT/rumpf" -w '%{http_code}' --max-time 300 \
+    -H "x-api-key: $SCHLUESSEL" "$@" "$BASIS/api/v1/external/$pfad")"
+}
+belegfoto() {
+  app_ruf document/extract-structured -F "file=@$ARBEIT/beleg.png;type=image/png" \
+    --form-string 'schema={"type":"object","properties":{"betrag":{"type":"string"}}}' \
+    --form-string 'instructions=<<<{"betrag": "12,50"}>>>'
+}
+# Das Foto entsteht hier, damit keines im Repo liegt; gelesen wird es von der
+# Texterkennung am Geraet, wie jedes Belegfoto.
+docker compose exec -T document-indexer python3 -c '
+import io, sys
+from PIL import Image, ImageDraw, ImageFont
+bild = Image.new("RGB", (900, 300), "white")
+ImageDraw.Draw(bild).text((40, 90), "Quittung Betrag 12,50 EUR", fill="black", font=ImageFont.load_default(size=56))
+puffer = io.BytesIO(); bild.save(puffer, "PNG"); sys.stdout.buffer.write(puffer.getvalue())' > "$ARBEIT/beleg.png"
+pruefe "ein Belegfoto liegt bereit" "$(ja [ -s "$ARBEIT/beleg.png" ])" "$(wc -c < "$ARBEIT/beleg.png") Bytes"
+python3 -c 'import base64, json, sys
+print(json.dumps({"prompt": "Was ist zu sehen? <<<Bilder: #BILDER#>>>", "images": [base64.b64encode(open(sys.argv[1], "rb").read()).decode()]}))' \
+  "$ARBEIT/beleg.png" > "$ARBEIT/bildfrage.json"
+
+echo "-- ohne Zugang: ein Satz, kein Fehlercode"
+app_ruf llm/chat -H 'content-type: application/json' -d '{"prompt":"Hallo"}'
+satz_statt_technik "llm/chat sagt, was fehlt"
+belegfoto
+satz_statt_technik "document/extract-structured sagt, was fehlt"
+flow_laeuft 'flow=rollenmodell' && ok=nein || ok=ja
+pruefe "der Flow scheitert" "$ok" "$STATUS"
+satz_statt_technik "  und sagt, was fehlt"
+
+echo "-- mit Zugang"
+zugang() { # <Schluesselteil des Rumpfs>
+  ruf PUT /api/ki-zugang "{\"name\":\"Probe\",\"basis_url\":\"http://arasul-app-$APP-live:8080/v1\",\"modell_text\":\"fest\",\"modell_bild\":\"fest-bild\"$1}"
+}
+zugang ",\"schluessel\":\"$GEHEIM\""
+pruefe "Zugang eingetragen und benutzt" "$(ja [ "$CODE$(rumpf | feld data.wird_benutzt)" = 200true ])" "HTTP $CODE"
+pruefe "die Antwort nennt den Schluessel nicht" "$([ "$(ja grep -q "$GEHEIM" "$ARBEIT/rumpf")" = nein ] && echo ja || echo nein)"
+ruf GET /api/ki-zugang
+pruefe "auch das Lesen nicht, nur die letzten vier Zeichen" \
+  "$([ "$(ja grep -q "$GEHEIM" "$ARBEIT/rumpf")" = nein ] && [ "$(rumpf | feld data.zugang.endet_auf)" = "${GEHEIM: -4}" ] && echo ja || echo nein)"
+zeile="$(sql "SELECT count(*) FROM ki_zugang WHERE schluessel IS NOT NULL AND position(convert_to('$GEHEIM','UTF8') in schluessel) = 0")"
+pruefe "in der Datenbank liegt er verschluesselt" "$(ja [ "$zeile" = 1 ])" "$zeile"
+ruf POST /api/ki-zugang/pruefen
+pruefe "Verbindung pruefen: beide Modelle antworten" "$(ja [ "$(rumpf | feld data.ok)" = true ])" "$(rumpf | feld data.geprueft)"
+
+app_ruf llm/chat -H 'content-type: application/json' -d "@$ARBEIT/bildfrage.json"
+pruefe "llm/chat mit Bild: das Bild kommt beim Modell an" \
+  "$(ja [ "$(rumpf | feld response)" = 'Bilder: 1' ])" "HTTP $CODE $(rumpf | feld model): $(rumpf | feld response)"
+belegfoto
+pruefe "Belegfoto auslesen: der Betrag kommt zurueck" "$(ja [ "$(rumpf | feld data.betrag)" = '12,50' ])" "HTTP $CODE $(rumpf | feld data)"
+pruefe "  und das Geraet hat das Foto gelesen" "$(ja grep -qi 'quittung' <<<"$(rumpf | feld extracted_text)")" "$(rumpf | feld extracted_text | tr '\n' ' ' | head -c 120)"
+flow_laeuft 'flow=rollenmodell' && ok=ja || ok=nein
+pruefe "Flow mit Rollenmodell laeuft durch" "$ok" "$STATUS $(rumpf | feld fehler)"
+pruefe "  ohne Hinweis" "$(ja [ "$(rumpf | feld hinweise)" = '[]' ])" "$(rumpf | feld hinweise)"
+flow_laeuft 'flow=rollenmodell&pruefung=HTTP%20500' && ok=ja || ok=nein
+pruefe "scheitert eine Rolle, sagt es der fertige Lauf" \
+  "$([ "$ok" = ja ] && grep -q 'pruefer' <<<"$(rumpf | feld hinweise.0)" && echo ja || echo nein)" "$STATUS $(rumpf | feld hinweise)"
+docker compose logs --no-color dashboard-backend > "$ARBEIT/backend.log" 2>&1
+pruefe "der Schluessel steht in keinem Protokoll" "$([ "$(ja grep -q "$GEHEIM" "$ARBEIT/backend.log")" = nein ] && echo ja || echo nein)"
+
+# --- 4c. Die Einstellung an einem Flow gilt vor dem Zugang ----------------------------
+abschnitt "4c. Ein Flow mit eigenem externen Modell"
 ruf PUT "/api/apps/$APP/flows/texte/modell" \
   "{\"extern\":{\"anbieter\":\"Probe\",\"modell\":\"fest\",\"basis_url\":\"http://arasul-app-$APP-live:8080/v1\"}}"
 pruefe "Flow auf das externe Modell gestellt" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"
@@ -250,6 +324,8 @@ status_ok
 pruefe "die App ist noch da" "$(app_antwortet)" "HTTP $CODE"
 flow_laeuft && ok=ja || ok=nein
 pruefe "der Flow laeuft wieder durch" "$ok" "$STATUS"
+flow_laeuft 'flow=rollenmodell' && ok=ja || ok=nein
+pruefe "der KI-Zugang hat den Neustart ueberstanden" "$ok" "$STATUS"
 
 # --- 7. Die Selbstheilung hatte nichts zu tun ------------------------------------------------------
 abschnitt "7. Selbstheilung"
