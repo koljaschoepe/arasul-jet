@@ -57,7 +57,8 @@ etwas weg. Alle Skripte fragen `scripts/lib/lokale-ki.sh` und führen keine eige
 Liste (`scripts/test/dienste.py` hält das fest). „Nicht gewählt“ ist kein
 Ausfall: Status, Selbstheilung und die Prüfung nach dem Neustart zählen es als
 gesund. Das Gerät wechselt nie von selbst von einem lokalen auf ein externes
-Modell.
+Modell: wohin ein Aufruf geht, entscheidet allein `apps/dashboard-backend/src/services/llm/modellWeg.js`
+(Einstellung am Flow, sonst lokale KI, sonst der KI-Zugang des Geräts, J67).
 
 ### Host-Level Services
 

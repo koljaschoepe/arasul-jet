@@ -234,6 +234,19 @@ Wege: `GET /api/apps/:id/schritt-modelle`, `PUT
 /api/apps/modell-hinweise` ([API_REFERENCE.md](../api/API_REFERENCE.md)).
 Abnahme: `scripts/test/modell-je-schritt-abnahme.sh` (Probe-App `tests/probe-modell`, ohne Modellantwort: der Lauf hält an einer Freigabe). Am Orin am 04.10.2026 dreimal hintereinander 58 grün, 0 rot.
 
+### Ohne lokale KI, und wenn eine Rolle scheitert (J67)
+
+Auf einem Gerät ohne lokale KI rechnet ein Flow mit dem KI-Zugang des Geräts
+([API_REFERENCE.md](../api/API_REFERENCE.md), „KI-Zugang des Geräts"), auch jede
+Rolle, die im Paket ein eigenes `modell` nennt: dieses Modell gibt es dort nicht.
+Schritte mit Bild nehmen das Modell für Bilder. Eine Einstellung am Flow (D4) gilt
+vor dem Zugang. **Mit lokaler KI geht nichts von selbst nach draußen,** auch nicht,
+wenn sie ausfällt; der Lauf scheitert dann mit einem Satz.
+
+Scheitert eine Rolle, kann der Lauf trotzdem zu Ende kommen. Er sagt es dann: ein
+Schritt der Art `hinweis` mit dem Namen `rolle_gescheitert`, einmal je Rolle, und
+derselbe Satz in `hinweise` von `GET /api/v1/external/flows/runs/:id`.
+
 ### Grenzen (Notbremsen)
 
 `max_aufrufe` (Subagent-Aufrufe über alle Ebenen), `zeitlimit_s`,
@@ -931,7 +944,8 @@ auf ein **externes Modell** um, das die Probe-App selbst ist
 `http://arasul-app-<id>-live:8080/v1`). Ihre Route `/v1/chat/completions`
 antwortet, was im Auftrag zwischen `<<<` und `>>>` steht. Rolle,
 Ergebnis-Vertrag, Erkennung, Freigabe und Fortsetzung laufen wie immer durch
-das Gerät; nur die Antwort ist fest. So in `tests/probe-arten` und
+das Gerät; nur die Antwort ist fest. `<<<HTTP 500>>>` lässt den Aufruf scheitern (nur
+`tests/probe-arten`). So in `tests/probe-arten` und
 `tests/probe-korrektur`, `tests/probe-abschluss`.
 
 ### Ein wartender Lauf überlebt Neustart und Update (M5, 03.10.2026)

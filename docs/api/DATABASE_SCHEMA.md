@@ -2758,6 +2758,36 @@ das Ergebnis nach dem Neustart.
 
 ---
 
+## `ki_zugang`
+
+> Migration 222 (J67): der externe KI-Zugang des Geräts, höchstens eine Zeile
+> (`id = 1`). Gilt nur ohne lokale KI (`services/llm/modellWeg.js`). Ein
+> Werksreset leert die Tabelle.
+
+| Column          | Type                     | Nullable | Default |
+| --------------- | ------------------------ | -------- | ------- |
+| `id`            | smallint                 | ⛔       | `1`     |
+| `name`          | text                     | ⛔       |         |
+| `basis_url`     | text                     | ⛔       |         |
+| `schluessel`    | bytea                    | ✅       |         |
+| `endet_auf`     | character varying(8)     | ✅       |         |
+| `modell_text`   | text                     | ⛔       |         |
+| `modell_bild`   | text                     | ✅       |         |
+| `gleichzeitig`  | smallint                 | ⛔       | `4`     |
+| `geaendert_am`  | timestamp with time zone | ⛔       | `now()` |
+| `geaendert_von` | bigint                   | ✅       |         |
+
+**Primary key:** `id`
+
+**Foreign keys:** `geaendert_von` → `admin_users(id)` (`ON DELETE SET NULL`)
+
+**Checks:** `ki_zugang_eine_zeile` (`id = 1`), `ki_zugang_gleichzeitig` (1 bis 32)
+
+`schluessel` ist ein AES-256-GCM-Blob (`utils/tokenCrypto.js`), nie Klartext;
+`endet_auf` sind die letzten vier Zeichen für die Anzeige.
+
+---
+
 ## `externe_modell_anbieter`
 
 > **Kein Code liest oder schreibt diese Tabelle mehr** (seit 06.10.2026,

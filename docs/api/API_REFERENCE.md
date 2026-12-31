@@ -1004,7 +1004,8 @@ kann es auch nicht, er sieht ihn nirgends. Wer ihn loswerden will, schaltet mit
 **Lokal und extern schließen einander aus.** Ein Flow läuft auf einem Modell:
 das Setzen des einen räumt das andere. Der Lauf geht dann vollständig nach
 draußen — auch die Delegationen an Rollen und der Prüfschritt (eine Rolle mit
-eigenem `modell` im Paket meint weiter ein Modell dieses Geräts).
+eigenem `modell` im Paket meint weiter ein Modell dieses Geräts; auf einem Gerät
+ohne lokale KI gibt es das nicht, dann rechnet auch sie extern).
 
 **GET /api/apps/:id/flows/:name:** Query `?stand=live|test` (Vorgabe `live`).
 Liefert die Flow-Datei so, wie sie registriert ist — mit `prompt` (dem Auftrag
@@ -1336,6 +1337,60 @@ Fortschritt auf STDERR.
 Was am Gerät liegt, bleibt liegen — die Migration räumt die Datenbank, nicht
 die Platte. Die gestrichenen Gewichte nimmt
 `scripts/util/modelle-aufraeumen.sh` von Hand, mit Liste und Rückfrage.
+
+### KI-Zugang des Geräts (J67, 31.12.2026)
+
+Ein externer, OpenAI-kompatibler Anbieter für das ganze Gerät. **Benutzt wird er
+nur auf einem Gerät ohne lokale KI.** Mit lokaler KI bleibt jeder Aufruf am
+Gerät, auch wenn sie ausfällt oder überlastet ist: dann scheitert der Aufruf.
+Die Reihenfolge steht an einer Stelle (`services/llm/modellWeg.js`): Einstellung
+am Flow (D4), sonst lokale KI, sonst dieser Zugang, sonst `503` mit einem Satz,
+der sagt, was fehlt.
+
+| Method | Endpoint                 | Description                                         |
+| ------ | ------------------------ | --------------------------------------------------- |
+| GET    | `/api/ki-zugang`         | Was eingetragen ist und ob das Gerät es benutzt     |
+| PUT    | `/api/ki-zugang`         | Setzen oder ändern                                  |
+| DELETE | `/api/ki-zugang`         | Entfernen, samt Schlüssel: `{ data: { entfernt } }` |
+| POST   | `/api/ki-zugang/pruefen` | Jedem eingetragenen Modell eine kurze Frage stellen |
+
+Alle vier nur für Administratoren. **GET** und **PUT** antworten `{ data: { zugang,
+lokale_ki, wird_benutzt }, timestamp }`; `zugang` ist `null` oder `{ name,
+basis_url, modell_text, modell_bild, gleichzeitig, endet_auf,
+schluessel_hinterlegt, geaendert_am }`.
+
+**PUT**, Body:
+
+| Feld           | Pflicht | Bedeutung                                                                    |
+| -------------- | ------- | ---------------------------------------------------------------------------- |
+| `name`         | ja      | Wie der Anbieter in Läufen und Meldungen heißt                               |
+| `basis_url`    | ja      | OpenAI-kompatible Adresse ohne `/chat/completions`, `http` oder `https`      |
+| `schluessel`   | nein    | Fehlt er, bleibt der hinterlegte; `null` heißt keiner                        |
+| `modell_text`  | ja      | Modell für Text                                                              |
+| `modell_bild`  | nein    | Modell für Bilder; ohne werden Aufrufe mit Bild mit einem Satz abgewiesen    |
+| `gleichzeitig` | nein    | Wie viele Anfragen zugleich hinausgehen, 1 bis 32, Vorgabe 4; weitere warten |
+
+Zeigt `basis_url` auf einen anderen Server als bisher und fehlt `schluessel`, ist
+das `400`: der alte Schlüssel ginge sonst an jemanden, für den er nicht gedacht
+ist. Der Schlüssel liegt mit AES-256-GCM verschlüsselt und steht in keiner
+Antwort, keinem Protokoll und keiner Fehlermeldung.
+
+**POST /pruefen** antwortet `{ data: { ok, geprueft: [{ modell, ok, fehler,
+dauer_ms }] } }`, `404` ohne Zugang, `409` mit lokaler KI. Jede Prüfung ist eine
+Anfrage beim Anbieter und kann Geld kosten; höchstens zehn je Minute.
+
+**Frist und Ausfall:** ein Aufruf hat dieselbe Frist wie lokal
+(`FLOW_LLM_AUFRUF_TIMEOUT_MS`). Bei `429` und `503` wird höchstens zweimal
+wiederholt, mit der Pause aus `Retry-After` (bis 30 Sekunden); nach einer Frist
+oder einem Abriss nicht. Umleitungen folgt das Gerät nicht. Fehler kommen als
+Satz mit Anbieter und HTTP-Status, nie mit Adresse, Fehlercode oder Antworttext.
+
+Über den Zugang laufen Flows (auch Rollen, die ein Modell des Geräts nennen),
+`llm/chat` mit und ohne `images`, `document/extract-structured` und
+`/v1/chat/completions`. Ein `model` in der Anfrage nennt ein Modell des Geräts
+und wird ohne lokale KI nicht beachtet; die Antwort nennt in `model`, was
+gerechnet hat, als `<anbieter>/<modell>`. `/v1/embeddings` braucht weiter die
+lokale KI und antwortet ohne sie `503`.
 
 ### Tailscale
 
@@ -3239,7 +3294,7 @@ könnte, antwortet der Start mit `400` und legt keinen Lauf an. Die Regel steht
 am Lauf (`flow_runs.einreicher_id`, `freigabe_regel`) und an jeder Freigabe
 darin (Migration 185).
 With `wait_for_result: true` (default) it blocks until the run reaches a terminal
-state and returns `{ success, run_id, status, result, error, steps_used, schritte, freigabe, annahmen }`; with
+state and returns `{ success, run_id, status, result, error, steps_used, schritte, hinweise, freigabe, annahmen }`; with
 `false` it returns `202 { success, run_id, status: "laeuft" }` immediately. Runs
 are owned by the API key's creator; an orphaned key (creator deleted) gets
 `403 FORBIDDEN`.
@@ -3306,6 +3361,11 @@ eines Laufs ein: der Schlüssel einer App gehört dem Administrator, der sie
 eingespielt hat, und über `user_id` allein sähe die App dessen eigene Läufe
 und die jeder anderen App desselben Geräts. Ein Lauf trägt seit Migration 173
 `app_id` und `stand` mit.
+
+**`hinweise`** (J67) ist eine Liste von Sätzen, leer, wenn es nichts zu sagen
+gibt: eine Rolle ist gescheitert, ein Schritt rechnete mit einem anderen Modell.
+Ein Lauf kann `fertig` sein und trotzdem Hinweise haben; eine App zeigt sie neben
+dem Ergebnis.
 
 **Seit H7 liefert er die Schritte** (`schritte`), und damit hält er, was der
 Kontrakt seit C5 zusagt: »Der Lauf eines Flows, mit seinen Schritten«. Bis
