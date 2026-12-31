@@ -95,7 +95,9 @@ describe('gespielte Antworten', () => {
       })
     );
     expect(neu.status).toBe(201);
-    expect(neu.json.data.nr).toMatch(/^AN-26-\d{3}$/);
+    // Die Nummer zählt im laufenden Jahr, der Test auch am 1. Januar.
+    const jahr = String(new Date().getFullYear()).slice(2);
+    expect(neu.json.data.nr).toMatch(new RegExp(`^AN-${jahr}-\\d{3}$`));
     expect(neu.json.data.dateien.map(d => d.vorlage)).toContain('angebot');
     z = neu.nachher;
     expect(z.bestand.angebote).toHaveLength(vorher + 1);
