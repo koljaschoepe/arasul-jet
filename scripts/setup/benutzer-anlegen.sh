@@ -16,6 +16,11 @@
 #   4. Der Arasul-Ordner zieht in seinen Heimatordner um: /root darf er nicht
 #      lesen.
 #
+# Jeder Schritt laesst stehen, was schon da ist: nach einem Abbruch geht derselbe
+# Befehl weiter (J72). Liegt dieses Paket schon im Heimatordner, geht es DORT
+# weiter; liegt dort eine andere Fassung, kommt dieses daneben, und `install.sh`
+# uebernimmt deren Stand.
+#
 # Aufruf (als root): benutzer-anlegen.sh <arasul-ordner>
 # Letzte Zeile auf stdout: "<benutzer> <heimatordner> <neuer arasul-ordner>".
 # =============================================================================
@@ -70,18 +75,37 @@ if [ ! -s "${heim}/.ssh/authorized_keys" ] && [ -s /root/.ssh/authorized_keys ];
   sagen "SSH-Schluessel von root fuer ${name} uebernommen"
 fi
 
+# Dasselbe Paket? `arasul-release.json` nennt Fassung und Stand.
+dasselbe() { cmp -s "${WURZEL}/arasul-release.json" "$1/arasul-release.json"; }
+
 ziel="$WURZEL"
 case "$WURZEL/" in
-  "$heim"/*) ;;
+  "$heim"/*)
+    # Eine angefangene Installation traegt Dateien der Container; deren Besitzer
+    # bleiben. Nur ein frisch ausgepacktes Paket bekommt den Benutzer.
+    [ -f "${WURZEL}/.env" ] || chown -R "$name:$gruppe" "$WURZEL"
+    ;;
   *)
     ziel="${heim}/$(basename "$WURZEL")"
-    if [ -e "$ziel" ]; then
-      sagen "${ziel} gibt es schon. Dort weitermachen oder den Ordner wegraeumen."
-      exit 1
+    if [ -e "$ziel" ] && ! dasselbe "$ziel" && [ -f "${WURZEL}/arasul-release.json" ]; then
+      fassung="$(sed -n 's/.*"fassung"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${WURZEL}/arasul-release.json")"
+      ziel="${heim}/arasul-${fassung}"
     fi
-    cp -a "$WURZEL" "$ziel"
-    sagen "Arasul liegt jetzt in ${ziel}; ${WURZEL} wird nicht mehr gebraucht"
+    if [ -e "$ziel" ]; then
+      if ! dasselbe "$ziel"; then
+        sagen "${ziel} gibt es schon, mit einem anderen Stand. Dort weitermachen oder den Ordner wegraeumen."
+        exit 1
+      fi
+      sagen "Arasul liegt schon in ${ziel}, dort geht es weiter"
+    else
+      # Erst fertig kopieren, dann umbenennen: ein Abbruch mittendrin laesst
+      # keinen halben Ordner zurueck, der wie ein ganzer aussieht.
+      rm -rf "${ziel}.unfertig"
+      cp -a "$WURZEL" "${ziel}.unfertig"
+      chown -R "$name:$gruppe" "${ziel}.unfertig"
+      mv "${ziel}.unfertig" "$ziel"
+      sagen "Arasul liegt jetzt in ${ziel}; ${WURZEL} wird nicht mehr gebraucht"
+    fi
     ;;
 esac
-chown -R "$name:$gruppe" "$ziel"
 echo "$name $heim $ziel"

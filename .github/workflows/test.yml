@@ -648,6 +648,11 @@ jobs:
       - name: Kleine und gemietete Server
         run: bash scripts/test/kleine-server.sh
 
+      # Abgebrochene Erstinstallation, Beleg am neuen SSH-Port, Compose-Ausgabe
+      # (J72), mit Attrappen. Der echte Lauf ist der Job `haertung`.
+      - name: Installation wiederholbar, niemand ausgesperrt
+        run: bash scripts/test/installation-wiederholbar.sh
+
       - name: Drosselzahlen (Backend und Abnahmen nennen dieselben Drosseln)
         run: python3 scripts/test/drosselzahlen.py --wurzel .
 
@@ -945,7 +950,7 @@ jobs:
         run: bash scripts/test/aktualisierung-abnahme.sh
 
       # Dieselbe Frage mit einer echten alten Seite (J66): das veroeffentlichte
-      # Paket 0.9.0 legt das Geraet an und spielt diesen Stand selbst ein. Es
+      # Paket 0.12.0 legt das Geraet an und spielt diesen Stand selbst ein. Es
       # muss danach dieselben Dienste starten, die KI-Dienste eingeschlossen.
       - name: Aktualisierung vom veroeffentlichten Release (lokale KI bleibt)
         run: bash scripts/test/aktualisierung-von-release.sh
@@ -1058,14 +1063,24 @@ jobs:
   # `scripts/test/ohne-ki-abnahme.sh`. Rot, sobald `llm-service` wieder irgendwo
   # fest eingetragen ist.
   #
+  # Zweimal, mit beiden Reihen von Docker Compose (J72, 31.12.2026): mit dem, was
+  # get.docker.com HEUTE ausliefert, und mit der juengsten 2er-Fassung, wie sie auf
+  # aelteren Geraeten steht. 0.11.0 hielt auf einem frischen Server an, weil eine
+  # Pruefung die Textausgabe von Compose 5 nicht verstand.
+  #
   # Laeuft bei denselben Pfaden wie der Spark-Trockenlauf (Ausgabe `spark`).
   # ----------------------------------------------------------------------------
   ohne-ki:
-    name: Ohne lokale KI (install.sh, x86, ohne GPU)
+    name: Ohne lokale KI (install.sh, x86, Docker ${{ matrix.docker }})
     needs: changes
     if: needs.changes.outputs.spark == 'true'
-    runs-on: ubuntu-latest
+    # Fest 24.04: fuer 26.04 (ubuntu-latest) liefert Docker keine 2er-Fassung mehr.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        docker: [aktuell, compose-2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -1081,6 +1096,26 @@ jobs:
           df -h /
           nproc
           free -g
+
+      # Der Laeufer bringt ein eigenes Compose unter /usr/local mit, und das ginge
+      # vor. Es kommt weg, sonst misst dieser Job nicht, was er behauptet.
+      - name: Docker von get.docker.com (${{ matrix.docker }})
+        env:
+          REIHE: ${{ matrix.docker }}
+        run: |
+          set -eu
+          sudo rm -f /usr/local/lib/docker/cli-plugins/docker-compose /etc/apt/sources.list.d/docker.*
+          curl -fsSL --retry 3 https://get.docker.com -o /tmp/get-docker.sh
+          sudo sh /tmp/get-docker.sh
+          if [ "$REIHE" = compose-2 ]; then
+            fassung=$(apt-cache madison docker-compose-plugin | awk '$3 ~ /^2\./ && !n { print $3; n = 1 }')
+            sudo apt-get install -y -qq --allow-downgrades "docker-compose-plugin=$fassung"
+          fi
+          sudo docker version --format 'Docker {{.Server.Version}}'
+          compose=$(sudo docker compose version --short)
+          echo "Compose $compose"
+          haupt=${compose#v}; haupt=${haupt%%.*}
+          if [ "$REIHE" = compose-2 ]; then [ "$haupt" -eq 2 ]; else [ "$haupt" -ge 5 ]; fi
 
       - name: Artefakt bauen
         run: bash scripts/deploy/artefakt-bauen.sh --ausgabe /tmp/dist
@@ -1151,6 +1186,40 @@ jobs:
         run: sudo bash scripts/test/mietserver-vm.sh /tmp/dist/arasul-*.tar.gz tests/probe-arten
 
   # ----------------------------------------------------------------------------
+  # Haertung und Wiederaufnahme (J72, 31.12.2026): eine VM, von aussen gemessen und
+  # OHNE Neustart dazwischen. Ubuntu 24.04 mit `ssh.socket` und einer zweimal
+  # abgebrochenen Erstinstallation; Ubuntu 22.04 mit SSH als Dienst, wie auf einem
+  # Jetson. Die Schritte stehen im Kopf von `scripts/test/haertung-vm.sh`.
+  # ----------------------------------------------------------------------------
+  haertung:
+    name: Haertung (VM, ${{ matrix.ubuntu }}, SSH von aussen)
+    needs: changes
+    if: needs.changes.outputs.spark == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: [noble, jammy]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Werkzeuge fuer die VM
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils netcat-openbsd
+          ls -l /dev/kvm
+
+      - name: Artefakt bauen
+        run: bash scripts/deploy/artefakt-bauen.sh --ausgabe /tmp/dist
+
+      - name: Abbrechen, wiederholen, haerten, von aussen anmelden
+        timeout-minutes: 65
+        run: sudo bash scripts/test/haertung-vm.sh /tmp/dist/arasul-*.tar.gz ${{ matrix.ubuntu }}
+
+  # ----------------------------------------------------------------------------
   # Toter Code im Frontend (Phase B3 des Ueberordner-Plans vom 26.08.2026).
   # knip findet, was toter-code.sh nicht sieht: einzelne ungenutzte Exporte in
   # einer sonst genutzten Datei, ungenutzte Abhaengigkeiten, doppelte Exporte.
@@ -1208,6 +1277,7 @@ jobs:
         spark-trockenlauf,
         ohne-ki,
         mietserver,
+        haertung,
       ]
     if: always()
     steps:
@@ -1235,6 +1305,7 @@ jobs:
             SparkTrockenlauf=${{ needs.spark-trockenlauf.result }}
             OhneKI=${{ needs.ohne-ki.result }}
             Mietserver=${{ needs.mietserver.result }}
+            Haertung=${{ needs.haertung.result }}
         run: |
           fehler=0
           while IFS='=' read -r name ergebnis; do
@@ -1247,7 +1318,7 @@ jobs:
             # Pfadpruefungszeile setzt fehler=1. Wer hier etwas aendert, darf
             # sich also nicht auf eine Reihenfolge verlassen, die dieser Block
             # gar nicht erzwingt. Aus der Review von #454.
-            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "Mietserver" ]; } && [ "$ergebnis" = "skipped" ]; then
+            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "Mietserver" ] || [ "$name" = "Haertung" ]; } && [ "$ergebnis" = "skipped" ]; then
               printf '%-13s %s (keine betroffenen Pfade)\n' "$name" "$ergebnis"
               continue
             fi

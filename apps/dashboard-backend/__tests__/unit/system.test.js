@@ -14,13 +14,13 @@ const request = require('supertest');
 jest.mock('bcrypt', () => ({
   hash: jest.fn().mockResolvedValue('hashed'),
   compare: jest.fn().mockResolvedValue(true),
-  hashSync: jest.fn().mockReturnValue('hashed')
+  hashSync: jest.fn().mockReturnValue('hashed'),
 }));
 
 // Mock dockerode to avoid Docker socket connection in tests
 jest.mock('dockerode', () => {
   return jest.fn().mockImplementation(() => ({
-    listContainers: jest.fn().mockResolvedValue([])
+    listContainers: jest.fn().mockResolvedValue([]),
   }));
 });
 
@@ -38,19 +38,19 @@ jest.mock('../../src/middleware/auth', () => ({
 jest.mock('../../src/database', () => ({
   query: jest.fn(),
   initialize: jest.fn().mockResolvedValue(true),
-  getPoolStats: jest.fn().mockReturnValue({ total: 10, idle: 5, waiting: 0 })
+  getPoolStats: jest.fn().mockReturnValue({ total: 10, idle: 5, waiting: 0 }),
 }));
 
 jest.mock('../../src/utils/logger', () => ({
   info: jest.fn(),
   warn: jest.fn(),
   error: jest.fn(),
-  debug: jest.fn()
+  debug: jest.fn(),
 }));
 
 // Mock dockerService
 jest.mock('../../src/services/core/docker', () => ({
-  getAllServicesStatus: jest.fn()
+  getAllServicesStatus: jest.fn(),
 }));
 
 // Mock hardware utils - getGpuInfo returns unavailable GPU by default in test env,
@@ -58,27 +58,29 @@ jest.mock('../../src/services/core/docker', () => ({
 jest.mock('../../src/utils/hardware', () => ({
   detectDevice: jest.fn().mockResolvedValue({ type: 'generic', name: 'Generic Linux' }),
   getGpuInfo: jest.fn().mockResolvedValue({ available: true, name: 'Test GPU' }),
-  getLlmRamGB: jest.fn().mockReturnValue(32)
+  getLlmRamGB: jest.fn().mockReturnValue(32),
 }));
 
 // Mock axios
 jest.mock('axios', () => ({
-  get: jest.fn()
+  get: jest.fn(),
 }));
 
 // Mock child_process - uses execFile (not exec) to prevent shell injection
 // Note: promisify adds callback as last arg, so detect it dynamically
 jest.mock('child_process', () => ({
   execFile: jest.fn((...allArgs) => {
-    const cb = typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
+    const cb =
+      typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
     if (cb) cb(null, { stdout: '5.1.2', stderr: '' });
     return {};
   }),
   exec: jest.fn((...allArgs) => {
-    const cb = typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
+    const cb =
+      typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
     if (cb) cb(null, { stdout: '', stderr: '' });
     return {};
-  })
+  }),
 }));
 
 // Mock fs.promises while preserving the rest of the fs module
@@ -89,8 +91,8 @@ jest.mock('fs', () => {
     ...realFs,
     promises: {
       ...realFs.promises,
-      readFile: jest.fn()
-    }
+      readFile: jest.fn(),
+    },
   };
 });
 
@@ -107,16 +109,16 @@ function mockHealthyServices() {
     llm: { status: 'healthy' },
     embeddings: { status: 'healthy' },
     postgres: { status: 'healthy' },
-    self_healing: { status: 'healthy' }
+    self_healing: { status: 'healthy' },
   });
 }
 
 // Helper: set up normal metrics mock (CPU 45%)
 function mockNormalMetrics() {
-  db.query.mockImplementation((query) => {
+  db.query.mockImplementation(query => {
     if (query.includes('metrics_cpu')) {
       return Promise.resolve({
-        rows: [{ cpu: 45, ram: 55, gpu: 30, temperature: 50, disk_percent: 40 }]
+        rows: [{ cpu: 45, ram: 55, gpu: 30, temperature: 50, disk_percent: 40 }],
       });
     }
     if (query.includes('self_healing_events')) {
@@ -197,10 +199,10 @@ describe('System Routes', () => {
     test('should return WARNING when CPU is high', async () => {
       mockHealthyServices();
 
-      db.query.mockImplementation((query) => {
+      db.query.mockImplementation(query => {
         if (query.includes('metrics_cpu')) {
           return Promise.resolve({
-            rows: [{ cpu: 85, ram: 55, gpu: 30, temperature: 50, disk_percent: 40 }]
+            rows: [{ cpu: 85, ram: 55, gpu: 30, temperature: 50, disk_percent: 40 }],
           });
         }
         if (query.includes('self_healing_events')) {
@@ -221,8 +223,8 @@ describe('System Routes', () => {
       dockerService.getAllServicesStatus.mockResolvedValue({
         llm: { status: 'exited' },
         embeddings: { status: 'healthy' },
-            postgres: { status: 'healthy' },
-        self_healing: { status: 'healthy' }
+        postgres: { status: 'healthy' },
+        self_healing: { status: 'healthy' },
       });
       mockNormalMetrics();
 
@@ -238,8 +240,8 @@ describe('System Routes', () => {
       dockerService.getAllServicesStatus.mockResolvedValue({
         llm: { status: 'restarting' },
         embeddings: { status: 'healthy' },
-            postgres: { status: 'healthy' },
-        self_healing: { status: 'healthy' }
+        postgres: { status: 'healthy' },
+        self_healing: { status: 'healthy' },
       });
       mockNormalMetrics();
 
@@ -253,20 +255,22 @@ describe('System Routes', () => {
     test('should include last self-healing event when present', async () => {
       mockHealthyServices();
 
-      db.query.mockImplementation((query) => {
+      db.query.mockImplementation(query => {
         if (query.includes('metrics_cpu')) {
           return Promise.resolve({
-            rows: [{ cpu: 45, ram: 55, gpu: 30, temperature: 50, disk_percent: 40 }]
+            rows: [{ cpu: 45, ram: 55, gpu: 30, temperature: 50, disk_percent: 40 }],
           });
         }
         if (query.includes('self_healing_events')) {
           return Promise.resolve({
-            rows: [{
-              event_type: 'service_restart',
-              severity: 'WARNING',
-              description: 'Restarted llm-service due to OOM',
-              timestamp: new Date().toISOString()
-            }]
+            rows: [
+              {
+                event_type: 'service_restart',
+                severity: 'WARNING',
+                description: 'Restarted llm-service due to OOM',
+                timestamp: new Date().toISOString(),
+              },
+            ],
           });
         }
         return Promise.resolve({ rows: [] });
@@ -282,8 +286,8 @@ describe('System Routes', () => {
       dockerService.getAllServicesStatus.mockResolvedValue({
         llm: { status: 'healthy' },
         embeddings: { status: 'healthy' },
-            postgres: { status: 'healthy' },
-        self_healing: { status: 'exited' }
+        postgres: { status: 'healthy' },
+        self_healing: { status: 'exited' },
       });
       mockNormalMetrics();
 
@@ -315,7 +319,8 @@ describe('System Routes', () => {
     test('should return jetpack version from dpkg-query via execFile', async () => {
       // Reset execFile to return a known JetPack version
       childProcess.execFile.mockImplementationOnce((...allArgs) => {
-        const cb = typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
+        const cb =
+          typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
         const cmd = allArgs[0];
         const args = allArgs[1];
         expect(cmd).toBe('dpkg-query');
@@ -333,7 +338,8 @@ describe('System Routes', () => {
 
     test('should return unknown jetpack version when dpkg-query fails', async () => {
       childProcess.execFile.mockImplementationOnce((...allArgs) => {
-        const cb = typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
+        const cb =
+          typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
         if (cb) cb(new Error('dpkg-query: package not found'), null);
         return {};
       });
@@ -367,7 +373,8 @@ describe('System Routes', () => {
     test('should return IP addresses and connectivity info', async () => {
       // ping succeeds: execFile callback gets null error
       childProcess.execFile.mockImplementation((...allArgs) => {
-        const cb = typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
+        const cb =
+          typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
         if (cb) cb(null, { stdout: '', stderr: '' });
         return {};
       });
@@ -382,9 +389,23 @@ describe('System Routes', () => {
       expect(response.body).toHaveProperty('timestamp');
     });
 
+    test('nennt den Zugang, und auf einem Gerät von früher keinen', async () => {
+      const vorher = process.env.ARASUL_ZUGANG;
+      try {
+        process.env.ARASUL_ZUGANG = 'privat';
+        expect((await request(app).get('/api/system/network')).body.zugang).toBe('privat');
+        process.env.ARASUL_ZUGANG = '';
+        expect((await request(app).get('/api/system/network')).body.zugang).toBeNull();
+      } finally {
+        if (vorher === undefined) delete process.env.ARASUL_ZUGANG;
+        else process.env.ARASUL_ZUGANG = vorher;
+      }
+    });
+
     test('should report internet_reachable false when ping fails', async () => {
       childProcess.execFile.mockImplementation((...allArgs) => {
-        const cb = typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
+        const cb =
+          typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
         const cmd = allArgs[0];
         if (cmd === 'ping') {
           if (cb) cb(new Error('ping: connect: Network is unreachable'), null);
@@ -404,7 +425,8 @@ describe('System Routes', () => {
 
     test('should use execFile (not exec) for ping to prevent shell injection', async () => {
       childProcess.execFile.mockImplementation((...allArgs) => {
-        const cb = typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
+        const cb =
+          typeof allArgs[allArgs.length - 1] === 'function' ? allArgs[allArgs.length - 1] : null;
         if (cb) cb(null, { stdout: '', stderr: '' });
         return {};
       });

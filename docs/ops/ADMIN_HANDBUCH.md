@@ -1163,6 +1163,15 @@ Soll die Oberfläche öffentlich im Internet stehen, wählen Sie das ausdrückli
 Zurück geht es mit `./arasul zugang privat`. Legen Sie im öffentlichen Betrieb
 neue Personen an, lassen Sie sie das Startpasswort sofort wechseln.
 
+**SSH nach der Installation:** Die Installation legt SSH auf Port 2222, dort
+gilt nur noch der Schlüssel. Melden Sie sich einmal von Ihrem Rechner an:
+`ssh -p 2222 <benutzer>@<server>`. Danach schließt der alte Port von selbst. Kommen Sie
+nicht durch, geben Sie 2222/tcp in der Firewall Ihres Anbieters frei. Der alte
+Port bleibt so lange offen.
+
+**Abgebrochene Installation:** Starten Sie denselben Befehl noch einmal, er macht
+dort weiter.
+
 ### Fernzugriff mit Tailscale (Opt-in)
 
 Tailscale ermöglicht sicheren Zugriff von überall - ohne Port-Forwarding oder VPN-Server.

@@ -132,7 +132,8 @@ async function fuerAufruf() {
 /**
  * „Verbindung pruefen": jedes eingetragene Modell bekommt eine kurze Frage ohne
  * Inhalt. Ein Anbieter, der nein sagt, ist ein Ergebnis und kein Fehler der
- * Route. Mit lokaler KI wird nicht gefragt: dann geht nichts hinaus.
+ * Route, und der Satz dazu spricht den Administrator an, denn nur er sieht die
+ * Seite. Mit lokaler KI wird nicht gefragt: dann geht nichts hinaus.
  */
 async function pruefe() {
   if (lokaleKiAn()) {
@@ -156,7 +157,7 @@ async function pruefe() {
           maxTokens: 16,
         });
       } catch (err) {
-        fehler = err.message;
+        fehler = err.fuerAdmin || err.message;
       }
       return { modell, ok: fehler === null, fehler, dauer_ms: Date.now() - beginn };
     })

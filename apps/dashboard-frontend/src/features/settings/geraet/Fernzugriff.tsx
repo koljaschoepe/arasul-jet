@@ -40,7 +40,7 @@ import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/contexts/ToastContext';
 import useConfirm from '@/hooks/useConfirm';
 import { fehlertext } from '@/utils/fehlertext';
-import { sitzungLaeuftUeberFernzugriff, trennFrage } from './sitzungUeberFernzugriff';
+import { sitzungLaeuftUeberFernzugriff, trennFrage, type Zugang } from './sitzungUeberFernzugriff';
 
 interface Peer {
   id: string;
@@ -87,16 +87,23 @@ function useFernzugriff() {
   return { status: frisch ?? letzter.current, unsicher, laedt: abfrage.isPending };
 }
 
-/** Die Adresse im Firmennetz (mDNS-Name), falls das Gerät eine nennt. */
-function useFirmennetzName() {
+/** Was das Gerät ohne Fernzugriff ist: wo erreichbar, und unter welchem Namen (mDNS). */
+function useNetz() {
   const api = useApi();
   return useQuery({
     queryKey: ['system', 'network'],
-    queryFn: () => api.get<{ mdns?: string }>('/system/network', { showError: false }),
-    select: d => d.mdns ?? null,
+    queryFn: () =>
+      api.get<{ mdns?: string; zugang?: Zugang }>('/system/network', { showError: false }),
     staleTime: 5 * 60_000,
     retry: false,
   });
+}
+
+/** Wo das Gerät ohne Fernzugriff erreichbar ist. */
+function ausSatz(zugang: Zugang): string {
+  if (zugang === 'privat') return 'Aus. Das Gerät ist nur im privaten Netz erreichbar.';
+  if (zugang === 'oeffentlich') return 'Aus. Das Gerät ist öffentlich im Internet erreichbar.';
+  return 'Aus. Das Gerät ist nur im Firmennetz erreichbar.';
 }
 
 export function Fernzugriff() {
@@ -105,7 +112,10 @@ export function Fernzugriff() {
   const toast = useToast();
   const { confirm, ConfirmDialog } = useConfirm();
   const { status, unsicher, laedt } = useFernzugriff();
-  const { data: lanName } = useFirmennetzName();
+  const { data: netz } = useNetz();
+  const zugang = netz?.zugang ?? null;
+  // Der Name gilt nur im Firmennetz; auf einem Server im Internet löst ihn niemand auf.
+  const lanName = zugang === 'privat' || zugang === 'oeffentlich' ? null : netz?.mdns;
   const [einschalten, setEinschalten] = useState(false);
   const [schaltet, setSchaltet] = useState(false);
   const [offen, setOffen] = useState(false);
@@ -118,7 +128,7 @@ export function Fernzugriff() {
       typeof window === 'undefined' ? '' : window.location.hostname,
       status
     );
-    const frage = trennFrage(ueberFernzugriff);
+    const frage = trennFrage(ueberFernzugriff, zugang);
     const ok = await confirm({ ...frage, confirmVariant: 'warning' });
     if (!ok) return;
     setSchaltet(true);
@@ -166,7 +176,7 @@ export function Fernzugriff() {
           />
         ) : (
           <p className="text-sm text-muted-foreground" data-testid="fernzugriff-aus">
-            Aus. Das Gerät ist nur im Firmennetz erreichbar.
+            {ausSatz(zugang)}
           </p>
         )}
         {lanName && (

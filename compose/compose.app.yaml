@@ -109,6 +109,8 @@ services:
       # Unter welchen Adressen ausserhalb des Firmennetzes ein Browser sich
       # anmelden darf; `./arasul zugang oeffentlich [name]` schreibt sie (J69).
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      # Wer das Geraet erreicht (J69); die Verwaltung nennt es beim Fernzugriff.
+      ARASUL_ZUGANG: ${ARASUL_ZUGANG:-}
       COMPOSE_PROJECT_DIR: ${COMPOSE_PROJECT_DIR:-.}
       DOCKER_HOST: tcp://docker-proxy:2375
       # In welches Netz die App-Container kommen (J38). Rueckweg in einem

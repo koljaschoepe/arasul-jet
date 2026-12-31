@@ -242,6 +242,26 @@ describe('Mit lokaler KI geht nichts nach draußen', () => {
 });
 
 describe('Ohne lokale KI rechnet der Zugang des Geräts', () => {
+  it.each([
+    [401, 'Bitte den Schlüssel neu eintragen.'],
+    [404, 'Bitte Adresse und Modellnamen prüfen.'],
+  ])('HTTP %s: die Prüfung spricht den Administrator an, eine App nennt ihn', async (code, rat) => {
+    antworte = res => {
+      res.statusCode = code;
+      res.end('{}');
+    };
+    const { ok, geprueft } = await kiZugang.pruefe();
+    expect(ok).toBe(false);
+    for (const g of geprueft) {
+      expect(g.fehler).toContain(rat);
+      expect(g.fehler).not.toContain('Ein Administrator');
+    }
+    const zugang = await kiZugang.fuerAufruf();
+    await expect(externesModell.frage({ zugang, messages: [] })).rejects.toThrow(
+      /Ein Administrator prüft den Zugang\.$/
+    );
+  });
+
   it('ein Flow läuft durch, auch die Rolle mit eigenem Modell', async () => {
     antworte = (res, a) =>
       sagt(

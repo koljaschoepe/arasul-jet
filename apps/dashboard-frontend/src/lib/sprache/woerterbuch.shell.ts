@@ -173,6 +173,10 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Aus dem Paket': 'From the package',
   'Aus. Das Gerät ist nur im Firmennetz erreichbar.':
     'Off. The device is reachable only on the company network.',
+  'Aus. Das Gerät ist nur im privaten Netz erreichbar.':
+    'Off. The device is reachable only on the private network.',
+  'Aus. Das Gerät ist öffentlich im Internet erreichbar.':
+    'Off. The device is publicly reachable on the internet.',
   'Aus. Das Gerät spielt nichts von selbst ein.': 'Off. Nothing is installed automatically.',
   'Aus: der Agent bekommt Text, Seite und Person, das Bildschirmfoto bleibt am Gerät.':
     'Off: the agent receives text, page and person; the screenshot stays on the device.',
@@ -645,6 +649,11 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Gerät zu heiß': 'Device too hot',
   'Gerät zu warm': 'Device too warm',
   'Gerät überhitzt': 'Device overheated',
+  'Dieses Gerät ist nur im privaten Netz erreichbar. Ist Tailscale das einzige,':
+    'This device is reachable only on the private network. If Tailscale is the only one,',
+  'erreicht es danach niemand mehr, und einschalten geht nur noch auf dem Server':
+    'nobody can reach it after this, and it can be turned on only on the server',
+  'selbst, mit „sudo tailscale up“.': 'itself, with “sudo tailscale up”.',
   'Gerät. Einschalten geht dann nur dort.':
     'device on the company network. Turning it on is then possible only there.',
   'Geräte im Tailnet (': 'Devices on the tailnet (',

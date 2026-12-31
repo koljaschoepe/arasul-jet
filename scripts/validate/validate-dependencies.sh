@@ -84,12 +84,14 @@ else
 fi
 echo ""
 
-# Extract all services
-log_info "Extracting service list..."
-SERVICES=$(docker compose -f "$COMPOSE_FILE" config --services)
-SERVICE_COUNT=$(echo "$SERVICES" | wc -l)
-log_info "Found $SERVICE_COUNT services"
-echo ""
+# Gelesen wird das JSON von Compose, nie seine YAML-Ausgabe: die Reihenfolge der
+# Angaben darin ist nicht zugesagt. Compose 5 schreibt `depends_on` ans Ende des
+# Dienstes, die alte Suche in festen Zeilenzahlen fand es dort nicht, und jede
+# Installation mit dem Docker von heute brach hier ab (J72, 31.12.2026).
+if ! command -v python3 > /dev/null 2>&1; then
+    log_warning "python3 fehlt: Healthchecks und Abhaengigkeiten bleiben ungeprueft"
+    exit 0
+fi
 
 # Define expected startup order (based on PRD)
 # CRITICAL: reverse-proxy must start BEFORE dashboard services (not after)
@@ -106,129 +108,81 @@ EXPECTED_ORDER=(
     "self-healing-agent"
 )
 
-# Check 1: All services have health checks
-log_info "Check 1: Verifying health checks..."
-for service in $SERVICES; do
-    # Extract full service definition and check for healthcheck (more robust)
-    SERVICE_DEF=$(docker compose -f "$COMPOSE_FILE" config | sed -n "/^  $service:/,/^  [a-z-]/p")
-    if echo "$SERVICE_DEF" | grep -q "^    healthcheck:"; then
-        log_success "$service has health check defined"
-        CHECKS=$((CHECKS + 1))
-    else
-        log_error "$service is missing health check definition"
-    fi
-done
-echo ""
+KONFIG="$(mktemp)"
+trap 'rm -f "$KONFIG"' EXIT
+docker compose -f "$COMPOSE_FILE" config --format json > "$KONFIG" 2>/dev/null
 
-# Check 2: All depends_on use condition: service_healthy
-log_info "Check 2: Verifying depends_on conditions..."
-for service in $SERVICES; do
-    # Extract full service definition
-    SERVICE_DEF=$(docker compose -f "$COMPOSE_FILE" config | sed -n "/^  $service:/,/^  [a-z-]/p")
+# Je Befund eine Zeile "<art>|<satz>"; gezaehlt und gefaerbt wird hier.
+BEFUNDE="$(python3 -I - "$KONFIG" <<'PY'
+import json
+import sys
 
-    # Check if service has depends_on section
-    if echo "$SERVICE_DEF" | grep -q "^    depends_on:"; then
-        # Extract only the depends_on section (from "depends_on:" to next top-level key at same indentation)
-        DEPENDS_SECTION=$(echo "$SERVICE_DEF" | sed -n '/^    depends_on:/,/^    [a-z]/p')
+with open(sys.argv[1], encoding='utf-8') as datei:
+    dienste = json.load(datei)['services']
 
-        # Extract dependency service names (lines with 6 spaces indentation followed by service name and colon)
-        # Only match lines that look like "      service-name:" (not "        condition:" or other sub-keys)
-        DEPS=$(echo "$DEPENDS_SECTION" | grep -E "^      [a-z][a-z0-9_-]*:" | sed 's/:$//' | sed 's/^      //')
+print(f'info|Found {len(dienste)} services')
 
-        for dep in $DEPS; do
-            # Check if this dependency has condition: service_healthy
-            # Look for the pattern "      dep-name:" followed by "        condition: service_healthy"
-            if echo "$DEPENDS_SECTION" | grep -A 3 "^      $dep:" | grep -q "condition: service_healthy"; then
-                log_success "$service -> $dep has health condition"
-                CHECKS=$((CHECKS + 1))
-            else
-                log_error "$service -> $dep missing 'condition: service_healthy'"
-            fi
-        done
-    fi
-done
-echo ""
 
-# Check 3: Verify critical dependencies
-log_info "Check 3: Verifying critical dependency chain..."
+def braucht(name):
+    """Compose nennt depends_on als Abbildung, die Kurzform als Liste."""
+    angabe = dienste.get(name, {}).get('depends_on') or {}
+    return angabe if isinstance(angabe, dict) else {dienst: {} for dienst in angabe}
 
-# PostgreSQL should have no dependencies
-if docker compose -f "$COMPOSE_FILE" config | grep -A 20 "^  postgres-db:" | grep -q "depends_on:"; then
-    log_warning "postgres-db should not depend on other services"
-else
-    log_success "postgres-db has no dependencies (correct)"
-    CHECKS=$((CHECKS + 1))
-fi
 
-# Metrics collector must depend on postgres-db
-if docker compose -f "$COMPOSE_FILE" config | grep -A 30 "^  metrics-collector:" | sed -n '/depends_on:/,/^  [a-z]/p' | grep -q "postgres-db:"; then
-    log_success "metrics-collector depends on postgres-db"
-    CHECKS=$((CHECKS + 1))
-else
-    log_error "metrics-collector must depend on postgres-db"
-fi
+print('info|Check 1: Verifying health checks...')
+for name, dienst in sorted(dienste.items()):
+    if dienst.get('healthcheck'):
+        print(f'gut|{name} has health check defined')
+    else:
+        print(f'fehler|{name} is missing health check definition')
 
-# Dashboard backend must depend on postgres (core data service)
-# Note: AI services (llm, embedding) are NOT required deps - backend handles their absence gracefully
-REQUIRED_BACKEND_DEPS=("postgres-db")
-for dep in "${REQUIRED_BACKEND_DEPS[@]}"; do
-    if docker compose -f "$COMPOSE_FILE" config | grep -A 50 "^  dashboard-backend:" | sed -n '/depends_on:/,/^  [a-z]/p' | grep -q "$dep:"; then
-        log_success "dashboard-backend depends on $dep"
-        CHECKS=$((CHECKS + 1))
-    else
-        log_error "dashboard-backend must depend on $dep"
-    fi
-done
+print('info|Check 2: Verifying depends_on conditions...')
+for name in sorted(dienste):
+    for ziel, angabe in sorted(braucht(name).items()):
+        if angabe.get('condition') == 'service_healthy':
+            print(f'gut|{name} -> {ziel} has health condition')
+        else:
+            print(f"fehler|{name} -> {ziel} missing 'condition: service_healthy'")
 
-# Reverse proxy must depend on core infrastructure
-REQUIRED_PROXY_DEPS=("postgres-db")
-for dep in "${REQUIRED_PROXY_DEPS[@]}"; do
-    SERVICE_DEF=$(docker compose -f "$COMPOSE_FILE" config | sed -n "/^  reverse-proxy:/,/^  [a-z-]/p")
-    if echo "$SERVICE_DEF" | sed -n '/^    depends_on:/,/^    [a-z]/p' | grep -q "^      $dep:"; then
-        log_success "reverse-proxy depends on $dep"
-        CHECKS=$((CHECKS + 1))
-    else
-        log_error "reverse-proxy must depend on $dep"
-    fi
-done
+print('info|Check 3: Verifying critical dependency chain...')
+if braucht('postgres-db'):
+    print('warnung|postgres-db should not depend on other services')
+else:
+    print('gut|postgres-db has no dependencies (correct)')
+# KI-Dienste stehen mit Absicht nicht hier: das Backend kommt ohne sie aus.
+for name, ziele in (
+    ('metrics-collector', ('postgres-db',)),
+    ('dashboard-backend', ('postgres-db',)),
+    ('reverse-proxy', ('postgres-db',)),
+    ('self-healing-agent', ('postgres-db', 'metrics-collector')),
+):
+    for ziel in ziele:
+        if ziel in braucht(name):
+            print(f'gut|{name} depends on {ziel}')
+        else:
+            print(f'fehler|{name} must depend on {ziel}')
 
-# Self-healing must depend on postgres and metrics
-REQUIRED_HEALING_DEPS=("postgres-db" "metrics-collector")
-for dep in "${REQUIRED_HEALING_DEPS[@]}"; do
-    if docker compose -f "$COMPOSE_FILE" config | grep -A 50 "^  self-healing-agent:" | sed -n '/depends_on:/,/^  [a-z]/p' | grep -q "$dep:"; then
-        log_success "self-healing-agent depends on $dep"
-        CHECKS=$((CHECKS + 1))
-    else
-        log_error "self-healing-agent must depend on $dep"
-    fi
-done
-echo ""
+print('info|Check 4: Verifying restart policies...')
+for name, dienst in sorted(dienste.items()):
+    regel = dienst.get('restart', '')
+    if regel in ('always', 'unless-stopped'):
+        print(f'gut|{name} has restart policy: {regel}')
+    else:
+        print(f"warnung|{name} has restart policy: {regel} (should be 'always')")
+PY
+)" || {
+    log_error "docker compose config --format json is not readable"
+    exit 1
+}
 
-# Check 4: Verify no circular dependencies
-log_info "Check 4: Checking for circular dependencies..."
-# This is a simplified check - docker compose config would fail on circular deps
-if docker compose -f "$COMPOSE_FILE" config > /dev/null 2>&1; then
-    log_success "No circular dependencies detected"
-    CHECKS=$((CHECKS + 1))
-else
-    log_error "Circular dependency detected or configuration error"
-fi
-echo ""
-
-# Check 5: Verify restart policies
-log_info "Check 5: Verifying restart policies..."
-for service in $SERVICES; do
-    # Extract full service definition and look for restart policy (more robust)
-    SERVICE_DEF=$(docker compose -f "$COMPOSE_FILE" config | sed -n "/^  $service:/,/^  [a-z-]/p")
-    RESTART_POLICY=$(echo "$SERVICE_DEF" | grep "^    restart:" | awk '{print $2}')
-
-    if [ "$RESTART_POLICY" = "always" ] || [ "$RESTART_POLICY" = "unless-stopped" ]; then
-        log_success "$service has restart policy: $RESTART_POLICY"
-        CHECKS=$((CHECKS + 1))
-    else
-        log_warning "$service has restart policy: $RESTART_POLICY (should be 'always')"
-    fi
-done
+while IFS='|' read -r art satz; do
+    case "$art" in
+        info) echo ""; log_info "$satz" ;;
+        gut) log_success "$satz"; CHECKS=$((CHECKS + 1)) ;;
+        warnung) log_warning "$satz" ;;
+        fehler) log_error "$satz" ;;
+    esac
+done <<< "$BEFUNDE"
 echo ""
 
 # Summary

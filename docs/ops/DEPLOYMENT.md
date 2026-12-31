@@ -285,7 +285,7 @@ Apply changes: `./arasul restart`. Full reference: [`ENVIRONMENT_VARIABLES.md`](
 
 ### Security
 
-- [ ] SSH hardening: `scripts/security/harden-ssh.sh` (key-only, port 2222, no root).
+- [ ] SSH hardening: `scripts/security/harden-ssh.sh` (key-only, port 2222, no root). The old port closes after the first login over the new one.
 - [ ] Firewall: `scripts/security/setup-firewall.sh` (UFW; ports 80/443/2222 only).
 - [ ] Service user: `scripts/setup/setup-service-user.sh`.
 - [ ] TLS certificate present in `config/traefik/certs/` (`arasul.crt` + `arasul.key`).
