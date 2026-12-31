@@ -39,6 +39,7 @@ const { parseFlowFile } = require('../flows/flowFile');
 const { FLOW_NAME_RE } = require('../../schemas/flows');
 const flowSettings = require('../flows/flowSettings');
 const zeitplaner = require('../flows/zeitplaner');
+const { brauchtModell } = require('../flows/modellbedarf');
 
 /** Wie viele Flows ein Paket hoechstens mitbringen darf. */
 const MAX_FLOWS = 50;
@@ -243,6 +244,8 @@ async function liste({ appId, stand }) {
     ...modellAngabe(z, einstellungen.get(z.name)),
     ...artAngabe(z.definition, einstellungen.get(z.name)),
     ...ablaufAngabe(z.definition),
+    // Laeuft er auch ohne jede KI (J73)?
+    braucht_ki: brauchtModell(z.definition),
     aktiv: einstellungen.get(z.name)?.aktiv !== false,
     // Der Zeitplan (M5): wann, ob pausiert, der naechste Termin, was zuletzt
     // daraus wurde. `null`, wenn der Kopf keinen nennt.
@@ -377,6 +380,7 @@ async function hole({ appId, stand, name }) {
     paket_modell: paketModell || null,
     ...modellAngabe(zeile, einstellung),
     ...artAngabe(zeile.definition, einstellung),
+    braucht_ki: brauchtModell(zeile.definition),
     aktiv: einstellung?.aktiv !== false,
     zeitplan: zeitplaner.angabe({
       definition: zeile.definition,

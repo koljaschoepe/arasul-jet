@@ -919,8 +919,9 @@ Anbieter draußen. Sie tragen ihn einmal für das ganze Gerät ein, unter
 antwortet; wenn nicht, steht dort der Grund. **Verbindung prüfen** wiederholt das
 jederzeit. Oben auf der Seite steht immer, an wen Inhalte gehen.
 
-Fehlt der Zugang, laufen Apps weiter, ihre KI-Schritte sagen: „Kein KI-Modell
-eingerichtet." Die betroffenen Apps nennt der Hinweis auf der Startseite. Die Suche
+Fehlt der Zugang, laufen Apps weiter, auch Freigaben und Abläufe ohne KI-Schritt,
+etwa ein Urlaubsantrag. KI-Schritte sagen: „Kein KI-Modell eingerichtet." Welcher
+Flow ohne KI läuft, steht auf der Seite der App. Die betroffenen Apps nennt der Hinweis auf der Startseite. Die Suche
 nach ähnlichen Inhalten (Einbettungen) geht nur mit lokaler KI.
 
 > **Was die Apps an das Modell geben, verlässt dann das Haus,** auch Texte aus

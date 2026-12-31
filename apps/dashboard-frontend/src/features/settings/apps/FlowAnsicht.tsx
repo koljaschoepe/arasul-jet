@@ -25,10 +25,12 @@ export function ModellZeile({
   modell,
   ueberschrieben,
   extern,
+  brauchtKi = true,
 }: {
   modell: string | null;
   ueberschrieben: boolean;
   extern: FlowDefinition['extern'];
+  brauchtKi?: boolean;
 }) {
   const { lokal, zugang } = useKiLage();
   // Ohne lokale KI und ohne eigenen Anbieter rechnet der Flow beim Zugang des
@@ -45,7 +47,9 @@ export function ModellZeile({
             </span>
           </>
         ) : (
-          <span className="text-foreground">Kein KI-Modell eingerichtet</span>
+          <span className="text-foreground">
+            {brauchtKi ? 'Kein KI-Modell eingerichtet' : 'Läuft ohne KI'}
+          </span>
         )}
       </span>
     );
@@ -145,6 +149,7 @@ export function FlowAnsicht({
                       modell={flow.modell}
                       ueberschrieben={flow.modell_ueberschrieben}
                       extern={flow.extern}
+                      brauchtKi={flow.braucht_ki}
                     />
                     {/* Wovon abgewichen wurde. Ohne diese Angabe sieht man nach
                       dem Umstellen nicht mehr, was das Paket wollte. */}

@@ -614,6 +614,8 @@ const BILDER_REGELN = Object.freeze([
 const KI_REGELN = Object.freeze([
   '`ki.stand` nennt die Betriebsart dieses Geräts: `lokal` (es rechnet selbst), `extern` (Inhalte gehen an den Anbieter in `anbieter`) oder `ohne` (kein Modell eingerichtet). Dieselbe Auskunft steht unter `ki` in der Antwort von `GET models`, dort liest sie eine App im Betrieb.',
   'Eine App läuft in jeder Betriebsart ohne Änderung: dieselben Wege, dieselben Antworten. Ist `text` oder `bild` falsch, antwortet der Aufruf mit 503 und einem Satz; die App lässt das Formular dann von Hand ausfüllen.',
+  'Ist `flows_ohne_ki` wahr, läuft ein Flow ohne KI-Schritt auch bei `ohne` bis zum Ende, samt Freigabe; fehlt das Feld, bricht das Gerät bei `ohne` jeden Lauf vor dem ersten Schritt ab. Ein Flow braucht KI, wenn er keine `schritte` nennt, ein Schritt `typ: subagent` hat oder `ausgabe.format` ein Dokument verlangt. Er startet dann bei `ohne` nicht: der Lauf endet als `fehler`, ohne Schritt und ohne Freigabe, und `error` nennt den Grund.',
+  'Läuft ein Flow ohne KI, schreibt niemand den Text aus seinem Rumpf: `result` ist die Ausgabe des Schritts, bei mehreren je Schritt ein Absatz `<name>: <Ausgabe>`, und `hinweise` am Lauf sagt es. Die Entscheidung einer Freigabe liest eine App aus der Freigabe, nicht aus `result`.',
   'Das Gerät wechselt nie von selbst nach außen: mit lokaler KI bleibt jeder Aufruf am Gerät, auch wenn sie ausfällt. Eine Ausnahme setzt nur der Administrator, an einem einzelnen Flow; sie steht nicht in `ki.stand`.',
   'Ein `model` in der Anfrage meint ein Modell am Gerät. Bei `extern` beachtet das Gerät es nicht und nennt in der Antwort, was gerechnet hat. Ein unter `modelle` verlangtes Modell hält deshalb nichts an.',
   'Die Betriebsart kann sich ändern, wenn der Administrator einen Zugang einträgt oder entfernt. Eine App fragt sie, wenn sie sie braucht, und legt sie nicht dauerhaft ab.',
@@ -1089,6 +1091,7 @@ function kontrakt() {
         bild: 'Ein Modell für Bilder ist eingerichtet',
         einbettung: 'Einbettungen sind möglich (nur mit lokaler KI)',
         anbieter: 'Der Name des externen Anbieters, sonst null',
+        flows_ohne_ki: 'Ein Flow ohne KI-Schritt läuft auch ohne eingerichtete KI',
       },
       lesen: { kontrakt: 'ki.stand', models: 'ki' },
       regeln: KI_REGELN,

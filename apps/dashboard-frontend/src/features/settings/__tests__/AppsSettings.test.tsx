@@ -180,6 +180,25 @@ describe('AppsSettings', () => {
     toast.success.mockReset();
   });
 
+  it('ohne jede KI steht am Flow, ob er trotzdem läuft (J73)', async () => {
+    const live = {
+      ...APP_DETAIL.staende.live,
+      flows: [
+        { ...FLOW, braucht_ki: false },
+        { ...FLOW, name: 'texte', braucht_ki: true },
+      ],
+    };
+    antworte({
+      '/ki-zugang': { data: { zugang: null, lokale_ki: false, wird_benutzt: false } },
+      '/apps/beispielapp': { data: { ...APP_DETAIL, staende: { live, test: null } } },
+    });
+    await oeffneApp();
+    await flowAufklappen('freigabe');
+    await flowAufklappen('texte');
+    expect(await screen.findAllByText('Läuft ohne KI')).toHaveLength(1);
+    expect(screen.getAllByText('Kein KI-Modell eingerichtet')).toHaveLength(1);
+  });
+
   it('nennt einen Stand, dessen Dateien fehlen, rot, trotz gesundem Container', async () => {
     // Auftrag app-leiche: der Container meldete healthy, das Frontend gab es
     // nicht, und niemand sah es. Jetzt steht es in der Liste und in der Karte.

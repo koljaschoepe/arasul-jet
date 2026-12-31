@@ -32,6 +32,7 @@ const modelService = require('../llm/modelService');
 const { ValidationError, NotFoundError } = require('../../utils/errors');
 const { lokaleKiAn } = require('../../utils/bausteine');
 const betriebsart = require('../llm/betriebsart');
+const { brauchtModell } = require('./modellbedarf');
 
 /** Die Spalten, aus denen die Faehigkeiten eines Modells entstehen. */
 const MODELL_SQL = `
@@ -514,8 +515,9 @@ async function setzeFuerSchritt({ appId, flowName, schritt, modell, durch }) {
  * Ohne lokale KI fehlt kein einzelnes Modell, sondern der Zugang oder sein Modell
  * fuer Bilder (J68). Ein Hinweis je betroffener App; `bereich` sagt der
  * Oberflaeche, wo es zu beheben ist. Ein Flow, der aus ist oder einen eigenen
- * Anbieter hat, braucht den Zugang nicht. Eine App, die das Modell nur aus ihrem
- * Backend ruft, erkennt das Geraet an `modelle` im Manifest.
+ * Anbieter hat, braucht den Zugang nicht, ebenso einer ohne KI-Schritt (J73).
+ * Eine App, die das Modell nur aus ihrem Backend ruft, erkennt das Geraet an
+ * `modelle` im Manifest.
  */
 async function hinweiseOhneLokaleKi() {
   const { text, bild } = await betriebsart.lage();
@@ -527,9 +529,8 @@ async function hinweiseOhneLokaleKi() {
             EXISTS (SELECT 1 FROM public.app_staende s
                      WHERE s.app_id = a.id
                        AND jsonb_array_length(COALESCE(s.manifest->'modelle', '[]'::jsonb)) > 0
-                   ) OR COUNT(f.name) > 0 AS braucht_text,
-            COALESCE(bool_or(jsonb_path_exists(f.definition,
-                     '$.schritte[*].faehigkeiten.bild ? (@ == true)')), false) AS braucht_bild
+                   ) AS nennt_modelle,
+            COALESCE(jsonb_agg(f.definition) FILTER (WHERE f.name IS NOT NULL), '[]'::jsonb) AS flows
        FROM public.apps a
        LEFT JOIN (public.app_flows f
                   LEFT JOIN public.flow_settings e
@@ -540,11 +541,15 @@ async function hinweiseOhneLokaleKi() {
       GROUP BY a.id, a.name
       ORDER BY a.id`
   );
+  const betroffen = z =>
+    text
+      ? z.flows.some(f => (f.schritte || []).some(s => s.faehigkeiten?.bild === true))
+      : z.nennt_modelle || z.flows.some(brauchtModell);
   const satz = text
     ? 'Der KI-Zugang nennt kein Modell für Bilder.'
     : 'Kein KI-Modell eingerichtet.';
   return rows
-    .filter(z => (text ? z.braucht_bild : z.braucht_text))
+    .filter(betroffen)
     .map(z => ({ app_id: z.id, app_name: z.name, bereich: 'ki-zugang', text: satz }));
 }
 

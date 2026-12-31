@@ -290,6 +290,7 @@ function FlowZeile({
               modell={f.modell}
               ueberschrieben={f.modell_ueberschrieben}
               extern={f.extern}
+              brauchtKi={f.braucht_ki}
             />
             <Button
               variant="outline"

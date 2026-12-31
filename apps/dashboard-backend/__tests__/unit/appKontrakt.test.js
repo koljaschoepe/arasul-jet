@@ -231,6 +231,9 @@ describe('Die Betriebsart der KI im Kontrakt (J68)', () => {
     expect(Object.keys(ki.felder)).toEqual(
       expect.arrayContaining(['lokal', 'extern', 'text', 'bild', 'einbettung', 'anbieter'])
     );
+    // Daran erkennt das Kit, dass eine Freigabe auch ohne KI laeuft (J73).
+    expect(ki.felder).toHaveProperty('flows_ohne_ki');
+    expect(ki.regeln.join(' ')).toMatch(/`flows_ohne_ki`.*typ: subagent.*ausgabe\.format/);
     // Den Stand setzt die Route ein; hier waere er im Fingerabdruck.
     expect(ki).not.toHaveProperty('stand');
     // Ein Kit, das bis 17 zaehlt, spielt an einer 18 nichts mehr ein.
@@ -478,7 +481,8 @@ describe('Der Fingerabdruck des Kontraktes', () => {
     // 31.12.2026 (J68): Abschnitt `ki` (Betriebsart, Text und Bild verfuegbar)
     // und angepasste Saetze zu Modellen und Bildern. Additiv, die Zahl bleibt
     // bei 17: ein Kit, das nur bis 17 zaehlt, spielte sonst nichts mehr ein.
-    expect(abdruck).toBe('94459afcb152ac9b79fafb2b52c2adc50e22bf9d48b34afcf739a6facf4a5b06');
+    // J73 (31.12.2026): `ki.felder.flows_ohne_ki` und zwei Regeln dazu, additiv.
+    expect(abdruck).toBe('e61c5d8422496818d655239bf98b62abed3d02fdc14aa57e2681cc7035746caf');
   });
 
   /**

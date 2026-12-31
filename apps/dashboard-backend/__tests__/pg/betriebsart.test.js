@@ -26,7 +26,15 @@ beschreibe('Betriebsart gegen echtes Postgres', () => {
     gleichzeitig: 4,
     durch: null,
   };
-  const APPS = ['jba-flow', 'jba-bild', 'jba-aus', 'jba-eigen', 'jba-manifest', 'jba-ohne'];
+  const APPS = [
+    'jba-flow',
+    'jba-bild',
+    'jba-aus',
+    'jba-eigen',
+    'jba-manifest',
+    'jba-ohne',
+    'jba-frei',
+  ];
 
   async function raeume() {
     await kiZugang.entferne();
@@ -82,6 +90,10 @@ beschreibe('Betriebsart gegen echtes Postgres', () => {
     });
     await app('jba-manifest', { modelle: ['irgendeins'] });
     await app('jba-ohne');
+    // Nur eine Freigabe: braucht keine KI und meldet sich nie (J73).
+    await app('jba-frei', {
+      schritte: [{ name: 'a', typ: 'werkzeug', werkzeug: 'freigabe_anfordern' }],
+    });
   });
   beforeEach(() => {
     process.env.COMPOSE_PROFILES = '';
@@ -105,6 +117,7 @@ beschreibe('Betriebsart gegen echtes Postgres', () => {
       bild: false,
       einbettung: false,
       anbieter: null,
+      flows_ohne_ki: true,
     });
     expect(await betriebsart.modelle()).toEqual({ modelle: [], standard: null });
     expect(await betroffen()).toEqual(['jba-bild', 'jba-flow', 'jba-manifest']);

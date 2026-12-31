@@ -1676,6 +1676,7 @@ export const WOERTER_SHELL: Record<string, string> = {
     'AI steps of this app report this until the AI access is complete.',
   'KI-Zugang einrichten': 'Set up AI access',
   'Kein KI-Modell eingerichtet': 'No AI model set up',
+  'Läuft ohne KI': 'Runs without AI',
   '. Das Gerät sichert vorher und geht bei einem Fehler von selbst zurück.':
     '. The device makes a backup first and goes back by itself if something fails.',
   'Konten, Lizenz, Apps mit ihren Daten, Flows, Modelle und der Firmenordner bleiben, wie sie sind.':

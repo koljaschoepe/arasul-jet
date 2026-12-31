@@ -8,6 +8,10 @@
  *
  * „Verfuegbar" heisst eingerichtet, nicht: antwortet gerade. Eine Einstellung an
  * einem einzelnen Flow (D4) steht hier nicht, sie gilt nur fuer ihn.
+ *
+ * `flows_ohne_ki` (J73) ist keine Lage, sondern eine Faehigkeit dieser Fassung:
+ * ein Flow ohne KI-Schritt laeuft auch bei `ohne`. Fehlt das Feld, ist das
+ * Geraet aelter und bricht dort jeden Lauf ab.
  */
 
 const db = require('../../database');
@@ -33,7 +37,7 @@ async function lokalVerfuegbar() {
 /**
  * @returns {Promise<{betriebsart: 'lokal'|'extern'|'ohne', lokal: boolean,
  *   extern: boolean, text: boolean, bild: boolean, einbettung: boolean,
- *   anbieter: string|null}>} `extern`: Anfragen gehen an den Zugang des Geraets
+ *   anbieter: string|null, flows_ohne_ki: true}>} `extern`: Anfragen gehen an den Zugang des Geraets
  */
 async function lage() {
   if (lokaleKiAn()) {
@@ -44,6 +48,7 @@ async function lage() {
       ...(await lokalVerfuegbar()),
       einbettung: true,
       anbieter: null,
+      flows_ohne_ki: true,
     };
   }
   const zugang = await kiZugang.hole();
@@ -56,6 +61,7 @@ async function lage() {
     // Einbettungen rechnet nur die lokale KI (`openaiAuftrag.einbetten`).
     einbettung: false,
     anbieter: zugang?.name ?? null,
+    flows_ohne_ki: true,
   };
 }
 

@@ -10,7 +10,8 @@
 #   2. `./install.sh --ohne-lokale-ki` bis zum Ende
 #   3. genau die Container ohne KI, alle gesund; Status "OK"
 #   4. anmelden, App einspielen, Flow gegen eine feste OpenAI-Antwort
-#      und der KI-Zugang des Geraets (J67): Beleg, Bild, Rolle mit eigenem Modell
+#      und der KI-Zugang des Geraets (J67): Beleg, Bild, Rolle mit eigenem Modell;
+#      davor, ganz ohne KI, ein Flow mit Freigabe durch eine zweite Person (J73)
 #   5. sichern und den Datenbankabzug zurueckholen
 #   6. den Stapel neu starten, wie nach einem Stromausfall (systemd-Einheit)
 #   7. danach: Status "OK", App da, und die Selbstheilung hat NICHTS getan
@@ -182,6 +183,7 @@ pruefe "App freigegeben" "$(ja grep -q '^20[01]$' <<<"$CODE")" "HTTP $CODE"
 # anderes entscheiden koennte. Dafuer eine zweite Person.
 ruf POST /api/benutzer '{"vorname":"Mia","nachname":"Muster","email":"mia.muster@example.org"}'
 zweite="$(rumpf | feld data.id)"
+zweite_pw="$(rumpf | feld startpasswort)"
 ruf POST /api/freigaben "{\"app_id\":\"$APP\",\"benutzer_id\":${zweite:-0}}"
 pruefe "eine zweite Person angelegt und freigegeben" "$(ja grep -q '^20[01]$' <<<"$CODE")" "HTTP $CODE"
 
@@ -194,19 +196,26 @@ app_antwortet() {
   done
   echo nein
 }
-flow_laeuft() { # [Abfrage]: setzt $STATUS, die Antwort zum Lauf steht im Rumpf
-  local lauf frist=$((SECONDS + 180))
-  ruf POST "/apps/$APP/api/starten?${1:-flow=texte&thema=Wartung}"
-  lauf="$(rumpf | feld lauf)"
+flow_startet() { # <Abfrage>: setzt $LAUF, leer mit $STATUS, wenn keiner entstand
+  ruf POST "/apps/$APP/api/starten?$1"
+  LAUF="$(rumpf | feld lauf)"
   STATUS="kein Lauf, HTTP $CODE $(rumpf | head -c 200)"
-  [ -n "$lauf" ] || return 1
+  [ -n "$LAUF" ]
+}
+lauf_wird() { # <Stand>: wartet auf ihn; setzt $STATUS, die Antwort zum Lauf steht im Rumpf
+  local frist=$((SECONDS + 180))
+  [ -n "$LAUF" ] || return 1
   while [ "$SECONDS" -lt "$frist" ]; do
-    ruf GET "/apps/$APP/api/lauf?lauf=$lauf"
+    ruf GET "/apps/$APP/api/lauf?lauf=$LAUF"
     STATUS="$(rumpf | feld status)"
-    case "$STATUS" in fertig) return 0 ;; fehler|abgebrochen|abgelaufen) return 1 ;; esac
+    [ "$STATUS" = "$1" ] && return 0
+    case "$STATUS" in fertig|fehler|abgebrochen|abgelaufen) return 1 ;; esac
     sleep 2
   done
   return 1
+}
+flow_laeuft() { # [Abfrage]: ein Lauf von Anfang bis Ende
+  flow_startet "${1:-flow=texte&thema=Wartung}" && lauf_wird fertig
 }
 pruefe "die App antwortet" "$(app_antwortet)" "HTTP $CODE"
 
@@ -263,6 +272,49 @@ satz_statt_technik "document/extract-structured sagt, was fehlt"
 flow_laeuft 'flow=rollenmodell' && ok=nein || ok=ja
 pruefe "der Flow scheitert" "$ok" "$STATUS"
 satz_statt_technik "  und sagt, was fehlt"
+
+echo "-- ohne Zugang: was keine KI braucht, laeuft (J73)"
+app_ruf contract
+pruefe "der Kontrakt sagt es dem Kit: flows_ohne_ki" "$(ja [ "$(rumpf | feld data.ki.stand.flows_ohne_ki)" = true ])"
+TOK_ADMIN="$TOK"
+TOK_ZWEITE="$(curl -sk --max-time 30 -H 'content-type: application/json' \
+  -d "{\"username\":\"mia.muster@example.org\",\"password\":\"$zweite_pw\"}" "$BASIS/api/auth/login" | feld token)"
+pruefe "die zweite Person meldet sich an" "$(ja [ -n "$TOK_ZWEITE" ])"
+entscheidet() { # <token>: bestaetigt die offene Freigabe des Laufs, setzt $CODE
+  local anfrage
+  anfrage="$(sql "SELECT id FROM approvals WHERE run_id = ${LAUF:-0} AND status = 'offen'")"
+  TOK="$1"
+  ruf POST "/api/freigabe-anfragen/${anfrage:-0}/bestaetigen" '{}'
+  TOK="$TOK_ADMIN"
+}
+freigabe_bis_zum_ende() { # <Beschriftung> [neustart]
+  flow_startet flow=freigabe && lauf_wird wartend && ok=ja || ok=nein
+  pruefe "$1: der Lauf haelt an der Freigabe" "$ok" "$STATUS $(rumpf | feld fehler)"
+  if [ "${2:-}" = neustart ]; then
+    docker compose restart dashboard-backend >/dev/null 2>&1
+    offen="$(gesund 300)" && ok=ja || ok=nein
+    pruefe "  das Backend ist nach dem Neustart gesund" "$ok" "$offen"
+    lauf_wird wartend && ok=ja || ok=nein
+    pruefe "  der Lauf wartet noch" "$ok" "$STATUS"
+  fi
+  entscheidet "$TOK_ADMIN"
+  pruefe "  wer eingereicht hat, entscheidet nicht" "$(ja [ "$CODE" = 403 ])" "HTTP $CODE"
+  entscheidet "$TOK_ZWEITE"
+  pruefe "  die zweite Person bestaetigt" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE $(rumpf | head -c 200)"
+  lauf_wird fertig && ok=ja || ok=nein
+  pruefe "  der Lauf geht bis zum Ende" "$ok" "$STATUS $(rumpf | feld fehler)"
+  pruefe "  das Ergebnis nennt die Freigabe und den Schritt danach" \
+    "$(rumpf | feld ergebnis | tr '\n' ' ' | grep -q 'freigeben: Freigabe erteilt von .*nachsehen: .*"ok"' && echo ja || echo nein)" \
+    "$(rumpf | feld ergebnis | tr '\n' ' ')"
+  pruefe "  und der Lauf sagt, dass keine KI dabei war" "$(ja grep -q 'keine KI eingerichtet' <<<"$(rumpf | feld hinweise.0)")"
+}
+freigabe_bis_zum_ende "Flow ohne KI-Schritt"
+freigabe_bis_zum_ende "mit Neustart, waehrend er wartet" neustart
+flow_laeuft flow=gemischt && ok=nein || ok=ja
+pruefe "ein Flow mit KI-Schritt nach der Freigabe scheitert" "$ok" "$STATUS"
+satz_statt_technik "  und sagt, was fehlt"
+halbes="$(sql "SELECT (SELECT count(*) FROM flow_run_steps WHERE run_id = ${LAUF:-0}) + (SELECT count(*) FROM approvals WHERE run_id = ${LAUF:-0})")"
+pruefe "  vor dem ersten Schritt: kein Schritt, keine Freigabe" "$([ -n "$LAUF" ] && [ "$halbes" = 0 ] && echo ja || echo nein)" "Lauf ${LAUF:-keiner}, $halbes"
 
 echo "-- mit Zugang"
 zugang() { # <Schluesselteil des Rumpfs>
