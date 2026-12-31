@@ -939,6 +939,12 @@ jobs:
       - name: Abnahme der Aktualisierung (Artefakt ueber Artefakt)
         run: bash scripts/test/aktualisierung-abnahme.sh
 
+      # Dieselbe Frage mit einer echten alten Seite (J66): das veroeffentlichte
+      # Paket 0.9.0 legt das Geraet an und spielt diesen Stand selbst ein. Es
+      # muss danach dieselben Dienste starten, die KI-Dienste eingeschlossen.
+      - name: Aktualisierung vom veroeffentlichten Release (lokale KI bleibt)
+        run: bash scripts/test/aktualisierung-von-release.sh
+
       # Und der dritte Zug (J39, 02.10.2026): das Geraet spielt die Fassung
       # SELBST ein. Dasselbe Skript, das der Aktualisierungsdienst am Host
       # startet (`scripts/deploy/fassung-einspielen.sh`), ueber drei Artefakte:
