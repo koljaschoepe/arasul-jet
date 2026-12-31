@@ -1,0 +1,16 @@
+{
+  "id": "server-ohne-ki",
+  "display_name": "Linux-Server ohne lokale KI",
+  "arch": "amd64",
+  "compute_capability": null,
+  "memory_budget_gb": null,
+  "default_model": null,
+  "models": [],
+  "precision": null,
+  "engine": null,
+  "gpu_query": null,
+  "ld_library_path": null,
+  "max_num_seqs": null,
+  "verification": "emulation",
+  "notes": "J66 und J69. Gemietet oder eigen, ohne Grafikkarte, installiert mit --ohne-lokale-ki. Kein Modell, auch kein empfohlenes. Mindestens 2 Kerne, 4 GB RAM (8 GB empfohlen), 40 GB frei. Speichergrenzen nach vorhandenem RAM: server_konfiguration in scripts/setup/detect-platform.sh. Belegt in der CI in einer VM mit 2 Kernen und 4 GB, noch nicht auf einem gemieteten Server."
+}

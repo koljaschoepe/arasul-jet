@@ -187,8 +187,15 @@ fi
 port_merken "$PORT_NACHHER"
 
 if [ "$FIREWALL" = "true" ]; then
-    info "Firewall (ufw: SSH ${PORT_FUER_FIREWALL}, 80, 443, mDNS, Tailscale)..."
-    if ausfuehren scripts/security/setup-firewall.sh --ssh-port "$PORT_FUER_FIREWALL" --non-interactive; then
+    # Im privaten Netz (J69) bleiben 80 und 443 fuer das Internet zu.
+    nur_privat=()
+    was_offen="80, 443, mDNS, Tailscale"
+    if [ "$(env_wert ARASUL_ZUGANG)" = privat ]; then
+        nur_privat=(--privat "$(env_wert ARASUL_BIND_ADRESSE 127.0.0.1)")
+        was_offen="sonst nur das private Netz"
+    fi
+    info "Firewall (ufw: SSH ${PORT_FUER_FIREWALL}, ${was_offen})..."
+    if ausfuehren scripts/security/setup-firewall.sh --ssh-port "$PORT_FUER_FIREWALL" --non-interactive "${nur_privat[@]+"${nur_privat[@]}"}"; then
         gut "Firewall aktiv"
     else
         warnung "Firewall-Setup fehlgeschlagen: ${LETZTE_ZEILE:-ohne Ausgabe}"

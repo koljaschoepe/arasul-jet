@@ -33,6 +33,8 @@ fi
 # Cleanup on Ctrl+C - partielle Dateien entfernen
 # shellcheck source=lib/lokale-ki.sh
 source "${PROJECT_ROOT}/scripts/lib/lokale-ki.sh"
+# shellcheck source=lib/zugang.sh
+source "${PROJECT_ROOT}/scripts/lib/zugang.sh"
 
 SETUP_ENV_WRITTEN=false
 cleanup_on_abort() {
@@ -520,6 +522,10 @@ main() {
     # Lokale KI, ja oder nein: von `install.sh` oder `./arasul bootstrap`
     # mitgegeben; wer dieses Skript allein ruft, wird hier gefragt.
     LOKALE_KI="$(lokale_ki_entscheiden "${ARASUL_LOKALE_KI:-}")" || exit 1
+    # Und wer das Geraet erreicht (J69): im Internet nur ein privates Netz.
+    ZUGANG="$(zugang_entscheiden "${ARASUL_ZUGANG:-}")" || exit 1
+    # Ein Server ohne Grafikkarte: Grenzen nach seinem Arbeitsspeicher.
+    if [ "$LOKALE_KI" = nein ]; then DEVICE_PROFILE="$(profil_ohne_ki "$DEVICE_PROFILE")"; fi
 
     # Parse empfohlene Modelle
     IFS=',' read -ra MODEL_LIST <<< "$RECOMMENDED_MODELS_STR"
@@ -685,6 +691,15 @@ DISK_REBOOT_PERCENT=95
 
 # --- Netzwerk ---
 MDNS_NAME=${SETUP_HOSTNAME}
+
+# --- Zugang (scripts/lib/zugang.sh, aendern mit ./arasul zugang) ---
+# firmennetz: alle IPv4-Adressen. privat: nur die Adresse des privaten Netzes,
+# 127.0.0.1 solange es keines gibt. oeffentlich: alle Adressen.
+ARASUL_ZUGANG=${ZUGANG}
+ARASUL_BIND_ADRESSE=$(zugang_bindung "$ZUGANG" "${ARASUL_PRIVATE_ADRESSE:-}")
+ARASUL_PRIVATE_ADRESSE=${ARASUL_PRIVATE_ADRESSE:-}
+# 1 auf einem Rechner ohne IPv6
+DOCKER_PROXY_DISABLE_IPV6=$(rechner_ohne_ipv6)
 
 # --- Tailscale (Remote-Zugriff) ---
 TAILSCALE_ENABLED=${TAILSCALE_ENABLED}

@@ -6,4 +6,6 @@ Wants=docker.service
 [Service]
 Type=oneshot
 ExecStart=/opt/arasul/scripts/system/docker-watchdog.sh
-TimeoutStartSec=30
+# Stellt er den Zugang um (J69), stellt er auch ein Zertifikat aus; das dauert
+# auf einem kleinen Server laenger als eine halbe Minute.
+TimeoutStartSec=180

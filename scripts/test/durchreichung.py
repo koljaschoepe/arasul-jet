@@ -46,7 +46,6 @@ LESE_ZUGRIFF = re.compile(r"process\.env\.([A-Z][A-Z_0-9]+)")
 # schreiben, die ohnehin faellig ist.
 ERLAUBTE_LUECKE = {
     "ADMIN_EMAIL",
-    "ALLOWED_ORIGINS",
     "FLOWS_DIR",
     "FORCE_HTTPS",
     "FORCE_SECURE_COOKIES",

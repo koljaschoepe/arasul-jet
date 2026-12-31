@@ -4,7 +4,13 @@ set -euo pipefail
 # ARASUL Firewall Setup Script
 # Configures UFW for production deployment on Jetson AGX Orin
 #
-# Usage: sudo ./setup-firewall.sh [--ssh-port PORT] [--non-interactive]
+# Usage: sudo ./setup-firewall.sh [--ssh-port PORT] [--non-interactive] [--privat ADRESSE]
+#
+# --privat (J69): ein Server im Internet, der nur ueber ein privates Netz
+# erreichbar ist. 80, 443, 8443 und mDNS bleiben dann fuer das Internet zu;
+# offen sind SSH, die Schnittstellen des privaten Netzes und der Port, auf dem
+# WireGuard selbst hoert. Die eigentliche Grenze ist die Bindung der Ports
+# (scripts/lib/zugang.sh), denn Docker leitet an ufw vorbei.
 #
 # Default allowed ports:
 #   - 80/tcp   (HTTP via Traefik)
@@ -16,12 +22,17 @@ set -euo pipefail
 
 SSH_PORT="2222"
 NON_INTERACTIVE=false
+PRIVAT=""
 
 # Parse options
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --ssh-port)
             SSH_PORT="$2"
+            shift 2
+            ;;
+        --privat)
+            PRIVAT="${2:?--privat braucht eine Adresse}"
             shift 2
             ;;
         --non-interactive)
@@ -44,8 +55,12 @@ echo "=================================================="
 echo "  ARASUL Firewall Setup (UFW)"
 echo "=================================================="
 echo "  SSH Port:  $SSH_PORT"
-echo "  HTTP:      80"
-echo "  HTTPS:     443"
+if [ -n "$PRIVAT" ]; then
+    echo "  HTTP(S):   nur im privaten Netz"
+else
+    echo "  HTTP:      80"
+    echo "  HTTPS:     443"
+fi
 echo "=================================================="
 echo ""
 
@@ -73,6 +88,25 @@ echo "[4/6] Configuring allowed ports..."
 echo "  Allowing SSH on port $SSH_PORT (rate-limited)..."
 ufw limit "$SSH_PORT/tcp" comment "SSH (rate-limited)"
 
+if [ -n "$PRIVAT" ]; then
+# Das private Netz: seine Schnittstellen ganz, und der Port von WireGuard, sonst
+# schnitte `deny incoming` genau den Weg ab, ueber den Arasul erreichbar ist.
+echo "  Privates Netz (${PRIVAT})..."
+if [ "$PRIVAT" != "127.0.0.1" ]; then
+    ufw allow to "$PRIVAT" port 80,443,8443 proto tcp comment "Arasul im privaten Netz"
+fi
+for schnitt in $(ip -o link show type wireguard 2>/dev/null | awk -F': ' '{ sub(/@.*/, "", $2); print $2 }') \
+    $(ip -o link show 2>/dev/null | awk -F': ' '$2 ~ /^zt/ { print $2 }'); do
+    ufw allow in on "$schnitt" comment "Privates Netz ${schnitt}"
+    if command -v wg >/dev/null 2>&1; then
+        wg_port="$(wg show "$schnitt" listen-port 2>/dev/null || true)"
+        case "$wg_port" in
+            ''|0|*[!0-9]*) ;;
+            *) ufw allow "${wg_port}/udp" comment "WireGuard ${schnitt}" ;;
+        esac
+    fi
+done
+else
 # HTTP/HTTPS for Traefik
 echo "  Allowing HTTP (80)..."
 ufw allow 80/tcp comment "HTTP via Traefik"
@@ -86,6 +120,7 @@ ufw allow 443/tcp comment "HTTPS via Traefik"
 # Fernzugriff des Betriebs: `deny incoming` gilt auch fuer tailscale0.
 echo "  Allowing mDNS (5353/udp, arasul.local)..."
 ufw allow 5353/udp comment "mDNS arasul.local"
+fi
 if ip link show tailscale0 >/dev/null 2>&1; then
     echo "  Allowing Tailscale interface (tailscale0)..."
     ufw allow in on tailscale0 comment "Tailscale Fernzugriff"
@@ -149,8 +184,12 @@ echo "=================================================="
 echo ""
 echo "  Allowed ports:"
 echo "    - $SSH_PORT/tcp  (SSH, rate-limited)"
-echo "    - 80/tcp         (HTTP)"
-echo "    - 443/tcp        (HTTPS)"
+if [ -n "$PRIVAT" ]; then
+    echo "    - 80, 443, 8443  (nur im privaten Netz)"
+else
+    echo "    - 80/tcp         (HTTP)"
+    echo "    - 443/tcp        (HTTPS)"
+fi
 echo "    - 172.30.0.0/24  (Docker internal)"
 echo ""
 echo "  Blocked services (internal only):"

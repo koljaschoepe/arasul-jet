@@ -43,7 +43,8 @@ services:
     volumes:
       - arasul-postgres:/var/lib/postgresql/data
       - ../services/postgres/init:/docker-entrypoint-initdb.d
-      - ../config/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      # Kleine Server ohne lokale KI nehmen `postgresql.klein.conf` (J69).
+      - ${POSTGRES_KONFIG:-../config/postgres/postgresql.conf}:/etc/postgresql/postgresql.conf:ro
       - ../config/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
       - ../services/postgres/entrypoint-wal.sh:/usr/local/bin/entrypoint-wal.sh:ro
       - arasul-wal:/backups/wal
@@ -58,7 +59,7 @@ services:
       resources:
         limits:
           memory: ${RAM_LIMIT_POSTGRES:-4G}
-          cpus: '4.0'
+          cpus: '${CPU_LIMIT_POSTGRES:-4.0}'
           pids: 200
     logging: *default-logging
 
@@ -93,6 +94,9 @@ services:
       NODES: 0
       PLUGINS: 0
       SERVICES: 0
+      # 1 auf einem Rechner ohne IPv6: der Proxy hoert sonst auf `[::]` und
+      # startet dort nicht (J69, scripts/lib/zugang.sh).
+      DISABLE_IPV6: ${DOCKER_PROXY_DISABLE_IPV6:-0}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     tmpfs:
@@ -133,8 +137,15 @@ services:
     command:
       - '--configFile=/etc/traefik/traefik.yml'
     ports:
-      - '${HTTP_PORT:-80}:80'
-      - '${HTTPS_PORT:-443}:443'
+      # `host_ip` (J69): leer heisst alle Adressen, wie auf jedem Geraet von
+      # frueher. Auf einem Server im Internet schreibt die Installation hier die
+      # Adresse des privaten Netzes hinein (scripts/lib/zugang.sh).
+      - target: 80
+        published: '${HTTP_PORT:-80}'
+        host_ip: '${ARASUL_BIND_ADRESSE:-}'
+      - target: 443
+        published: '${HTTPS_PORT:-443}'
+        host_ip: '${ARASUL_BIND_ADRESSE:-}'
       # Der Firmenordner (J33, 22.09.2026) auf seinem eigenen Einstiegspunkt.
       # Der Port steht IM Container fest (`config/traefik/traefik.yml` ist
       # statische Konfiguration und kennt keine Variablen), draussen ist er
@@ -143,7 +154,9 @@ services:
       # Orin gemessen): der Router steht, der Dienst dahinter nicht. Das ist
       # die ehrliche Auskunft und kein Mangel; wer 8443 dicht haben will, hat
       # dafuer die Firewall des Hauses.
-      - '${FIRMENORDNER_PORT:-8443}:8443'
+      - target: 8443
+        published: '${FIRMENORDNER_PORT:-8443}'
+        host_ip: '${ARASUL_BIND_ADRESSE:-}'
       - '127.0.0.1:${TRAEFIK_DASHBOARD_PORT:-8080}:8080'
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
