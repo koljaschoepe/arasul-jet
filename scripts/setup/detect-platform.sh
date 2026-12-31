@@ -993,6 +993,12 @@ generate_env_config() {
     local profile=$(get_device_profile)
     local output_file="${PROJECT_ROOT}/.env.jetson"
 
+    # Die Wahl steht schon in der .env: ohne lokale KI gelten die Grenzen des
+    # Servers, nicht die eines Geraets mit Modellen.
+    if grep -q '^ARASUL_LOKALE_KI=nein' "${PROJECT_ROOT}/.env" 2>/dev/null; then
+        profile="$(profil_ohne_ki "$profile")"
+    fi
+
     echo -e "${YELLOW}Generating configuration for profile: ${profile}${NC}"
 
     # Generate config

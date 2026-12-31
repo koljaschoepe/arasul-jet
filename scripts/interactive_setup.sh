@@ -383,7 +383,7 @@ main() {
     detect_hardware
 
     echo -e "  Erkannt: ${GREEN}${DEVICE_MODEL}${NC}"
-    echo -e "  RAM:     ${DEVICE_RAM} GB | CPU: ${DEVICE_CORES} Kerne | CUDA: ${DEVICE_CUDA}"
+    echo -e "  RAM:     $((($(ram_mb_gesamt) + 512) / 1024)) GB | CPU: ${DEVICE_CORES} Kerne | CUDA: ${DEVICE_CUDA}"
     echo -e "  Profil:  ${GREEN}${DEVICE_PROFILE}${NC}"
     echo -e "  Modell:  ${DEFAULT_LLM_MODEL} (empfohlen)"
     echo ""
@@ -838,8 +838,12 @@ ENVEOF
     echo -e "${BOLD}══════════════════════════════════════════════════════${NC}"
     echo -e "  ${GREEN}Setup abgeschlossen!${NC}"
     echo ""
-    echo -e "  Dashboard erreichbar unter: ${GREEN}https://${SETUP_HOSTNAME}.local${NC}"
-    echo -e "  ${DIM}(unterwegs zusaetzlich via Tailscale-Name, siehe Fernzugriff-Tab)${NC}"
+    if [ "$ZUGANG" = privat ]; then
+        echo -e "  Erreichbar nur ueber ein privates Netz, die Adresse zeigt: ${GREEN}./arasul zugang${NC}"
+    else
+        echo -e "  Dashboard erreichbar unter: ${GREEN}https://${SETUP_HOSTNAME}.local${NC}"
+        echo -e "  ${DIM}(unterwegs zusaetzlich via Tailscale-Name, siehe Fernzugriff-Tab)${NC}"
+    fi
     echo ""
     echo -e "  Naechster Schritt:"
     echo -e "    ${BOLD}./arasul bootstrap${NC}"

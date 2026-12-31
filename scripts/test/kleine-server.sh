@@ -252,6 +252,17 @@ gleich "2 Kerne: niemand verlangt mehr" 'CPU_LIMIT_POSTGRES=2 CPU_LIMIT_DASHBOAR
 gleich "kein Modell" '' "$(grenzen 3900 | grep MODEL || true)"
 gleich "das Compose verlangt sonst fest hoechstens 2 Kerne" '' \
   "$(grep -hE "^ *cpus: *'?[0-9.]+'?" "$WURZEL"/compose/*.yaml | tr -dc '0-9.\n' | awk '$1 > 2' || true)"
+# Der Bootstrap wendet das Profil der HARDWARE an; ohne lokale KI muss daraus das
+# des Servers werden. In der VM blieb sonst Postgres bei vier Kernen.
+P="$TMP/profil"; mkdir -p "$P/scripts/setup" "$P/config"; cp "$WURZEL/scripts/setup/detect-platform.sh" "$P/scripts/setup/"
+cp -R "$WURZEL/config/platforms" "$WURZEL/config/modelle" "$P/config/"
+angewendet() { # <ja|nein> -> JETSON_PROFILE der erzeugten Datei
+  printf 'ARASUL_LOKALE_KI=%s\n' "$1" > "$P/.env"
+  (export ARASUL_RAM_MB=3900; source "$P/scripts/setup/detect-platform.sh"; get_device_profile() { echo server_generic; }
+    generate_env_config >/dev/null 2>&1; sed -n 's/^JETSON_PROFILE=//p' "$P/.env.jetson")
+}
+gleich "Bootstrap ohne lokale KI: Profil des Servers" server_ohne_ki "$(angewendet nein)"
+gleich "Bootstrap mit lokaler KI: unveraendert" nein "$(ja grep -q ohne_ki <<<"$(angewendet ja)")"
 # Kommentare duerfen verschieden sein, Werte nur diese vier.
 werte() { grep -vE '^[[:space:]]*(#|$)' "$1"; }
 gleich "postgresql.klein.conf weicht nur in vier Werten ab" 'effective_cache_size maintenance_work_mem shared_buffers work_mem ' \
