@@ -58,6 +58,7 @@ const appStore = require('../../services/app/appStore');
 const appContainer = require('../../services/app/appContainer');
 const liveSchalten = require('../../services/app/liveSchalten');
 const appKontrakt = require('../../services/app/appKontrakt');
+const betriebsart = require('../../services/llm/betriebsart');
 const fassungsdienst = require('../../services/betrieb/fassungsdienst');
 const { UpdateFassungBody } = require('../../schemas/admin-update');
 const { logSecurityEvent } = require('../../utils/auditLog');
@@ -116,8 +117,12 @@ const paketUpload = multer({
 router.get(
   '/contract',
   requireApiKey,
-  asyncHandler((req, res) => {
-    res.json({ data: appKontrakt.kontrakt(), timestamp: new Date().toISOString() });
+  asyncHandler(async (req, res) => {
+    // `ki.stand` kommt hier dazu und nicht in `kontrakt()`: der Vertrag ist auf
+    // jedem Geraet derselbe, die Betriebsart nicht (J68).
+    const vertrag = appKontrakt.kontrakt();
+    vertrag.ki = { ...vertrag.ki, stand: await betriebsart.lage() };
+    res.json({ data: vertrag, timestamp: new Date().toISOString() });
   })
 );
 

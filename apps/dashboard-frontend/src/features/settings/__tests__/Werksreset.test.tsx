@@ -22,6 +22,12 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ logout, user: { username: 'inhaber' }, isAuthenticated: true }),
 }));
 
+// Mit lokaler KI; ohne sie prüft der letzte Test.
+let lokal = true;
+vi.mock('../kizugang/useKiZugang', () => ({
+  useKiLage: () => ({ laedt: false, lokal, zugang: null }),
+}));
+
 vi.mock('@/contexts/ToastContext', () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }),
 }));
@@ -41,6 +47,7 @@ const VORSCHAU = {
 };
 
 beforeEach(() => {
+  lokal = true;
   get.mockReset();
   post.mockReset();
   logout.mockReset();
@@ -178,4 +185,13 @@ test('meldet nach dem Auslieferungszustand ab, nach Inhalten nicht', async () =>
   vi.advanceTimersByTime(7000);
   expect(logout).toHaveBeenCalled();
   vi.useRealTimers();
+});
+
+test('ohne lokale KI fragt der Reset nicht nach Modellen', () => {
+  const { unmount } = render(<Werksreset />);
+  expect(screen.getAllByText(/Modelle/i).length).toBeGreaterThan(0);
+  unmount();
+  lokal = false;
+  render(<Werksreset />);
+  expect(screen.queryByRole('checkbox', { name: /Modelle/i })).not.toBeInTheDocument();
 });

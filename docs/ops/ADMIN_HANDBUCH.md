@@ -26,7 +26,8 @@ Unternehmen mit dem Ara-Kit und rollt sie auf das Gerät; Mitarbeiter melden
 sich mit E-Mail und Passwort an und sehen die Apps, die ein Admin ihnen
 freigegeben hat. Das Gerät bietet:
 
-- **Lokale KI:** Sprachmodelle laufen auf dem Gerät, keine Cloud erforderlich
+- **Lokale KI:** Sprachmodelle laufen auf dem Gerät, keine Cloud erforderlich; auf
+  einem Server ohne Grafikkarte rechnet stattdessen ein Anbieter, den Sie eintragen
 - **Flows:** Agentenflows mit Werkzeugen und nachvollziehbaren Läufen, Teil
   einer App, gestartet über die API
 - **Automatische Sicherung:** Tägliche Backups aller Daten
@@ -241,6 +242,7 @@ Bereichen:
 | **Läufe**        | Was auf dem Gerät gelaufen ist, über alle Apps, mit Filtern; jeder Lauf hat eine Adresse                    |
 | **Firmenordner** | Ordnerbaum, Rechte je Person, Platz und Papierkorb je Ordner                                                |
 | **Modelle**      | Modelle am Gerät, hinzufügen und entfernen                                                                  |
+| **KI-Zugang**    | Statt „Modelle" auf einem Gerät ohne lokale KI: der Anbieter, bei dem Apps und Flows rechnen                |
 | **System**       | Ein Satz zum Zustand, drei Zahlen, Dienste und Selbstheilung (Abschnitt 2)                                  |
 | **Daten**        | Sicherung, DSGVO-Auskunft und Export je Person, abgesetzt Person löschen und Werksreset                     |
 | **Gerät**        | Unternehmen, Aktualisierung, Lizenz, Fernzugriff, „Über Arasul“                                             |
@@ -895,16 +897,31 @@ gegebenenfalls einen Schlüssel.
 
 Der Schlüssel wird verschlüsselt abgelegt und danach nie wieder angezeigt;
 sichtbar bleiben nur seine letzten vier Zeichen. Wollen Sie nur den Modellnamen
-ändern, lassen Sie das Schlüsselfeld leer, der hinterlegte bleibt stehen.
+ändern, lassen Sie das Schlüsselfeld leer, der hinterlegte bleibt stehen. Zeigt
+die Adresse auf einen anderen Server, tragen Sie den Schlüssel dafür neu ein.
 
 ### Ein Gerät ohne lokale KI: der KI-Zugang
 
 Wurde Arasul ohne lokale KI installiert, brauchen Apps mit KI-Funktionen einen
-Anbieter draußen. Sie tragen ihn einmal für das ganze Gerät ein: Name, Adresse
-(OpenAI-kompatibel), Schlüssel, ein Modell für Text und eines für Bilder. Bis es
-dafür eine Ansicht gibt, geht das über die Schnittstelle `/api/ki-zugang`
-([API-Referenz](../api/API_REFERENCE.md)). Fehlt der Zugang, sagt die App: „Kein
-KI-Modell eingerichtet."
+Anbieter draußen. Sie tragen ihn einmal für das ganze Gerät ein, unter
+**Verwaltung → KI-Zugang** (dort, wo sonst „Modelle" steht):
+
+1. **Name des Anbieters:** frei gewählt, er steht später in Läufen und Meldungen.
+2. **Adresse:** die OpenAI-kompatible Adresse aus der Anleitung des Anbieters,
+   meist mit `/v1` am Ende.
+3. **Schlüssel:** der API-Schlüssel aus Ihrem Konto dort. Er wird verschlüsselt
+   abgelegt; sichtbar bleiben nur die letzten vier Zeichen. Zeigt die Adresse
+   später auf einen anderen Server, tragen Sie den Schlüssel neu ein.
+4. **Modell für Text**, und wenn Apps Fotos oder Scans ansehen, das **Modell für
+   Bilder**, beide genau so geschrieben wie beim Anbieter.
+
+**Speichern und prüfen** stellt jedem Modell eine kurze Frage und zeigt, ob es
+antwortet; wenn nicht, steht dort der Grund. **Verbindung prüfen** wiederholt das
+jederzeit. Oben auf der Seite steht immer, an wen Inhalte gehen.
+
+Fehlt der Zugang, laufen Apps weiter, ihre KI-Schritte sagen: „Kein KI-Modell
+eingerichtet." Die betroffenen Apps nennt der Hinweis auf der Startseite. Die Suche
+nach ähnlichen Inhalten (Einbettungen) geht nur mit lokaler KI.
 
 > **Was die Apps an das Modell geben, verlässt dann das Haus,** auch Texte aus
 > Belegen und Bilder. Klären Sie vorher den Vertrag zur Auftragsverarbeitung mit

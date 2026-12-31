@@ -150,6 +150,25 @@ describe('OpenAI-compatible routes', () => {
       expect(typeof first.created).toBe('number');
     });
 
+    test('nennt ohne lokale KI die Modelle des KI-Zugangs (J68)', async () => {
+      const profile = process.env.COMPOSE_PROFILES;
+      process.env.COMPOSE_PROFILES = '';
+      db.query.mockResolvedValue({
+        rows: [{ name: 'Probe', modell_text: 'text-1', modell_bild: 'bild-1' }],
+      });
+      const res = await request(app).get('/v1/models').set('X-API-Key', 'aras_valid_key');
+      if (profile === undefined) {
+        delete process.env.COMPOSE_PROFILES;
+      } else {
+        process.env.COMPOSE_PROFILES = profile;
+      }
+      expect(res.body.data.map(m => [m.id, m.owned_by])).toEqual([
+        ['text-1', 'Probe'],
+        ['bild-1', 'Probe'],
+      ]);
+      expect(modelService.getInstalledModels).not.toHaveBeenCalled();
+    });
+
     test('accepts Authorization: Bearer header (OpenAI SDK style)', async () => {
       modelService.getInstalledModels.mockResolvedValueOnce([]);
       const res = await request(app)
@@ -170,7 +189,13 @@ describe('OpenAI-compatible routes', () => {
 
     test('returns OpenAI-format embeddings with usage', async () => {
       mockAxiosPost.mockResolvedValueOnce({
-        data: { vectors: [[0.1, 0.2], [0.3, 0.4]], dimension: 2 },
+        data: {
+          vectors: [
+            [0.1, 0.2],
+            [0.3, 0.4],
+          ],
+          dimension: 2,
+        },
       });
 
       const res = await request(app)

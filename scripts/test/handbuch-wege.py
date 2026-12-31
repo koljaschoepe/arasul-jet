@@ -39,6 +39,10 @@ from pathlib import Path
 HANDBUCH = 'docs/ops/ADMIN_HANDBUCH.md'
 ANSICHTEN = 'scripts/test/ansichten.mjs'
 
+# Bereiche, die nur ein Gerät ohne lokale KI hat. In `ansichten.mjs` stehen sie
+# nicht: danach laufen die Bilderreihen am Gerät, und dort gibt es sie nicht.
+OHNE_LOKALE_KI = ['KI-Zugang']
+
 EINSTELLUNGEN = ('Profil', 'Passwort', 'Angemeldete Rechner', 'Erscheinungsbild')
 
 # Abschnitte, die der Pfeil unter einem Bereich nennen darf. Fehlt ein Bereich
@@ -59,7 +63,7 @@ def bereiche(wurzel: Path) -> list[str]:
     namen = re.findall(r"'Verwaltung · ([^']+)'", quelle)
     if not namen:
         sys.exit(f'{ANSICHTEN}: keine Verwaltungsansichten gefunden')
-    return namen
+    return namen + OHNE_LOKALE_KI
 
 
 def beginnt_mit(text: str, name: str) -> bool:

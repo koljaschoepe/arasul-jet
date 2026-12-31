@@ -19,7 +19,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Settings from '../Settings';
-import { SETTINGS_SECTIONS } from '../sections';
+import { bereicheFuer } from '../sections';
 import { useWorkspaceStore, type Ansicht } from '@/stores/workspaceStore';
 
 let schmal = false;
@@ -49,6 +49,15 @@ vi.mock('../../../contexts/ToastContext', () => ({
     clear: vi.fn(),
   }),
   ToastProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+// Die Betriebsart der KI (J68): sie entscheidet zwischen „Modelle" und „KI-Zugang".
+let lokal = true;
+vi.mock('../kizugang/useKiZugang', () => ({
+  useKiLage: () => ({ laedt: false, lokal, zugang: null }),
+}));
+vi.mock('../KiZugangSettings', () => ({
+  KiZugangSettings: () => React.createElement('div', { 'data-testid': 'ki-zugang-seite' }),
 }));
 
 // Das Kennzeichen Entwickler blendet „Rückmeldungen" ein (J42, M7).
@@ -103,6 +112,7 @@ describe('Verwaltung', () => {
   beforeEach(() => {
     schmal = false;
     entwickler = false;
+    lokal = true;
   });
 
   afterEach(() => {
@@ -120,7 +130,7 @@ describe('Verwaltung', () => {
       entwickler = true;
       zeige();
       const leiste = screen.getByTestId('verwaltung-bereiche');
-      for (const section of SETTINGS_SECTIONS) {
+      for (const section of bereicheFuer(true)) {
         expect(screen.getByTestId(`verwaltung-${section.id}`)).toBeInTheDocument();
       }
       expect(leiste).toHaveTextContent('Modelle');
@@ -221,6 +231,24 @@ describe('Verwaltung', () => {
       zeige({ bereich: 'modelle' });
       expect(screen.getByTestId('modelle-slot')).toBeInTheDocument();
     });
+
+    test('mit lokaler KI gibt es den KI-Zugang nicht, seine Adresse führt zu den Modellen', () => {
+      zeige({ bereich: 'ki-zugang' });
+      expect(screen.queryByTestId('verwaltung-ki-zugang')).not.toBeInTheDocument();
+      expect(screen.getByTestId('modelle-slot')).toBeInTheDocument();
+    });
+
+    test.each(['modelle', 'ki', 'ki-zugang'])(
+      'ohne lokale KI steht der KI-Zugang an der Stelle der Modelle, auch für %s',
+      bereich => {
+        lokal = false;
+        zeige({ bereich });
+        expect(screen.queryByTestId('verwaltung-modelle')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('modelle-slot')).not.toBeInTheDocument();
+        expect(screen.getByTestId('ki-zugang-seite')).toBeInTheDocument();
+        expect(screen.getByTestId('verwaltung-ki-zugang')).toHaveAttribute('aria-current', 'page');
+      }
+    );
 
     test('unter 900 px öffnet ein Knopf über dem Bereich die Leiste', () => {
       schmal = true;

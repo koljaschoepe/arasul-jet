@@ -165,7 +165,7 @@ abschnitt "4. App einspielen, Flow gegen eine feste OpenAI-Antwort"
 cp -R "$PROBE_APP" "$ARBEIT/paket"
 node scripts/test/nachweis-stempeln.mjs "$ARBEIT/paket"
 tar czf "$ARBEIT/paket.tgz" -C "$ARBEIT/paket" .
-ruf POST /api/v1/external/api-keys '{"name":"Abnahme ohne KI","allowed_endpoints":["app:deploy","flow:run","llm:chat","document:extract"]}'
+ruf POST /api/v1/external/api-keys '{"name":"Abnahme ohne KI","allowed_endpoints":["app:deploy","flow:run","llm:chat","llm:status","document:extract"]}'
 SCHLUESSEL="$(rumpf | feld api_key)"
 CODE="$(curl -sk -o "$ARBEIT/rumpf" -w '%{http_code}' --max-time 600 -H "x-api-key: $SCHLUESSEL" \
   -F "paket=@$ARBEIT/paket.tgz" "$BASIS/api/v1/external/apps")"
@@ -223,6 +223,19 @@ app_ruf() { # <pfad> [curl-Angaben...]: mit dem API-Schluessel, setzt $CODE
   CODE="$(curl -sk -o "$ARBEIT/rumpf" -w '%{http_code}' --max-time 300 \
     -H "x-api-key: $SCHLUESSEL" "$@" "$BASIS/api/v1/external/$pfad")"
 }
+betriebsart() { # <Beschriftung> <Art> <Text> <Bild> <Modelle>: Kontrakt und beide Modelllisten (J68)
+  app_ruf contract
+  pruefe "$1: der Kontrakt sagt $2" \
+    "$(ja [ "$(rumpf | feld data.ki.stand.betriebsart) $(rumpf | feld data.ki.stand.text) $(rumpf | feld data.ki.stand.bild) $(rumpf | feld data.ki.stand.einbettung)" = "$2 $3 $4 false" ])" \
+    "$(rumpf | feld data.ki.stand)"
+  app_ruf models
+  pruefe "  models nennt: ${5:-nichts}" \
+    "$(ja [ "$(rumpf | python3 -c 'import json,sys; print(" ".join(m["id"] for m in json.load(sys.stdin)["models"]))' 2>&1)" = "$5" ])" \
+    "HTTP $CODE $(rumpf | feld default_model)"
+  CODE="$(curl -sk -o "$ARBEIT/rumpf" -w '%{http_code}' --max-time 30 -H "x-api-key: $SCHLUESSEL" "$BASIS/v1/models")"
+  pruefe "  v1/models ebenso" \
+    "$(ja [ "$(rumpf | python3 -c 'import json,sys; print(" ".join(m["id"] for m in json.load(sys.stdin)["data"]))' 2>&1)" = "$5" ])" "HTTP $CODE"
+}
 belegfoto() {
   app_ruf document/extract-structured -F "file=@$ARBEIT/beleg.png;type=image/png" \
     --form-string 'schema={"type":"object","properties":{"betrag":{"type":"string"}}}' \
@@ -242,6 +255,7 @@ print(json.dumps({"prompt": "Was ist zu sehen? <<<Bilder: #BILDER#>>>", "images"
   "$ARBEIT/beleg.png" > "$ARBEIT/bildfrage.json"
 
 echo "-- ohne Zugang: ein Satz, kein Fehlercode"
+betriebsart "ohne Zugang" ohne false false ""
 app_ruf llm/chat -H 'content-type: application/json' -d '{"prompt":"Hallo"}'
 satz_statt_technik "llm/chat sagt, was fehlt"
 belegfoto
@@ -265,6 +279,7 @@ pruefe "in der Datenbank liegt er verschluesselt" "$(ja [ "$zeile" = 1 ])" "$zei
 ruf POST /api/ki-zugang/pruefen
 pruefe "Verbindung pruefen: beide Modelle antworten" "$(ja [ "$(rumpf | feld data.ok)" = true ])" "$(rumpf | feld data.geprueft)"
 
+betriebsart "mit Zugang" extern true true "fest fest-bild"
 app_ruf llm/chat -H 'content-type: application/json' -d "@$ARBEIT/bildfrage.json"
 pruefe "llm/chat mit Bild: das Bild kommt beim Modell an" \
   "$(ja [ "$(rumpf | feld response)" = 'Bilder: 1' ])" "HTTP $CODE $(rumpf | feld model): $(rumpf | feld response)"
@@ -282,9 +297,16 @@ pruefe "der Schluessel steht in keinem Protokoll" "$([ "$(ja grep -q "$GEHEIM" "
 
 # --- 4c. Die Einstellung an einem Flow gilt vor dem Zugang ----------------------------
 abschnitt "4c. Ein Flow mit eigenem externen Modell"
-ruf PUT "/api/apps/$APP/flows/texte/modell" \
-  "{\"extern\":{\"anbieter\":\"Probe\",\"modell\":\"fest\",\"basis_url\":\"http://arasul-app-$APP-live:8080/v1\"}}"
+flow_modell() { # <Server> [Schluesselteil]
+  ruf PUT "/api/apps/$APP/flows/texte/modell" \
+    "{\"extern\":{\"anbieter\":\"Probe\",\"modell\":\"fest\",\"basis_url\":\"http://$1:8080/v1\"${2:-}}}"
+}
+flow_modell "arasul-app-$APP-live" ',"schluessel":"sk-probe-flow-1234"'
 pruefe "Flow auf das externe Modell gestellt" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"
+flow_modell anderer-server.example
+pruefe "ein anderer Server verlangt eine Angabe zum Schluessel" "$(ja [ "$CODE" = 400 ])" "HTTP $CODE $(rumpf | feld error.message)"
+flow_modell "arasul-app-$APP-live"
+pruefe "derselbe Server nicht" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"
 STATUS=''
 flow_laeuft && ok=ja || ok=nein
 pruefe "der Flow laeuft durch, ohne Modell am Geraet" "$ok" "$STATUS"

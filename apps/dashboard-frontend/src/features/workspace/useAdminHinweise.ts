@@ -14,6 +14,7 @@ import { useApi } from '@/hooks/useApi';
 import { useSicherungStatus, type SicherungStatus } from '@/features/system/sicherung/useSicherung';
 import { useAlleApps, type AppZeile } from '@/features/settings/personen/useAppFreigaben';
 import { useLizenz, type LizenzInfo } from '@/features/settings/geraet/useLizenz';
+import { useModellHinweise, type ModellHinweis } from '@/features/settings/apps/useAppVerwaltung';
 import { NACHT_KEY, nachtSatz, type NachtStand } from '@/features/settings/geraet/nachtUpdate';
 
 export interface Hinweis {
@@ -93,21 +94,26 @@ export function appHinweise(apps: AppZeile[] | undefined): Hinweis[] {
   return aus;
 }
 
-/** Ein Schritt, dessen Modell fehlt oder dessen Wahl nicht mehr passt (`GET /api/apps/modell-hinweise`). */
-export interface ModellHinweis {
-  app_id: string;
-  app_name: string;
-  flow: string;
-  schritt: string;
-  text: string;
-}
-
 export function modellHinweise(liste: ModellHinweis[] | undefined): Hinweis[] {
-  return (liste ?? []).map(h => ({
-    art: 'modell-fehlt',
-    text: `${h.app_name}: ${h.text}`,
-    ziel: { bereich: 'apps', abschnitt: h.app_id },
-  }));
+  const aus: Hinweis[] = [];
+  // Fehlt der KI-Zugang, ist das EIN Handgriff, egal wie viele Apps warten.
+  const amZugang = (liste ?? []).filter(h => h.bereich === 'ki-zugang');
+  if (amZugang[0]) {
+    aus.push({
+      art: 'modell-fehlt',
+      text: `${amZugang[0].text} Betroffen: ${amZugang.map(h => h.app_name).join(', ')}.`,
+      ziel: { bereich: 'ki-zugang' },
+    });
+  }
+  for (const h of liste ?? []) {
+    if (h.bereich) continue;
+    aus.push({
+      art: 'modell-fehlt',
+      text: `${h.app_name}: ${h.text}`,
+      ziel: { bereich: 'apps', abschnitt: h.app_id },
+    });
+  }
+  return aus;
 }
 
 export function lizenzHinweis(l: LizenzInfo | undefined): Hinweis | null {
@@ -170,14 +176,7 @@ export function useAdminHinweise(): Hinweis[] {
   const sicherung = useSicherungStatus();
   const apps = useAlleApps();
   const lizenz = useLizenz();
-  const modelle = useQuery({
-    queryKey: ['apps', 'modell-hinweise'],
-    queryFn: () =>
-      api.get<{ data: ModellHinweis[] }>('/apps/modell-hinweise', { showError: false }),
-    select: a => a.data,
-    staleTime: 30_000,
-    retry: false,
-  });
+  const modelle = useModellHinweise();
   const fassung = useQuery({
     queryKey: ['update', 'fassung'],
     queryFn: () =>

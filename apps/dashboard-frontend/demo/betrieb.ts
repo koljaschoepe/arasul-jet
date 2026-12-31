@@ -182,6 +182,11 @@ export function betriebApi(a: Anfrage, z: DemoZustand, sprache: Sprache): Antwor
           })),
         },
       };
+    case '/api/ki-zugang':
+      return {
+        status: 200,
+        json: { data: { zugang: null, lokale_ki: true, wird_benutzt: false } },
+      };
     case '/api/models/verwaltung':
       return {
         status: 200,

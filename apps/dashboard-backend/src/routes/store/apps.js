@@ -84,7 +84,8 @@ router.get(
 );
 
 /**
- * GET /api/apps/modell-hinweise -- Schritte, deren Modell am Geraet fehlt oder
+ * GET /api/apps/modell-hinweise -- ohne lokale KI die Apps, denen ein Modell
+ * fehlt (J68), sonst Schritte, deren Modell am Geraet fehlt oder
  * deren Wahl nicht mehr passt, ueber alle Apps (M5, Modell je Schritt). Fuer die
  * Admin-Hinweise der Startseite; ist alles gut, ist die Liste leer.
  *
@@ -428,7 +429,7 @@ router.put(
           anbieter: extern.anbieter,
           modell: extern.modell,
           basisUrl: extern.basis_url,
-          schluessel: extern.schluessel ?? null,
+          schluessel: extern.schluessel,
           durch: req.user.id,
         })
       : await flowSettings.setzeModell({

@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  Cloud,
   Cpu,
   Database,
   FolderTree,
@@ -27,7 +28,15 @@ import type { ReactNode } from 'react';
  * Administrator ändert keine Prompts.
  */
 export type SettingsSectionId =
-  'benutzer' | 'apps' | 'laeufe' | 'firmenordner' | 'modelle' | 'system' | 'daten' | 'geraet';
+  | 'benutzer'
+  | 'apps'
+  | 'laeufe'
+  | 'firmenordner'
+  | 'modelle'
+  | 'ki-zugang'
+  | 'system'
+  | 'daten'
+  | 'geraet';
 
 export interface SettingsSection {
   id: SettingsSectionId;
@@ -38,9 +47,11 @@ export interface SettingsSection {
    * was der Administrator mit Menschen und Apps tut, und was das Gerät betrifft.
    */
   gruppe: 'Arbeit' | 'Betrieb';
+  /** Nur in dieser Betriebsart zu sehen (J68): mit oder ohne lokale KI. */
+  nurMit?: 'lokaler-ki' | 'externer-ki';
 }
 
-export const SETTINGS_SECTIONS: SettingsSection[] = [
+const SETTINGS_SECTIONS: SettingsSection[] = [
   // Menschen anlegen und Apps freigeben ist der Handgriff, den ein
   // Administrator am häufigsten tut (Phase D3), und die Zielform beginnt hier.
   { id: 'benutzer', label: 'Personen', icon: <Users />, gruppe: 'Arbeit' },
@@ -52,7 +63,15 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   // nur mit drei Stufen statt einem Haken.
   { id: 'firmenordner', label: 'Firmenordner', icon: <FolderTree />, gruppe: 'Arbeit' },
   // Welches Modell auf dem Gerät liegt, ist eine Frage an das Gerät.
-  { id: 'modelle', label: 'Modelle', icon: <Cpu />, gruppe: 'Betrieb' },
+  { id: 'modelle', label: 'Modelle', icon: <Cpu />, gruppe: 'Betrieb', nurMit: 'lokaler-ki' },
+  // Ohne lokale KI an derselben Stelle: bei wem das Gerät rechnet.
+  {
+    id: 'ki-zugang',
+    label: 'KI-Zugang',
+    icon: <Cloud />,
+    gruppe: 'Betrieb',
+    nurMit: 'externer-ki',
+  },
   // Ein Satz, drei Zahlen; Dienste und Selbstheilung aufgeklappt.
   { id: 'system', label: 'System', icon: <Server />, gruppe: 'Betrieb' },
   // Sicherung, Auskunft, abgesetzt Löschen und Werksreset.
@@ -60,6 +79,21 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   // Unternehmen, Aktualisierung, Lizenz, Fernzugriff, „Über Arasul".
   { id: 'geraet', label: 'Gerät', icon: <HardDrive />, gruppe: 'Betrieb' },
 ];
+
+/** Die Bereiche, die es auf diesem Gerät gibt. */
+export function bereicheFuer(lokaleKi: boolean): SettingsSection[] {
+  const andere = lokaleKi ? 'externer-ki' : 'lokaler-ki';
+  return SETTINGS_SECTIONS.filter(s => s.nurMit !== andere);
+}
+
+/**
+ * „Modelle" und „KI-Zugang" sind eine Stelle in zwei Betriebsarten: eine
+ * Adresse auf die eine führt auf die, die dieses Gerät hat.
+ */
+export function kiBereich(bereich: SettingsSectionId, lokaleKi: boolean): SettingsSectionId {
+  if (bereich !== 'modelle' && bereich !== 'ki-zugang') return bereich;
+  return lokaleKi ? 'modelle' : 'ki-zugang';
+}
 
 const SETTINGS_SECTION_IDS: SettingsSectionId[] = SETTINGS_SECTIONS.map(s => s.id);
 

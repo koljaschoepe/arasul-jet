@@ -37,6 +37,7 @@ const {
   AuftragParams,
 } = require('../../schemas/externalApi');
 const { bildmodellFuer } = require('../../services/llm/bildmodell');
+const betriebsart = require('../../services/llm/betriebsart');
 const flowRegistry = require('../../services/flows/flowRegistry');
 const appFlows = require('../../services/app/appFlows');
 const flowRunner = require('../../services/flows/flowRunner');
@@ -310,12 +311,11 @@ router.get(
   requireApiKey,
   requireEndpoint('llm:status'),
   asyncHandler(async (req, res) => {
-    const installed = await modelService.getInstalledModels();
-    const defaultModel = await modelService.getDefaultModel();
+    const { modelle, standard: defaultModel } = await betriebsart.modelle();
 
     res.json({
       success: true,
-      models: installed.map(m => ({
+      models: modelle.map(m => ({
         id: m.id,
         name: m.name,
         category: m.category,
@@ -325,6 +325,8 @@ router.get(
         is_default: m.id === defaultModel,
       })),
       default_model: defaultModel,
+      // Womit das Geraet rechnet, wie `ki.stand` im Kontrakt (J68).
+      ki: await betriebsart.lage(),
       timestamp: new Date().toISOString(),
     });
   })

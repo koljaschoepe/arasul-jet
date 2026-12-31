@@ -4,8 +4,9 @@ import { Bereichsrahmen } from '@/components/Bereichsrahmen';
 import { ComponentErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import {
-  SETTINGS_SECTIONS,
   bereichAusAdresse,
+  bereicheFuer,
+  kiBereich,
   resolveSystemSub,
   type SettingsSectionId,
 } from './sections';
@@ -15,6 +16,9 @@ import { LaeufeSettings } from './LaeufeSettings';
 import { FirmenordnerSettings } from './FirmenordnerSettings';
 import { DatenSettings } from './DatenSettings';
 import { GeraetSettings } from './GeraetSettings';
+import { KiZugangSettings } from './KiZugangSettings';
+import { useKiLage } from './kizugang/useKiZugang';
+import { SkeletonText } from '@/components/ui/Skeleton';
 import { SystemSettings } from '../system/SystemSettings';
 
 interface VerwaltungProps {
@@ -44,7 +48,9 @@ function Settings({ modelle }: VerwaltungProps) {
   const ansicht = useWorkspaceStore(s => s.ansicht);
   const oeffne = useWorkspaceStore(s => s.oeffne);
   // Alte Adressen (Datenschutz, System → Sicherung) landen im Bereich Daten.
-  const { bereich, abschnitt } = bereichAusAdresse(ansicht.bereich, ansicht.abschnitt);
+  const { bereich: gemeint, abschnitt } = bereichAusAdresse(ansicht.bereich, ansicht.abschnitt);
+  const ki = useKiLage();
+  const bereich = kiBereich(gemeint, ki.lokal);
   const waehle = (id: SettingsSectionId) => oeffne({ type: 'verwaltung', bereich: id });
 
   const renderContent = () => {
@@ -84,7 +90,18 @@ function Settings({ modelle }: VerwaltungProps) {
           </ComponentErrorBoundary>
         );
       case 'modelle':
-        return <ComponentErrorBoundary componentName="Modelle">{modelle}</ComponentErrorBoundary>;
+        // Erst wissen, ob es hier lokale KI gibt: sonst blitzt die falsche Seite auf.
+        return ki.laedt ? (
+          <SkeletonText lines={4} />
+        ) : (
+          <ComponentErrorBoundary componentName="Modelle">{modelle}</ComponentErrorBoundary>
+        );
+      case 'ki-zugang':
+        return (
+          <ComponentErrorBoundary componentName="KI-Zugang">
+            <KiZugangSettings />
+          </ComponentErrorBoundary>
+        );
       case 'daten':
         return (
           <ComponentErrorBoundary componentName="Daten">
@@ -116,14 +133,16 @@ function Settings({ modelle }: VerwaltungProps) {
 
   const gruppen: SeitenleistenGruppe[] = (['Arbeit', 'Betrieb'] as const).map(titel => ({
     titel,
-    eintraege: SETTINGS_SECTIONS.filter(s => s.gruppe === titel).map(section => ({
-      kennung: section.id,
-      name: section.label,
-      symbol: section.icon,
-      aktiv: bereich === section.id,
-      kennzeichen: `verwaltung-${section.id}`,
-      aufKlick: () => waehle(section.id),
-    })),
+    eintraege: bereicheFuer(ki.lokal)
+      .filter(s => s.gruppe === titel)
+      .map(section => ({
+        kennung: section.id,
+        name: section.label,
+        symbol: section.icon,
+        aktiv: bereich === section.id,
+        kennzeichen: `verwaltung-${section.id}`,
+        aufKlick: () => waehle(section.id),
+      })),
   }));
 
   return (

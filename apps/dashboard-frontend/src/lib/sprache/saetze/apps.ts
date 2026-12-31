@@ -173,4 +173,7 @@ export const SAETZE_APPS: Record<string, string> = {
   '{} für {} freigeben': 'Release {1} to {2}',
   'Zuletzt angemeldet: {}': 'Last signed in: {}',
   'Startpasswort für {}': 'Start password for {}',
+  '„{}“ rechnet mit dem KI-Zugang des Geräts.': '“{}” uses the device’s AI access.',
+  'Der Flow rechnet bei „{}“, wie alles auf diesem Gerät.':
+    'The flow uses “{}”, like everything on this device.',
 };

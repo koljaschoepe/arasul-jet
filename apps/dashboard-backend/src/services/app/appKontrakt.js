@@ -45,6 +45,7 @@ const appPaket = require('./appPaket');
 const appFlows = require('./appFlows');
 const appStandard = require('./appStandard');
 const originalDienst = require('../flows/original');
+const { BETRIEBSARTEN } = require('../llm/betriebsart');
 const { MIN_AUSGAENGE, MAX_AUSGAENGE } = require('../flows/ausgaenge');
 
 /**
@@ -401,7 +402,7 @@ const MANIFEST_REGELN = Object.freeze([
   'Die Kennung `test` ist vergeben: `/apps/<id>/test/` ist der Teststand jeder App.',
   '`id` und `version` müssen zum Ordner passen, in dem das Manifest liegt.',
   'Unbekannte Felder werden abgewiesen, nicht ignoriert.',
-  '`modelle` ist eine Forderung, keine Lieferung: das Gerät installiert kein Modell nach, es sagt beim Einspielen, welches fehlt.',
+  '`modelle` ist eine Forderung, keine Lieferung: das Gerät installiert kein Modell nach, es sagt beim Einspielen, welches fehlt. Es hält das Einspielen nie an. Ohne lokale KI rechnet die App mit dem KI-Zugang des Geräts (`ki`).',
   '`flows` ist umgekehrt eine LIEFERUNG (seit Kontrakt 2): das Paket bringt die Dateien mit, das Gerät registriert sie je App und Stand.',
   '`marken` nennt die Fassung des Designsystems, auf der die App steht (seit Kontrakt 4, freiwillig). Drei Zahlen heißen: die App trägt eine Kopie; das Gerät vergleicht sie mit seiner eigenen und meldet in der App-Verwaltung eine, die älter ist -- eine Kopie der Bibliothek veraltet lautlos. Nur die Hauptzahl (`"5"`, seit Kontrakt 9) heißt: die App lädt die Bibliothek zur Laufzeit vom Gerät, siehe `marken`.',
   '`agent` nennt die Routen, die diese App einem Agenten anbietet (seit Kontrakt 6, freiwillig). Eine Liste; je Eintrag `method`, `path`, `purpose`, `params` und `writes`, und nichts sonst.',
@@ -597,10 +598,25 @@ const AUSLESEN_REGELN = Object.freeze([
 const BILDER_REGELN = Object.freeze([
   '`POST llm/chat` nimmt `images`: eine Liste von Bildern als Base64, PNG oder JPEG. Der Vorsatz einer data:-URL (`data:image/png;base64,`) darf davorstehen, das Gerät schneidet ihn ab.',
   `Höchstens ${BILD_MAX_ANZAHL} Bilder je Aufruf, je Bild höchstens ${BILD_MAX_ZEICHEN} Zeichen Base64; der ganze Körper höchstens 10 MB.`,
-  'Ohne `model` nimmt das Gerät seine Bildvorgabe (in der Kurzliste `gemma4:e4b`), liegt die nicht am Gerät, das Modell der Aufgabe `vision` (`llava-phi3`). Gibt es keines, antwortet es mit 503.',
+  'Ohne `model` nimmt das Gerät seine Bildvorgabe (in der Kurzliste `gemma4:e4b`), liegt die nicht am Gerät, das Modell der Aufgabe `vision` (`llava-phi3`). Gibt es keines, antwortet es mit 503. Ohne lokale KI nimmt es das Bildmodell des KI-Zugangs (`ki`) und beachtet `model` nicht; nennt der Zugang keines, ist das ein 503.',
   'Mit `model` muss es ein Modell sein, das Bilder liest; ein Textmodell weist das Gerät mit 400 ab und nennt die Bildmodelle, die es hat. Das Bild wird nie still weggelassen und nie gegen eine Beschreibung getauscht.',
-  '`GET models` nennt je Modell `supports_vision_input`.',
+  '`GET models` nennt je Modell `supports_vision_input`; ohne lokale KI sind es die Modelle des KI-Zugangs.',
   'Die Bildvorgabe ist gemessen: am Orin las `gemma4:e4b` mit fünf erfundenen Belegfotos (Tankquittung, Rechnung, Kassenbon, Bewirtung, schräges Handyfoto) alle sechs Felder in rund 5 s je Beleg, `llava-phi3` fast keines. Wer sich darauf nicht verlassen will, nennt `model` und misst am Gerät des Kunden; `document/extract-structured` (Texterkennung, dann Textmodell) ist der zweite Weg zum Vergleich.',
+]);
+
+/**
+ * Womit das Geraet rechnet (J68, 31.12.2026). Siehe `services/llm/betriebsart.js`.
+ *
+ * ADDITIV, DIE KONTRAKTVERSION BLEIBT BEI 17: am Paket aendert sich nichts, und
+ * ein Kit vor einer hoeheren Nummer, als es kennt, spielt gar nichts mehr ein.
+ * Ein Kit oder eine App, die `ki` nicht findet, steht vor einem Geraet von davor.
+ */
+const KI_REGELN = Object.freeze([
+  '`ki.stand` nennt die Betriebsart dieses Geräts: `lokal` (es rechnet selbst), `extern` (Inhalte gehen an den Anbieter in `anbieter`) oder `ohne` (kein Modell eingerichtet). Dieselbe Auskunft steht unter `ki` in der Antwort von `GET models`, dort liest sie eine App im Betrieb.',
+  'Eine App läuft in jeder Betriebsart ohne Änderung: dieselben Wege, dieselben Antworten. Ist `text` oder `bild` falsch, antwortet der Aufruf mit 503 und einem Satz; die App lässt das Formular dann von Hand ausfüllen.',
+  'Das Gerät wechselt nie von selbst nach außen: mit lokaler KI bleibt jeder Aufruf am Gerät, auch wenn sie ausfällt. Eine Ausnahme setzt nur der Administrator, an einem einzelnen Flow; sie steht nicht in `ki.stand`.',
+  'Ein `model` in der Anfrage meint ein Modell am Gerät. Bei `extern` beachtet das Gerät es nicht und nennt in der Antwort, was gerechnet hat. Ein unter `modelle` verlangtes Modell hält deshalb nichts an.',
+  'Die Betriebsart kann sich ändern, wenn der Administrator einen Zugang einträgt oder entfernt. Eine App fragt sie, wenn sie sie braucht, und legt sie nicht dauerhaft ab.',
 ]);
 
 /**
@@ -729,7 +745,7 @@ const ENDPUNKTE = Object.freeze(
       verb: 'GET',
       pfad: '/api/v1/external/models',
       bereich: 'llm:status',
-      was: 'Welche Modelle am Gerät sind',
+      was: 'Mit welchen Modellen das Gerät rechnet, und `ki` mit seiner Betriebsart (siehe `ki`)',
     },
     {
       verb: 'POST',
@@ -843,7 +859,7 @@ function kontrakt() {
         '`faehigkeiten` je Schritt nennt, was der Schritt vom Modell braucht (seit Kontrakt 8, freiwillig): `text`, `bild`, `werkzeuge` (je true oder false) und `mindestkontext` (Tokens, 512 bis 1048576). Nur bei `typ: subagent`; ein Werkzeug-Schritt ruft kein Modell und wird mit `faehigkeiten` abgewiesen.',
         '`ergebnis.aenderbar` an einer Rolle nennt, welche ihrer `felder` ein Mensch in einer Freigabe ändern darf (seit Kontrakt 10, freiwillig; nur Namen aus `felder`). Die Freigabe aus der Erkennung zeigt alle Felder mit dem Vorschlag der KI, unsichere und fehlende zuerst mit „pruefen", ohne Prozentzahl; änderbar sind nur diese. Wer bestätigt, schickt geänderte Werte unter `felder` mit (`POST /api/freigabe-anfragen/:id/bestaetigen`); ein Feld, das hier nicht steht, weist das Gerät mit 400 ab. Gespeichert wird je Feld der Vorschlag, der neue Wert, wer und wann (`korrekturen`), und der weitere Lauf arbeitet mit dem neuen Wert.',
         '`original` an einem erkennenden Schritt (`typ: subagent` mit `faehigkeiten.bild: true`, seit Kontrakt 10, freiwillig) nennt das Bild oder PDF, das er liest, als Pfad RELATIV zur Adresse der App, mit Platzhaltern wie der Auftrag (`api/belege/{{beleg}}`): ohne `/` am Anfang, ohne `..`, ohne Schema. Die Freigabe zeigt es links, zoombar, geladen unter `/apps/<id>/` (Teststand `/apps/<id>/test/`) mit der Sitzung dessen, der entscheidet. Ergibt das Einsetzen keinen solchen Pfad, entsteht die Freigabe ohne Original.',
-        `Das Modell liest das Original (seit Kontrakt 14): vor dem Modellaufruf holt das Gerät die Datei über die Adresse der App im Stand des Laufs (Teststand und Livestand getrennt). Ein Pfad unter \`api/\` geht an das Backend der App (GET an ihren Container, mit \`X-Arasul-User\` und \`X-Arasul-Role\` des Menschen des Laufs und nur mit dessen Zugang zur App, wie \`route_aufrufen\`), jeder andere an die Dateien ihres Frontends. PNG und JPEG gehen unverändert als Bild an das Modell, ein PDF als seine ersten ${originalDienst.MAX_SEITEN} Seiten (PNG); höchstens ${originalDienst.MAX_BYTES / 1024 / 1024} MB, erkannt an den ersten Bytes, nicht am Namen. Das Modell ist das des Schritts, wenn es Bilder liest, sonst das Bildmodell des Geräts (\`gemma4:e4b\`); hat der Administrator den Flow auf ein externes Modell gestellt, geht das Bild dorthin mit (als Bildteil im OpenAI-Format). Fehlt das Original, ist es zu groß, kein PNG, JPEG oder PDF, oder liegt kein Bildmodell am Gerät, ruft das Gerät KEIN Modell auf: der Lauf hält mit einer Freigabe an (\`Original fehlt\`, \`Original zu groß\`, \`Original nicht lesbar\`, \`Original nicht abrufbar\`, \`Kein Bildmodell am Gerät\`), der Grund steht als Satz im Zusammenhang, die Felder sind leer. Ohne \`original\` bekommt das Modell wie bis Kontrakt 13 nur den Auftrag als Text.`,
+        `Das Modell liest das Original (seit Kontrakt 14): vor dem Modellaufruf holt das Gerät die Datei über die Adresse der App im Stand des Laufs (Teststand und Livestand getrennt). Ein Pfad unter \`api/\` geht an das Backend der App (GET an ihren Container, mit \`X-Arasul-User\` und \`X-Arasul-Role\` des Menschen des Laufs und nur mit dessen Zugang zur App, wie \`route_aufrufen\`), jeder andere an die Dateien ihres Frontends. PNG und JPEG gehen unverändert als Bild an das Modell, ein PDF als seine ersten ${originalDienst.MAX_SEITEN} Seiten (PNG); höchstens ${originalDienst.MAX_BYTES / 1024 / 1024} MB, erkannt an den ersten Bytes, nicht am Namen. Das Modell ist das des Schritts, wenn es Bilder liest, sonst das Bildmodell des Geräts (\`gemma4:e4b\`), ohne lokale KI das des KI-Zugangs; hat der Administrator den Flow auf ein externes Modell gestellt, geht das Bild dorthin mit (als Bildteil im OpenAI-Format). Fehlt das Original, ist es zu groß, kein PNG, JPEG oder PDF, oder liegt kein Bildmodell am Gerät, ruft das Gerät KEIN Modell auf: der Lauf hält mit einer Freigabe an (\`Original fehlt\`, \`Original zu groß\`, \`Original nicht lesbar\`, \`Original nicht abrufbar\`, \`Kein Bildmodell am Gerät\`), der Grund steht als Satz im Zusammenhang, die Felder sind leer. Ohne \`original\` bekommt das Modell wie bis Kontrakt 13 nur den Auftrag als Text.`,
         '`abschluss` nennt die Abschluss-Route der eigenen App (seit Kontrakt 11, freiwillig): `abschluss: { route: "/abschluss/beleg" }`, ein Pfad des Backends so, wie die App ihn sieht (ohne `/apps/<id>/api`), mit führendem `/`, ohne Host, Abfrage und `..`. Nach der letzten Stufe (bei der Art `ergebnis_bestaetigen` nach der Bestätigung) ruft das Gerät sie mit POST und JSON auf: `lauf` (Nummer, zugleich Kopf `Idempotency-Key: arasul-lauf-<nummer>` und `X-Arasul-Lauf`), `flow`, `app`, `stand`, `argumente`, `ergebnis` (Text), `felder` (je Feld der geltende Wert, mit den Korrekturen; null ohne Erkennung), `korrekturen` (je Feld `feld`, `vorschlag`, `wert`, `von`, `am`; null ohne) und `angenommen`. `Authorization: Bearer` trägt `ARASUL_ABSCHLUSS_TOKEN`; die App prüft es und legt ein Ergebnis zu einer Lauf-Nummer nur einmal an (derselbe Aufruf kommt bei „erneut" wieder). Antwortet sie mit 2xx, ist der Lauf `fertig`; mit allem anderen, nach 30 Sekunden ohne Antwort oder gar nicht, steht er auf `nicht_uebergeben` mit dem Grund, und der Administrator loest in der Verwaltung „erneut" aus, ohne dass die Schritte neu laufen. Das Gerät folgt keiner Weiterleitung. Das Manifest braucht ein `backend`.',
         '`routen` nennt die Routen, die das Werkzeug `route_aufrufen` rufen darf (seit Kontrakt 13, freiwillig; nur mit dem Werkzeug und das Werkzeug nur mit `routen`): je Eintrag `methode` (GET, POST, PUT, PATCH, DELETE), `pfad` wie bei `abschluss.route` (so, wie die App ihn sieht, mit führendem `/`; ein Wegstück `{name}` steht für genau ein Wegstück aus Buchstaben, Ziffern und . _ ~ -), optional `app` (die Kennung einer anderen App; ohne `app` die eigene, dann braucht das Manifest ein `backend`) und `zweck` (ein Satz für das Modell). Höchstens 20, keine doppelt.',
         '`route_aufrufen` nimmt `app` (leer = eigene), `methode` (Vorgabe GET), `pfad` (mit eingesetzten Werten) und `daten`: in einem Werkzeug-Schritt als JSON-Text oder als Liste `name=wert`, beim Modell als Objekt; bei GET und DELETE als Abfrage, sonst als JSON-Körper. Das Gerät prüft ZUERST, dass Methode und Pfad zu einem Eintrag unter `routen` für genau diese App passen, DANN, dass der Mensch des Laufs die Ziel-App im Stand des Laufs benutzen darf (dieselbe Freigabe wie im Browser): der Einreicher, sonst das Konto, dem der Lauf gehört (bei Zeitplan und Ereignis ohne Einreicher der Besitzer des Schlüssels der App). Gerufen wird derselbe Stand der Ziel-App, über ihren Container im Netz `arasul-apps`, mit `X-Arasul-User` und `X-Arasul-Role` dieses Menschen, `X-Arasul-Lauf` und `X-Arasul-App` (die rufende App); kein Geheimnis, kein `ARASUL_ABSCHLUSS_TOKEN`, kein freier Host, keine Weiterleitung, keine Shell. Eine Abweisung oder eine Antwort außer 2xx beendet einen Werkzeug-Schritt als Fehler mit dem Grund im Lauf (`Route abgewiesen: …`); die Antwort der App (höchstens 8000 Zeichen) ist die Ausgabe des Schritts.',
@@ -1062,6 +1078,21 @@ function kontrakt() {
       max_zeichen: BILD_MAX_ZEICHEN,
       regeln: BILDER_REGELN,
     },
+    // Additiv (J68): womit das Geraet rechnet. `stand` setzt die Route ein.
+    ki: {
+      betriebsarten: [...BETRIEBSARTEN],
+      felder: {
+        betriebsart: 'lokal, extern oder ohne',
+        lokal: 'Das Gerät rechnet selbst',
+        extern: 'Anfragen gehen an den externen Anbieter des Geräts',
+        text: 'Ein Modell für Text ist eingerichtet',
+        bild: 'Ein Modell für Bilder ist eingerichtet',
+        einbettung: 'Einbettungen sind möglich (nur mit lokaler KI)',
+        anbieter: 'Der Name des externen Anbieters, sonst null',
+      },
+      lesen: { kontrakt: 'ki.stand', models: 'ki' },
+      regeln: KI_REGELN,
+    },
     // Additiv (J40): die Kontraktversion bleibt, eine App, die den Abschnitt
     // nicht liest, bekommt dieselbe Antwort wie vorher.
     last: {
@@ -1138,6 +1169,7 @@ module.exports = {
   PROTOKOLL_REGELN,
   AUSLESEN_REGELN,
   BILDER_REGELN,
+  KI_REGELN,
   MARKEN_REGELN,
   RUECKMELDUNGEN_REGELN,
   ENDPUNKTE,

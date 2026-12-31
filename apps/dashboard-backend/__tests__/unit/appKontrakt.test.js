@@ -224,6 +224,20 @@ describe('Die Rueckmeldungen im Kontrakt (J43)', () => {
   });
 });
 
+describe('Die Betriebsart der KI im Kontrakt (J68)', () => {
+  it('nennt Betriebsarten, Felder und Regeln, aber nicht den Stand dieses Geraets', () => {
+    const { ki, kontrakt } = appKontrakt.kontrakt();
+    expect(ki.betriebsarten).toEqual(['lokal', 'extern', 'ohne']);
+    expect(Object.keys(ki.felder)).toEqual(
+      expect.arrayContaining(['lokal', 'extern', 'text', 'bild', 'einbettung', 'anbieter'])
+    );
+    // Den Stand setzt die Route ein; hier waere er im Fingerabdruck.
+    expect(ki).not.toHaveProperty('stand');
+    // Ein Kit, das bis 17 zaehlt, spielt an einer 18 nichts mehr ein.
+    expect(kontrakt).toBe(17);
+  });
+});
+
 describe('Der Fingerabdruck des Kontraktes', () => {
   /** JSON mit sortierten Schluesseln -- sonst haengt der Abdruck an der Reihenfolge. */
   function stabil(wert) {
@@ -461,7 +475,10 @@ describe('Der Fingerabdruck des Kontraktes', () => {
     // 07.12.2026 (J65): Kontrakt 17, Begruendung zum Ausgang. `begruendung` beim
     // Bestaetigen, an der Anfrage und `ausgang_begruendung` am Lauf, dazu
     // `freigaben.weiche.begruendung`. Ein Kit, das gegen 16 prueft, liest sie nicht.
-    expect(abdruck).toBe('11e30220b0bbebde389c716239b98cc9c668a7115c017eef0cc6b696afe5e5a4');
+    // 31.12.2026 (J68): Abschnitt `ki` (Betriebsart, Text und Bild verfuegbar)
+    // und angepasste Saetze zu Modellen und Bildern. Additiv, die Zahl bleibt
+    // bei 17: ein Kit, das nur bis 17 zaehlt, spielte sonst nichts mehr ein.
+    expect(abdruck).toBe('94459afcb152ac9b79fafb2b52c2adc50e22bf9d48b34afcf739a6facf4a5b06');
   });
 
   /**

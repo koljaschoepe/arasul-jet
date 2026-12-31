@@ -23,6 +23,7 @@ import {
 } from '@marken';
 import { SkeletonText } from '@/components/ui/Skeleton';
 import { useToast } from '@/contexts/ToastContext';
+import { useKiLage } from '../kizugang/useKiZugang';
 import {
   useSchrittModelle,
   useSchrittModellSetzen,
@@ -137,6 +138,10 @@ function SchrittZeile({
 
 export function AppSchrittModelle({ appId }: { appId: string }) {
   const { isLoading } = useSchrittModelle(appId);
+  const { lokal } = useKiLage();
+  // Ohne lokale KI gibt es nichts zu wählen: jeder Schritt rechnet, wo sein Flow
+  // rechnet, und das steht an der Zeile des Flows (J68).
+  if (!lokal) return null;
   return (
     <section className="mt-4 flex flex-col gap-2" data-testid="schritt-modelle-bereich">
       <h3 className="text-sm font-medium text-foreground">Modell je Schritt</h3>

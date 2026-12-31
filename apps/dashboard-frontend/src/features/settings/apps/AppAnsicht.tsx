@@ -34,11 +34,12 @@ import {
   Trash2,
   Users,
 } from '@marken/symbole';
-import { Button, cn, Kopf } from '@marken';
+import { Button, cn, Kopf, Meldung } from '@marken';
 import { SkeletonText } from '@/components/ui/Skeleton';
 import { useToast } from '@/contexts/ToastContext';
 import type { ApiError } from '@/hooks/useApi';
 import type { Stand } from '../personen/useAppFreigaben';
+import { useKiLage } from '../kizugang/useKiZugang';
 import { AppBilderAnAgenten } from './AppBilderAnAgenten';
 import { AppSymbolWahl } from './AppSymbolWahl';
 import { AppEntfernenDialog } from './AppEntfernenDialog';
@@ -61,6 +62,7 @@ import {
   useKiAufrufe,
   useFlowModell,
   useKurzliste,
+  useModellHinweise,
   useSchalten,
   type AppFlow,
   type FlowDefinition,
@@ -149,6 +151,11 @@ export function AppAnsicht({ appId, onZurueck }: { appId: string; onZurueck: () 
   // Die Kurzliste des Geräts — dieselbe Abfrage wie die Ansicht „Modelle",
   // über denselben Schlüssel: React Query holt sie nicht zweimal.
   const { data: modelle } = useKurzliste();
+  const ki = useKiLage();
+  // Ohne lokale KI: braucht diese App ein Modell, das dem Gerät fehlt? (J68)
+  const kiFehlt = useModellHinweise().data?.find(
+    h => h.app_id === appId && h.bereich === 'ki-zugang'
+  );
 
   const [blick, setBlick] = useState<Blick>({ was: 'app' });
   // Der zuletzt offene Flow bleibt im Blatt, während es zugeht.
@@ -229,7 +236,9 @@ export function AppAnsicht({ appId, onZurueck }: { appId: string; onZurueck: () 
           setModellFuer(null);
           toast.success(
             'modell' in wunsch && wunsch.modell === null
-              ? `„${flow.name}“ rechnet wieder mit dem Modell aus dem Paket.`
+              ? ki.lokal
+                ? `„${flow.name}“ rechnet wieder mit dem Modell aus dem Paket.`
+                : `„${flow.name}“ rechnet mit dem KI-Zugang des Geräts.`
               : `Das Modell für „${flow.name}“ ist gesetzt.`
           );
         },
@@ -266,6 +275,23 @@ export function AppAnsicht({ appId, onZurueck }: { appId: string; onZurueck: () 
       <Formularseite>
         <Feldgruppe titel="Zustand" symbol={<Activity />}>
           <AppZustand app={app} />
+          {kiFehlt && (
+            <div className="mt-3" data-testid="app-ki-fehlt">
+              <Meldung art="warnung" titel={kiFehlt.text}>
+                <p>KI-Schritte dieser App melden das, bis der KI-Zugang vollständig ist.</p>
+                <div className="mt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => oeffneAnsicht({ type: 'verwaltung', bereich: 'ki-zugang' })}
+                    data-testid="app-ki-einrichten"
+                  >
+                    KI-Zugang einrichten
+                  </Button>
+                </div>
+              </Meldung>
+            </div>
+          )}
         </Feldgruppe>
 
         <Feldgruppe

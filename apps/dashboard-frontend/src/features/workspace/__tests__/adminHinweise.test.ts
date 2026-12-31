@@ -42,8 +42,6 @@ describe('Hinweise für den Administrator', () => {
         {
           app_id: 'rechnungen',
           app_name: 'Rechnungen',
-          flow: 'f',
-          schritt: 's',
           text: 'Schritt „s": Das Modell „x" liegt nicht am Gerät.',
         },
       ])[0]
@@ -52,6 +50,21 @@ describe('Hinweise für den Administrator', () => {
       text: expect.stringContaining('Rechnungen: Schritt'),
       ziel: { bereich: 'apps', abschnitt: 'rechnungen' },
     });
+  });
+
+  it('fehlt der KI-Zugang, ist es ein Hinweis für alle Apps und zeigt auf die Seite', () => {
+    const text = 'Kein KI-Modell eingerichtet.';
+    const liste = modellHinweise([
+      { app_id: 'a', app_name: 'Belege', bereich: 'ki-zugang', text },
+      { app_id: 'b', app_name: 'Urlaub', bereich: 'ki-zugang', text },
+    ]);
+    expect(liste).toEqual([
+      {
+        art: 'modell-fehlt',
+        text: 'Kein KI-Modell eingerichtet. Betroffen: Belege, Urlaub.',
+        ziel: { bereich: 'ki-zugang' },
+      },
+    ]);
   });
 
   it('Sicherung: gut ist still, fehlgeschlagen und älter als ein Tag melden sich', () => {

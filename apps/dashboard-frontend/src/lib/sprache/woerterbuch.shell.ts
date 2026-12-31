@@ -49,8 +49,6 @@ export const WOERTER_SHELL: Record<string, string> = {
   ', um': ', at',
   ', unbegrenzt erlaubt': ', unlimited allowed',
   ', verschlüsselt': ', encrypted',
-  '. Das Gerät sichert vorher und geht bei einem Fehler von selbst zurück. Konten, Lizenz, Apps mit ihren Daten, Flows, Modelle und der Firmenordner bleiben, wie sie sind.':
-    '. The device makes a backup first and returns by itself if there is an error. Accounts, licence, apps with their data, flows, models and the company folder stay as they are.',
   '. Das ist ein Tausch: dieselbe Rückfrage bringt':
     '. This is a swap: the same confirmation brings',
   '. Der Lauf läuft weiter.': '. The run continues.',
@@ -1616,4 +1614,73 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Das eigene Recht lässt sich nicht ändern.': 'You cannot change your own permission.',
   'Das eigene Konto lässt sich nicht sperren.': 'You cannot lock your own account.',
   'App oder Person gibt es nicht.': 'This app or person does not exist.',
+
+  // KI-Zugang und Betriebsart (J68)
+  'Name des Anbieters': 'Name of the provider',
+  'So heißt er in Läufen und Meldungen. Sie wählen ihn selbst.':
+    'This is how it appears in runs and messages. You choose it yourself.',
+  'Steht in der Anleitung des Anbieters als „Base URL“ und endet meist auf /v1. Ohne /chat/completions, das hängt das Gerät an.':
+    'The provider’s guide calls it the “Base URL”, and it usually ends in /v1. Leave out /chat/completions, the device adds that.',
+  'https://': 'https://',
+  'Diese Adresse ist nicht verschlüsselt. Das passt nur zu einem Server im eigenen Netz.':
+    'This address is not encrypted. That is only suitable for a server on your own network.',
+  'Die Adresse zeigt auf einen anderen Server. Der bisherige Schlüssel gilt dort nicht, tragen Sie den neuen ein. Leer heißt: dieser Server braucht keinen.':
+    'The address points to a different server. The current key is not valid there, so enter the new one. Empty means: this server does not need one.',
+  'Hinterlegt, endet auf': 'Stored, ends in',
+  '. Leer lassen, um ihn zu behalten.': '. Leave empty to keep it.',
+  'Der API-Schlüssel aus Ihrem Konto beim Anbieter. Er wird verschlüsselt abgelegt und nie wieder angezeigt.':
+    'The API key from your account with the provider. It is stored encrypted and never shown again.',
+  'Genau so, wie der Anbieter das Modell in seiner Liste nennt.':
+    'Exactly as the provider names the model in its list.',
+  'Für Apps, die Fotos oder Scans ansehen. Liest dasselbe Modell auch Bilder, tragen Sie es hier noch einmal ein.':
+    'For apps that look at photos or scans. If the same model also reads images, enter it here again.',
+  'Anfragen zugleich': 'Simultaneous requests',
+  '1 bis 32, weitere warten. 4 passt für die meisten Verträge.':
+    '1 to 32, further ones wait. 4 suits most contracts.',
+  'Nach dem Speichern gehen Inhalte aus Apps und Flows an „':
+    'After saving, content from apps and flows goes to “',
+  'Speichern und prüfen': 'Save and check',
+  'antwortet.': 'responds.',
+  'endet auf': 'ends in',
+  'Der KI-Zugang ist gespeichert.': 'The AI access is saved.',
+  'Der KI-Zugang ist entfernt.': 'The AI access is removed.',
+  'KI-Zugang': 'AI access',
+  'Dieses Gerät hat keine lokale KI. Apps und Flows rechnen bei dem Anbieter, den Sie hier eintragen.':
+    'This device has no local AI. Apps and flows use the provider you enter here.',
+  'Inhalte, die Apps und Flows an die KI geben, gehen an „':
+    'Content that apps and flows pass to the AI goes to “',
+  'Kein KI-Modell eingerichtet. Apps laufen, aber ihre KI-Schritte melden, dass ein Modell fehlt.':
+    'No AI model set up. Apps run, but their AI steps report that a model is missing.',
+  'Verbindung prüfen': 'Check connection',
+  'Die Prüfung stellt jedem Modell eine kurze Frage ohne Inhalte aus Ihren Apps.':
+    'The check asks each model a short question without any content from your apps.',
+  'Was hier nicht geht': 'What does not work here',
+  'Suche nach ähnlichen Inhalten (Einbettungen): das rechnet nur eine lokale KI. Apps, die sie brauchen, bekommen eine Fehlermeldung.':
+    'Search for similar content (embeddings): only a local AI can do this. Apps that need it get an error message.',
+  'Bilder ansehen: dafür fehlt oben ein Modell für Bilder. Text aus Fotos und Scans liest das Gerät trotzdem selbst.':
+    'Looking at images: this needs a model for images above. The device still reads text from photos and scans itself.',
+  'KI-Zugang entfernen?': 'Remove AI access?',
+  'Der Schlüssel wird gelöscht. KI-Schritte in Apps und Flows gehen erst wieder, wenn ein neuer Zugang eingetragen ist.':
+    'The key is deleted. AI steps in apps and flows only work again once new access is entered.',
+  '“ rechnet mit dem KI-Zugang des Geräts.': '” uses the device’s AI access.',
+  'KI-Schritte dieser App melden das, bis der KI-Zugang vollständig ist.':
+    'AI steps of this app report this until the AI access is complete.',
+  'KI-Zugang einrichten': 'Set up AI access',
+  'Kein KI-Modell eingerichtet': 'No AI model set up',
+  '. Das Gerät sichert vorher und geht bei einem Fehler von selbst zurück.':
+    '. The device makes a backup first and goes back by itself if something fails.',
+  'Konten, Lizenz, Apps mit ihren Daten, Flows, Modelle und der Firmenordner bleiben, wie sie sind.':
+    'Accounts, licence, apps with their data, flows, models and the company folder stay as they are.',
+  'Konten, Lizenz, Apps mit ihren Daten, Flows, der KI-Zugang und der Firmenordner bleiben, wie sie sind.':
+    'Accounts, licence, apps with their data, flows, the AI access and the company folder stay as they are.',
+  ': hostet Ihre Apps auf diesem Gerät; Daten und Protokolle liegen hier.':
+    ': hosts your apps on this device; data and logs are stored here.',
+  'Was eine App an die KI gibt, geht an „': 'What an app passes to the AI goes to “',
+  'KI-Zugang des Geräts': 'The device’s AI access',
+  'Es ist noch keiner eingetragen.': 'None has been entered yet.',
+  'Bei einem anderen Anbieter': 'With a different provider',
+  'Nur dieser Flow schickt seine Inhalte dann dorthin.':
+    'Only this flow then sends its content there.',
+  'Kein KI-Modell eingerichtet.': 'No AI model set up.',
+  'Der KI-Zugang nennt kein Modell für Bilder.': 'The AI access names no model for images.',
 };

@@ -508,7 +508,13 @@ export function useEntfernen(appId: string) {
 export type ModellWunsch =
   | { modell: string | null }
   | {
-      extern: { anbieter: string; modell: string; basis_url: string; schluessel?: string };
+      extern: {
+        anbieter: string;
+        modell: string;
+        basis_url: string;
+        /** Fehlt: der hinterlegte bleibt. `null`: der Anbieter braucht keinen. */
+        schluessel?: string | null;
+      };
     };
 
 /**
@@ -775,5 +781,27 @@ export function useSchrittModellSetzen(appId: string) {
       void qc.invalidateQueries({ queryKey: schrittModelleKey(appId) });
       void qc.invalidateQueries({ queryKey: ['apps', 'modell-hinweise'] });
     },
+  });
+}
+
+/** Ein Schritt, dessen Modell fehlt oder dessen Wahl nicht mehr passt (`GET /api/apps/modell-hinweise`). */
+export interface ModellHinweis {
+  app_id: string;
+  app_name: string;
+  text: string;
+  /** Ohne lokale KI (J68): was fehlt, fehlt nicht der App, sondern dem Gerät. */
+  bereich?: 'ki-zugang';
+}
+
+/** Was ohne Zutun des Administrators nicht oder anders rechnet, über alle Apps. */
+export function useModellHinweise() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['apps', 'modell-hinweise'],
+    queryFn: () =>
+      api.get<{ data: ModellHinweis[] }>('/apps/modell-hinweise', { showError: false }),
+    select: a => a.data,
+    staleTime: 30_000,
+    retry: false,
   });
 }

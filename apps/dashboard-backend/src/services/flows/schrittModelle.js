@@ -30,6 +30,8 @@ const db = require('../../database');
 const logger = require('../../utils/logger');
 const modelService = require('../llm/modelService');
 const { ValidationError, NotFoundError } = require('../../utils/errors');
+const { lokaleKiAn } = require('../../utils/bausteine');
+const betriebsart = require('../llm/betriebsart');
 
 /** Die Spalten, aus denen die Faehigkeiten eines Modells entstehen. */
 const MODELL_SQL = `
@@ -91,8 +93,14 @@ function fehlendes(forderung, faehigkeiten) {
   return fehlt;
 }
 
-/** Die Modelle, die am Geraet liegen, mit ihren Faehigkeiten. */
+/**
+ * Die Modelle, die am Geraet liegen, mit ihren Faehigkeiten. Ohne lokale KI
+ * keine: was dann noch in der Tabelle steht, rechnet niemand (J68).
+ */
 async function installierte() {
+  if (!lokaleKiAn()) {
+    return [];
+  }
   const { rows } = await db.query(`${MODELL_SQL} ORDER BY i.id`);
   return rows.map(z => ({
     id: z.id,
@@ -110,6 +118,9 @@ async function installierte() {
  * gesetzt, und der Standard ist trotzdem das Qwen aus der Kurzliste.
  */
 async function standardKennung(modelle) {
+  if (!lokaleKiAn()) {
+    return null;
+  }
   try {
     const id = await modelService.getDefaultModel();
     return finde(modelle, id)?.id ?? id ?? null;
@@ -168,11 +179,16 @@ function originalVon(definition, schritt) {
  *          `standard_weil_fehlt` das genannte Modell fehlt am Geraet
  *          `standard_wahl_ungueltig`  die Wahl des Admins passt nicht mehr
  *                                (Modell entfernt oder Faehigkeit neu gefordert)
+ *          `zugang`              keine lokale KI: jeder Schritt rechnet mit dem
+ *                                KI-Zugang des Geraets (J68)
  *
  * `gilt` ist die Kennung, mit der der Schritt rechnet, oder `null`, wenn der
  * Schritt dem Modell des Flows folgt (`standard`).
  */
 function entscheide({ original, wahl, forderung, modelle, standardId }) {
+  if (!lokaleKiAn()) {
+    return { gilt: null, herkunft: 'zugang' };
+  }
   const gewaehlt = finde(modelle, wahl);
   if (wahl) {
     if (gewaehlt && fehlendes(forderung, gewaehlt.faehigkeiten).length === 0) {
@@ -495,10 +511,51 @@ async function setzeFuerSchritt({ appId, flowName, schritt, modell, durch }) {
 }
 
 /**
+ * Ohne lokale KI fehlt kein einzelnes Modell, sondern der Zugang oder sein Modell
+ * fuer Bilder (J68). Ein Hinweis je betroffener App; `bereich` sagt der
+ * Oberflaeche, wo es zu beheben ist. Ein Flow, der aus ist oder einen eigenen
+ * Anbieter hat, braucht den Zugang nicht. Eine App, die das Modell nur aus ihrem
+ * Backend ruft, erkennt das Geraet an `modelle` im Manifest.
+ */
+async function hinweiseOhneLokaleKi() {
+  const { text, bild } = await betriebsart.lage();
+  if (text && bild) {
+    return [];
+  }
+  const { rows } = await db.query(
+    `SELECT a.id, a.name,
+            EXISTS (SELECT 1 FROM public.app_staende s
+                     WHERE s.app_id = a.id
+                       AND jsonb_array_length(COALESCE(s.manifest->'modelle', '[]'::jsonb)) > 0
+                   ) OR COUNT(f.name) > 0 AS braucht_text,
+            COALESCE(bool_or(jsonb_path_exists(f.definition,
+                     '$.schritte[*].faehigkeiten.bild ? (@ == true)')), false) AS braucht_bild
+       FROM public.apps a
+       LEFT JOIN (public.app_flows f
+                  LEFT JOIN public.flow_settings e
+                         ON e.app_id = f.app_id AND e.flow_name = f.name)
+              ON f.app_id = a.id
+             AND e.extern_anbieter IS NULL
+             AND e.aktiv IS DISTINCT FROM false
+      GROUP BY a.id, a.name
+      ORDER BY a.id`
+  );
+  const satz = text
+    ? 'Der KI-Zugang nennt kein Modell für Bilder.'
+    : 'Kein KI-Modell eingerichtet.';
+  return rows
+    .filter(z => (text ? z.braucht_bild : z.braucht_text))
+    .map(z => ({ app_id: z.id, app_name: z.name, bereich: 'ki-zugang', text: satz }));
+}
+
+/**
  * Was der Admin wissen muss: Schritte, deren Modell fehlt oder deren Wahl nicht
  * mehr passt, ueber alle Apps. Ist alles gut, ist die Liste leer.
  */
 async function hinweise() {
+  if (!lokaleKiAn()) {
+    return hinweiseOhneLokaleKi();
+  }
   const [{ rows: apps }, modelle, alleDefinitionen, wahlen] = await Promise.all([
     db.query('SELECT id, name FROM public.apps ORDER BY id'),
     installierte(),

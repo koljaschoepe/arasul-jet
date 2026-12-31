@@ -240,7 +240,8 @@ Auf einem Gerät ohne lokale KI rechnet ein Flow mit dem KI-Zugang des Geräts
 ([API_REFERENCE.md](../api/API_REFERENCE.md), „KI-Zugang des Geräts"), auch jede
 Rolle, die im Paket ein eigenes `modell` nennt: dieses Modell gibt es dort nicht.
 Schritte mit Bild nehmen das Modell für Bilder. Eine Einstellung am Flow (D4) gilt
-vor dem Zugang. **Mit lokaler KI geht nichts von selbst nach draußen,** auch nicht,
+vor dem Zugang. Eingetragen wird er unter **Verwaltung → KI-Zugang** (J68); „Modell
+je Schritt" steht auf so einem Gerät nicht an der App, es gibt nichts zu wählen. **Mit lokaler KI geht nichts von selbst nach draußen,** auch nicht,
 wenn sie ausfällt; der Lauf scheitert dann mit einem Satz.
 
 Scheitert eine Rolle, kann der Lauf trotzdem zu Ende kommen. Er sagt es dann: ein
