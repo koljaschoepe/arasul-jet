@@ -13,6 +13,7 @@
  * hier, WAS erscheint, nicht wie schnell der Rechner übersetzt.
  */
 import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { AnsichtWeiche } from '../AnsichtInhalt';
@@ -20,6 +21,10 @@ import { AnsichtWeiche } from '../AnsichtInhalt';
 // Die Verwaltung liest das Kennzeichen Entwickler (J42, M7).
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 1, username: 'chef', role: 'admin', entwickler: false } }),
+}));
+
+vi.mock('@/hooks/useApi', () => ({
+  useApi: () => ({ get: vi.fn().mockResolvedValue({ data: { zugang: null, lokale_ki: true } }) }),
 }));
 
 vi.mock('@/features/modelle/ModelleAnsicht', () => ({
@@ -34,9 +39,11 @@ test('der Bereich Modelle zeigt die Kurzliste, links die Bereiche', async () => 
   const ansicht = { type: 'verwaltung', bereich: 'modelle' } as const;
   useWorkspaceStore.setState({ ansicht });
   render(
-    <MemoryRouter>
-      <AnsichtWeiche ansicht={ansicht} />
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <AnsichtWeiche ansicht={ansicht} />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
   expect(
     await screen.findByTestId('modelle-bereich', undefined, { timeout: 10_000 })

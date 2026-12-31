@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { AlertTriangle, ShieldAlert } from '@marken/symbole';
 import { Alert, AlertDescription, Button, Checkbox, cn, Input, Label } from '@marken';
 import { useApi } from '@/hooks/useApi';
+import { useKiLage } from '../kizugang/useKiZugang';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatZahl } from '@/utils/formatting';
@@ -95,6 +96,7 @@ const STUFEN: { id: Stufe; titel: string; text: string }[] = [
 
 export function Werksreset() {
   const api = useApi();
+  const ki = useKiLage();
   const toast = useToast();
   const { logout } = useAuth();
 
@@ -188,24 +190,26 @@ export function Werksreset() {
             </button>
           ))}
 
-          <div className="flex items-start gap-2 text-sm text-muted-foreground">
-            <Checkbox
-              id="werksreset-modelle"
-              className="mt-0.5"
-              checked={modelleLoeschen}
-              onCheckedChange={gewaehlt => {
-                setModelleLoeschen(gewaehlt === true);
-                setVorschau(null);
-              }}
-            />
-            <Label
-              htmlFor="werksreset-modelle"
-              className="font-normal text-muted-foreground leading-normal"
-            >
-              Auch die heruntergeladenen Modelle löschen. Ohne Modelle antwortet das Gerät erst
-              wieder, wenn sie neu heruntergeladen sind.
-            </Label>
-          </div>
+          {ki.lokal && (
+            <div className="flex items-start gap-2 text-sm text-muted-foreground">
+              <Checkbox
+                id="werksreset-modelle"
+                className="mt-0.5"
+                checked={modelleLoeschen}
+                onCheckedChange={gewaehlt => {
+                  setModelleLoeschen(gewaehlt === true);
+                  setVorschau(null);
+                }}
+              />
+              <Label
+                htmlFor="werksreset-modelle"
+                className="font-normal text-muted-foreground leading-normal"
+              >
+                Auch die heruntergeladenen Modelle löschen. Ohne Modelle antwortet das Gerät erst
+                wieder, wenn sie neu heruntergeladen sind.
+              </Label>
+            </div>
+          )}
         </fieldset>
 
         <div>

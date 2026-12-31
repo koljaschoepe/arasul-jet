@@ -13,10 +13,11 @@
  * neben der Seite der App, am Handy von unten. Die Seite bleibt dahinter
  * stehen, „Zurück zur App" ist das Schließen des Blatts.
  */
-import { Cpu, Globe } from '@marken/symbole';
+import { Cloud, Cpu, Globe } from '@marken/symbole';
 import { Blatt, Button, cn } from '@marken';
 import { SkeletonText } from '@/components/ui/Skeleton';
 import type { Stand } from '../personen/useAppFreigaben';
+import { useKiLage } from '../kizugang/useKiZugang';
 import { useFlowDefinition, type FlowDefinition } from './useAppVerwaltung';
 
 /** Womit der Flow läuft, in einer Zeile — geteilt mit der Flow-Liste. */
@@ -29,6 +30,26 @@ export function ModellZeile({
   ueberschrieben: boolean;
   extern: FlowDefinition['extern'];
 }) {
+  const { lokal, zugang } = useKiLage();
+  // Ohne lokale KI und ohne eigenen Anbieter rechnet der Flow beim Zugang des
+  // Geräts; das Modell aus dem Paket gibt es dort nicht (J68).
+  if (!extern && !lokal) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5 text-sm">
+        <Cloud className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        {zugang ? (
+          <>
+            <span className="font-mono text-foreground">{zugang.modell_text}</span>
+            <span className="rounded bg-muted-foreground/15 px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+              {`KI-Zugang: ${zugang.name}`}
+            </span>
+          </>
+        ) : (
+          <span className="text-foreground">Kein KI-Modell eingerichtet</span>
+        )}
+      </span>
+    );
+  }
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 text-sm">
       {extern ? (
@@ -85,6 +106,7 @@ export function FlowAnsicht({
   onModellAendern: (flow: FlowDefinition) => void;
 }) {
   const { data: flow, isLoading, isError } = useFlowDefinition(appId, stand, name);
+  const { lokal } = useKiLage();
 
   return (
     <Blatt
@@ -126,7 +148,7 @@ export function FlowAnsicht({
                     />
                     {/* Wovon abgewichen wurde. Ohne diese Angabe sieht man nach
                       dem Umstellen nicht mehr, was das Paket wollte. */}
-                    {flow.modell_ueberschrieben && flow.paket_modell && (
+                    {lokal && flow.modell_ueberschrieben && flow.paket_modell && (
                       <span className="ml-2 text-xs text-muted-foreground">
                         {`(Paket: ${flow.paket_modell})`}
                       </span>

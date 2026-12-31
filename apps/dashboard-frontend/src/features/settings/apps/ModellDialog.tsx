@@ -22,6 +22,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Button, cn, Dialogform, Input, Label, RadioGroup, RadioGroupItem } from '@marken';
 import { modellAnzeigeName } from '@/utils/modelDisplay';
 import type { CatalogModel } from '@/hooks/useStoreCatalog';
+import { andererServer, useKiLage } from '../kizugang/useKiZugang';
 import type { ExternesModell, ModellWunsch } from './useAppVerwaltung';
 
 type Quelle = 'paket' | 'lokal' | 'extern';
@@ -49,6 +50,7 @@ interface Props {
 }
 
 export function ModellDialog({ fuer, modelle, laeuft, onSchliessen, onSetzen }: Props) {
+  const { lokal: lokaleKi, zugang } = useKiLage();
   const [quelle, setQuelle] = useState<Quelle>('paket');
   const [lokal, setLokal] = useState('');
   const [anbieter, setAnbieter] = useState('');
@@ -62,14 +64,18 @@ export function ModellDialog({ fuer, modelle, laeuft, onSchliessen, onSetzen }: 
   // ersten Rendern.
   useEffect(() => {
     if (!fuer) return;
-    setQuelle(fuer.extern ? 'extern' : fuer.modell_ueberschrieben ? 'lokal' : 'paket');
+    setQuelle(fuer.extern ? 'extern' : fuer.modell_ueberschrieben && lokaleKi ? 'lokal' : 'paket');
     setLokal(fuer.modell_ueberschrieben && !fuer.extern ? (fuer.modell ?? '') : '');
     setAnbieter(fuer.extern?.anbieter ?? '');
     setExternesModell(fuer.extern?.modell ?? '');
     setBasisUrl(fuer.extern?.basis_url ?? '');
     setSchluessel('');
-  }, [fuer]);
+  }, [fuer, lokaleKi]);
 
+  // Zeigt die Adresse auf einen anderen Server, gilt der hinterlegte Schlüssel
+  // dort nicht: das Gerät verlangt eine Angabe dazu, `null` heißt keiner.
+  const umgezogen =
+    Boolean(fuer?.extern?.endet_auf) && andererServer(fuer?.extern?.basis_url, basisUrl);
   const installiert = modelle.filter(m => m.install_status === 'available');
   const bereit =
     quelle === 'paket' ||
@@ -92,7 +98,11 @@ export function ModellDialog({ fuer, modelle, laeuft, onSchliessen, onSetzen }: 
           anbieter: anbieter.trim(),
           modell: externesModell.trim(),
           basis_url: basisUrl.trim(),
-          ...(schluessel.trim() ? { schluessel: schluessel.trim() } : {}),
+          ...(schluessel.trim()
+            ? { schluessel: schluessel.trim() }
+            : umgezogen
+              ? { schluessel: null }
+              : {}),
         },
       });
     }
@@ -129,16 +139,36 @@ export function ModellDialog({ fuer, modelle, laeuft, onSchliessen, onSetzen }: 
         >
           {(
             [
-              [
-                'paket',
-                'Aus dem Paket',
-                fuer?.paket_modell
-                  ? `Der Partner hat „${fuer.paket_modell}“ hinterlegt.`
-                  : 'Der Flow nennt keines; dann gilt das Standardmodell des Geräts.',
-              ],
-              ['lokal', 'Auf diesem Gerät', 'Eines der Modelle, die hier liegen.'],
-              ['extern', 'Bei einem Anbieter', 'Der Prompt dieses Flows verlässt dann das Haus.'],
-            ] as const
+              lokaleKi
+                ? [
+                    'paket',
+                    'Aus dem Paket',
+                    fuer?.paket_modell
+                      ? `Der Partner hat „${fuer.paket_modell}“ hinterlegt.`
+                      : 'Der Flow nennt keines; dann gilt das Standardmodell des Geräts.',
+                  ]
+                : [
+                    'paket',
+                    'KI-Zugang des Geräts',
+                    zugang
+                      ? `Der Flow rechnet bei „${zugang.name}“, wie alles auf diesem Gerät.`
+                      : 'Es ist noch keiner eingetragen.',
+                  ],
+              ...(lokaleKi
+                ? [['lokal', 'Auf diesem Gerät', 'Eines der Modelle, die hier liegen.']]
+                : []),
+              lokaleKi
+                ? [
+                    'extern',
+                    'Bei einem Anbieter',
+                    'Der Prompt dieses Flows verlässt dann das Haus.',
+                  ]
+                : [
+                    'extern',
+                    'Bei einem anderen Anbieter',
+                    'Nur dieser Flow schickt seine Inhalte dann dorthin.',
+                  ],
+            ] as Array<[Quelle, string, string]>
           ).map(([wert, titel, satz]) => (
             <Label
               key={wert}
@@ -230,13 +260,15 @@ export function ModellDialog({ fuer, modelle, laeuft, onSchliessen, onSetzen }: 
                 onChange={e => setSchluessel(e.target.value)}
                 autoComplete="off"
                 placeholder={
-                  fuer?.extern?.endet_auf
+                  fuer?.extern?.endet_auf && !umgezogen
                     ? `hinterlegt, endet auf ${fuer.extern.endet_auf}; leer lassen, um ihn zu behalten`
                     : 'leer lassen, wenn der Anbieter keinen verlangt'
                 }
               />
               <p className="text-xs text-muted-foreground">
-                Er wird verschlüsselt abgelegt und danach nie wieder angezeigt.
+                {umgezogen
+                  ? 'Die Adresse zeigt auf einen anderen Server. Der bisherige Schlüssel gilt dort nicht, tragen Sie den neuen ein. Leer heißt: dieser Server braucht keinen.'
+                  : 'Er wird verschlüsselt abgelegt und danach nie wieder angezeigt.'}
               </p>
             </div>
           </div>

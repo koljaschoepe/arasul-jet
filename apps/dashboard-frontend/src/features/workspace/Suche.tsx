@@ -5,7 +5,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/hooks/useTheme';
 import { istPalettenTaste, useWorkspaceStore, type Ansicht } from '@/stores/workspaceStore';
 import { useMeineApps, zuLeiste, ordneLeiste, useAppReihenfolge } from '@/features/apps/meineApps';
-import { SETTINGS_SECTIONS } from '@/features/settings/sections';
+import { bereicheFuer } from '@/features/settings/sections';
+import { useKiLage } from '@/features/settings/kizugang/useKiZugang';
 import { BEREICHE } from '@/features/einstellungen/bereiche';
 import { standFuerKlick } from './standFuerKlick';
 import { suchtext } from '@/lib/sprache/suchtext';
@@ -27,6 +28,7 @@ export function Suche({ onLogout }: { onLogout: () => Promise<void> | void }) {
   const { user } = useAuth();
   const { theme, setTheme } = useTheme();
   const istAdmin = user?.role === 'admin';
+  const { lokal } = useKiLage(istAdmin);
   const istEntwickler = user?.entwickler === true;
   const offen = useWorkspaceStore(s => s.paletteOffen);
   const setzePalette = useWorkspaceStore(s => s.setzePalette);
@@ -123,7 +125,7 @@ export function Suche({ onLogout }: { onLogout: () => Promise<void> | void }) {
       },
     },
   ].filter(k => trifft(k.titel, k.unter ?? '', 'Konto'));
-  const verwaltung = istAdmin ? SETTINGS_SECTIONS.filter(b => trifft(b.label, 'Verwaltung')) : [];
+  const verwaltung = istAdmin ? bereicheFuer(lokal).filter(b => trifft(b.label, 'Verwaltung')) : [];
   const leer =
     !treffer.length &&
     !sucheLaeuft &&

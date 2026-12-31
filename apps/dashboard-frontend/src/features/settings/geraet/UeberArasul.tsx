@@ -14,6 +14,7 @@ import { useApi } from '@/hooks/useApi';
 import { PLATFORM_NAME, SUPPORT_EMAIL } from '@/config/branding';
 import { formatUptime } from '@/utils/formatting';
 import { TechnischeAngaben } from '@/features/system/TechnischeAngaben';
+import { useKiLage } from '../kizugang/useKiZugang';
 
 interface SystemInfo {
   version: string;
@@ -25,6 +26,7 @@ interface SystemInfo {
 
 export function UeberArasul() {
   const api = useApi();
+  const ki = useKiLage();
   const { data: info } = useQuery({
     queryKey: ['system', 'info'],
     queryFn: () => api.get<SystemInfo>('/system/info', { showError: false }),
@@ -38,8 +40,18 @@ export function UeberArasul() {
       data-testid="ueber-arasul"
     >
       <p>
-        Über {PLATFORM_NAME}: läuft auf diesem Gerät im Haus und hostet Ihre Apps; Daten, Modelle
-        und Protokolle verlassen es nicht.
+        {ki.lokal ? (
+          <>
+            Über {PLATFORM_NAME}: läuft auf diesem Gerät im Haus und hostet Ihre Apps; Daten,
+            Modelle und Protokolle verlassen es nicht.
+          </>
+        ) : (
+          <>
+            Über {PLATFORM_NAME}: hostet Ihre Apps auf diesem Gerät; Daten und Protokolle liegen
+            hier.
+            {ki.zugang && ` Was eine App an die KI gibt, geht an „${ki.zugang.name}“.`}
+          </>
+        )}
         {info && (
           <>
             {' '}
@@ -58,7 +70,8 @@ export function UeberArasul() {
           angaben={[
             { beschriftung: 'Versionskennung', wert: info.version },
             { beschriftung: 'Bau', wert: info.build_hash },
-            { beschriftung: 'JetPack', wert: info.jetpack_version },
+            // JetPack gibt es nur auf einem NVIDIA Jetson, und dort läuft lokale KI.
+            ...(ki.lokal ? [{ beschriftung: 'JetPack', wert: info.jetpack_version }] : []),
           ]}
         />
       )}

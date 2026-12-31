@@ -164,4 +164,19 @@ export const SAETZE_BETRIEB: Record<string, string> = {
     'file unencrypted. Anyone who gets hold of the drive can read it.',
   'Dateien unverschlüsselt. Jeder, der den Datenträger in die Hand bekommt, kann sie lesen.':
     'files unencrypted. Anyone who gets hold of the drive can read them.',
+
+  // KI-Zugang (J68)
+  'Hinterlegt, endet auf {}. Leer lassen, um ihn zu behalten.':
+    'Stored, ends in {}. Leave empty to keep it.',
+  'endet auf {}': 'ends in {}',
+  'Nach dem Speichern gehen Inhalte aus Apps und Flows an „{}“ ({}).':
+    'After saving, content from apps and flows goes to “{1}” ({2}).',
+  'Inhalte, die Apps und Flows an die KI geben, gehen an „{}“ ({}).':
+    'Content that apps and flows pass to the AI goes to “{1}” ({2}).',
+  'Über {}: läuft auf diesem Gerät im Haus und hostet Ihre Apps; Daten, Modelle und Protokolle verlassen es nicht.':
+    'About {}: runs on this device on your premises and hosts your apps; data, models and logs do not leave it.',
+  'Über {}: hostet Ihre Apps auf diesem Gerät; Daten und Protokolle liegen hier.{}':
+    'About {1}: hosts your apps on this device; data and logs are stored here.{2}',
+  'Was eine App an die KI gibt, geht an „{}“.': 'What an app passes to the AI goes to “{}”.',
+  '{} Betroffen: {}.': '{1} Affected: {2}.',
 };

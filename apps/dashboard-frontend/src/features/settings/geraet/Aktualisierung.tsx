@@ -42,6 +42,7 @@ import {
   cn,
 } from '@marken';
 import { useApi } from '@/hooks/useApi';
+import { useKiLage } from '../kizugang/useKiZugang';
 import { fassungLesbar } from '@/utils/formatting';
 import { NACHT_KEY, nachtSatz, type NachtLauf, type NachtStand } from './nachtUpdate';
 
@@ -94,6 +95,7 @@ type Vorhaben = { art: 'einspielen'; fassung: string } | { art: 'zurueck'; fassu
 
 export function Aktualisierung() {
   const api = useApi();
+  const ki = useKiLage();
   const qc = useQueryClient();
   const [fehler, setFehler] = useState('');
   const [startet, setStartet] = useState(false);
@@ -246,8 +248,10 @@ export function Aktualisierung() {
               <p className="text-sm text-foreground">
                 Es gibt eine neuere Fassung:{' '}
                 <strong className="font-medium">{fassungLesbar(neuer)}</strong>. Das Gerät sichert
-                vorher und geht bei einem Fehler von selbst zurück. Konten, Lizenz, Apps mit ihren
-                Daten, Flows, Modelle und der Firmenordner bleiben, wie sie sind.
+                vorher und geht bei einem Fehler von selbst zurück.{' '}
+                {ki.lokal
+                  ? 'Konten, Lizenz, Apps mit ihren Daten, Flows, Modelle und der Firmenordner bleiben, wie sie sind.'
+                  : 'Konten, Lizenz, Apps mit ihren Daten, Flows, der KI-Zugang und der Firmenordner bleiben, wie sie sind.'}
               </p>
               <Button
                 onClick={() => setVorhaben({ art: 'einspielen', fassung: neuer })}
