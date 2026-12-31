@@ -196,7 +196,7 @@ section "3. Security"
 # SSH key-only auth
 if [ -f /etc/ssh/sshd_config.d/00-arasul-hardening.conf ] || [ -f /etc/ssh/sshd_config.d/99-arasul-hardening.conf ]; then
   check_pass "SSH hardening config present"
-elif grep -q "passwordauthentication no" <<<"$(sshd -T 2>/dev/null)"; then
+elif grep -q "passwordauthentication no" <<<"$(sshd -T -C "user=root,host=x,addr=192.0.2.1,laddr=192.0.2.2,lport=22" 2>/dev/null)"; then
   check_pass "SSH password auth disabled"
 else
   check_warn "SSH hardening not applied - run scripts/security/harden-ssh.sh"

@@ -94,9 +94,13 @@ fi
 
 # `sshd -T` nennt die wirksame Einstellung; es braucht root. Ohne root bleibt
 # der Blick in die Dateien -- ungenauer, aber nie falsch herum geraten.
+#
+# Mit `-C`, einer gedachten Verbindung ueber den Port der Haertung: solange der
+# alte Port offen ist, steht dort `Match LocalPort`, und OpenSSH 8.9 (Ubuntu 22.04,
+# Jetson) antwortet ohne diese Angabe gar nicht. Gemeldet wurde dann Port 22.
 sshd_wert() {
     if [ ${#ALS_ROOT[@]} -gt 0 ]; then
-        "${ALS_ROOT[@]}" "$SSHD_BEFEHL" -T 2>/dev/null | awk -v k="$1" '$1 == k { print $2; exit }'
+        "${ALS_ROOT[@]}" "$SSHD_BEFEHL" -T -C "user=$(id -un),host=anderswo,addr=192.0.2.1,laddr=192.0.2.2,lport=${SSH_PORT_SOLL}" 2>/dev/null | awk -v k="$1" '$1 == k { print $2; exit }'
     fi
 }
 # Die Einstellung kann etwas anderes sagen als der Dienst: bis 0.12.0 blieb SSH
@@ -108,7 +112,9 @@ ssh_umzug() {
 }
 ssh_port_jetzt() {
     local port hoert
-    port="$(sshd_wert port)"
+    # Mitten im Umzug sind zwei Ports offen: der neue ist der, den man sich merkt.
+    port="$(ssh_umzug ziel)"
+    [ -n "$port" ] || port="$(sshd_wert port)"
     hoert="$(ssh_umzug hoert)"
     if [ -n "$hoert" ] && ! grep -qx "${port:-keiner}" <<<"$hoert"; then
         port="$(sed -n 1p <<<"$hoert")"

@@ -25,6 +25,7 @@
 # Aufruf (root):
 #   ssh-umzug.sh hoert         Ports, auf denen SSH wirklich hoert, je Zeile
 #   ssh-umzug.sh offen         der alte Port, solange er noch offen ist
+#   ssh-umzug.sh ziel          der neue Port, solange der alte noch offen ist
 #   ssh-umzug.sh pruefen       schliesst den alten Port, wenn der neue belegt ist
 #   ssh-umzug.sh abschliessen  schliesst ihn sofort, ohne auf den Beleg zu warten
 #
@@ -321,8 +322,9 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   case "${1:-}" in
     hoert) ssh_hoert ;;
     offen) _stand ALT ;;
+    ziel) _stand NEU ;;
     pruefen) ssh_umzug_pruefen ;;
     abschliessen) ssh_abschliessen ;;
-    *) echo "Aufruf: ssh-umzug.sh hoert | offen | pruefen | abschliessen" >&2; exit 2 ;;
+    *) echo "Aufruf: ssh-umzug.sh hoert | offen | ziel | pruefen | abschliessen" >&2; exit 2 ;;
   esac
 fi

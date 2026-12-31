@@ -85,7 +85,7 @@ anlegen() {
   # Gilt die Regel fuer diesen Nutzer wirklich? sshd sagt es selbst.
   if command -v sshd >/dev/null 2>&1; then
     local wirksam
-    wirksam="$(sshd -T -C "user=$n,host=terminal,addr=127.0.0.1" 2>/dev/null || true)"
+    wirksam="$(sshd -T -C "user=$n,host=terminal,addr=127.0.0.1,laddr=127.0.0.1,lport=${TERMINAL_SSH_PORT:-22}" 2>/dev/null || true)"
     grep -qiF "authorizedkeysfile $ETC/schluessel/%u" <<<"$wirksam" ||
       stirb "sshd wendet die Regel des Terminals auf $n nicht an (sshd -T). Erst einrichten.sh."
     grep -qix 'allowtcpforwarding no' <<<"$wirksam" ||

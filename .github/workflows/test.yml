@@ -1074,7 +1074,8 @@ jobs:
     name: Ohne lokale KI (install.sh, x86, Docker ${{ matrix.docker }})
     needs: changes
     if: needs.changes.outputs.spark == 'true'
-    runs-on: ubuntu-latest
+    # Fest 24.04: fuer 26.04 (ubuntu-latest) liefert Docker keine 2er-Fassung mehr.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
