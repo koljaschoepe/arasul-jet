@@ -11,6 +11,8 @@ cd "$SCRIPT_DIR"
 
 # shellcheck source=scripts/lib/installation.sh
 source "${SCRIPT_DIR}/scripts/lib/installation.sh"
+# shellcheck source=scripts/lib/lokale-ki.sh
+source "${SCRIPT_DIR}/scripts/lib/lokale-ki.sh"
 
 # Ein Verzeichnis, das sein Geraet abgegeben hat, ist kein Geraet mehr.
 #
@@ -402,7 +404,11 @@ check_ram() {
     # which explicitly supports 8GB and 4GB Jetson boards. RAM below the
     # recommended 16GB is a warning (smaller models / reduced concurrency), not a
     # fatal error. Only sub-4GB boards are rejected as genuinely unsupported.
-    if [ "$TOTAL_RAM_GB" -ge 32 ]; then
+    if ! lokale_ki_an && [ "$TOTAL_RAM_GB" -ge 4 ]; then
+        # Der Kern ohne Modelle: 16 und 32 GB sind Zahlen fuer Modelle.
+        log_success "RAM check passed (${TOTAL_RAM_GB}GB, ohne lokale KI)"
+        return 0
+    elif [ "$TOTAL_RAM_GB" -ge 32 ]; then
         log_success "RAM check passed (${TOTAL_RAM_GB}GB >= 32GB recommended)"
         return 0
     elif [ "$TOTAL_RAM_GB" -ge 16 ]; then
@@ -427,14 +433,23 @@ check_disk_space() {
 
     log_info "Disk space: ${AVAILABLE_GB}GB available / ${TOTAL_GB}GB total"
 
+    if ! lokale_ki_an; then
+        if [ "$AVAILABLE_GB" -ge "$PLATTE_MIN_OHNE_KI" ]; then
+            log_success "Disk space check passed (${AVAILABLE_GB}GB >= ${PLATTE_MIN_OHNE_KI}GB, ohne lokale KI)"
+            return 0
+        fi
+        log_error "Insufficient disk space: ${AVAILABLE_GB}GB. Minimum required: ${PLATTE_MIN_OHNE_KI}GB (ohne lokale KI)"
+        return 1
+    fi
+
     if [ "$AVAILABLE_GB" -ge 128 ]; then
         log_success "Disk space check passed (${AVAILABLE_GB}GB >= 128GB recommended)"
         return 0
-    elif [ "$AVAILABLE_GB" -ge 64 ]; then
+    elif [ "$AVAILABLE_GB" -ge "$PLATTE_MIN_MIT_KI" ]; then
         log_warning "Disk space is ${AVAILABLE_GB}GB. Recommended: 128GB+"
         return 0
     else
-        log_error "Insufficient disk space: ${AVAILABLE_GB}GB. Minimum required: 64GB"
+        log_error "Insufficient disk space: ${AVAILABLE_GB}GB. Minimum required: ${PLATTE_MIN_MIT_KI}GB"
         return 1
     fi
 }
@@ -447,30 +462,36 @@ validate_hardware() {
     local validation_passed=0
     local warnings=0
 
-    # Detect platform (non-critical)
-    if detect_jetson; then
-        validation_passed=$((validation_passed + 1))
-    else
-        warnings=$((warnings + 1))
-    fi
-    echo ""
+    if lokale_ki_an; then
+        # Detect platform (non-critical)
+        if detect_jetson; then
+            validation_passed=$((validation_passed + 1))
+        else
+            warnings=$((warnings + 1))
+        fi
+        echo ""
 
-    # Check JetPack (non-critical if not on Jetson)
-    if check_jetpack_version; then
-        validation_passed=$((validation_passed + 1))
-    else
-        warnings=$((warnings + 1))
-    fi
-    echo ""
+        # Check JetPack (non-critical if not on Jetson)
+        if check_jetpack_version; then
+            validation_passed=$((validation_passed + 1))
+        else
+            warnings=$((warnings + 1))
+        fi
+        echo ""
 
-    # Check GPU (critical for AI features)
-    if check_gpu; then
-        validation_passed=$((validation_passed + 1))
+        # Check GPU (critical for AI features)
+        if check_gpu; then
+            validation_passed=$((validation_passed + 1))
+        else
+            log_error "GPU check failed. AI services will not work without GPU."
+            log_error "Ohne lokale KI installieren: ./install.sh --ohne-lokale-ki"
+            return 1
+        fi
+        echo ""
     else
-        log_error "GPU check failed. AI services will not work without GPU."
-        return 1
+        log_info "Lokale KI ist nicht gewaehlt: Jetson, JetPack und Grafikkarte werden nicht geprueft"
+        echo ""
     fi
-    echo ""
 
     # Check RAM (critical)
     if ! check_ram; then
@@ -519,7 +540,9 @@ check_requirements() {
 
     # Check NVIDIA Container Runtime (optional but recommended)
     # Use 'docker info' instead of pulling a test image (works on ARM64 Jetson)
-    if grep -q "nvidia" <<<"$(docker info 2>/dev/null)"; then
+    if ! lokale_ki_an; then
+        log_info "Ohne lokale KI: keine NVIDIA-Laufzeit noetig"
+    elif grep -q "nvidia" <<<"$(docker info 2>/dev/null)"; then
         log_success "NVIDIA Container Runtime detected"
     elif nvidia-smi &>/dev/null; then
         log_success "NVIDIA GPU detected (nvidia-smi works)"
@@ -797,11 +820,13 @@ build_images() {
     # Capture exit code separately from output filtering
     local build_output
     # All services with a build: directive must be listed here, otherwise they are
-    # built implicitly (and invisibly) later during `docker compose up`. llm-service
-    # (compose.ai.yaml) and document-indexer (compose.ai.yaml) were previously missing.
+    # built implicitly (and invisibly) later during `docker compose up`.
     # backup-service (compose.monitoring.yaml) fehlte bis zum 28.08.2026 -- siehe
     # `start_services`. Gehalten wird die Liste von `scripts/test/dienste.py`.
-    build_output=$(docker compose build --parallel metrics-collector dashboard-backend dashboard-frontend egress-proxy embedding-service llm-service document-indexer self-healing-agent backup-service 2>&1) || {
+    # Die KI-Dienste kommen aus `ki_dienste` (scripts/lib/lokale-ki.sh): leer,
+    # wenn dieses Geraet lokale KI nicht gewaehlt hat.
+    # shellcheck disable=SC2046
+    build_output=$(docker compose build --parallel metrics-collector dashboard-backend dashboard-frontend egress-proxy document-indexer self-healing-agent backup-service $(ki_dienste) 2>&1) || {
         log_error "Docker build failed — check Dockerfiles and build context"
         echo "$build_output" | tail -20
         return 1
@@ -1044,6 +1069,23 @@ profil_dienste_ohne_schicht() {
     printf '%s\n' "$aus"
 }
 
+# Wer lokale KI abwaehlt, soll ihre Container nicht behalten: `down` und
+# `--remove-orphans` lassen Dienste eines ausgeschalteten Profils stehen, und mit
+# `restart: always` kaemen sie nach jedem Neustart wieder. Die Modelle bleiben
+# im Volume.
+ki_dienste_abschalten() {
+    local da
+    da="$(docker ps -aq --filter "label=com.docker.compose.project=${ARASUL_PROJEKT}" \
+        --filter "label=com.docker.compose.service=llm-service" 2>/dev/null || true)$(docker ps -aq \
+        --filter "label=com.docker.compose.project=${ARASUL_PROJEKT}" \
+        --filter "label=com.docker.compose.service=embedding-service" 2>/dev/null || true)"
+    [ -n "$da" ] || return 0
+    # shellcheck disable=SC2086
+    docker compose --profile "$KI_PROFIL" rm -sf $KI_DIENSTE >/dev/null 2>&1 \
+        && log_info "Container der lokalen KI entfernt (Modelle bleiben im Volume)" \
+        || log_warning "Container der lokalen KI nicht entfernt: docker compose --profile ${KI_PROFIL} rm -sf ${KI_DIENSTE}"
+}
+
 # Start all services
 start_services() {
     log_info "Starting all services in deterministic order..."
@@ -1057,11 +1099,22 @@ start_services() {
     docker compose up -d metrics-collector
     wait_for_healthy metrics-collector 30 || true
 
-    # Layer 3: AI services (longer timeout - model loading)
-    docker compose up -d llm-service embedding-service
-    log_info "Waiting for LLM and Embedding services (this may take a while)..."
-    wait_for_healthy llm-service 120 "docker compose exec -T llm-service curl -sf http://localhost:11434/api/tags" || true
-    wait_for_healthy embedding-service 120 "docker compose exec -T embedding-service curl -sf http://localhost:11435/health" || true
+    # Layer 3: AI services (longer timeout - model loading), nur wenn gewaehlt.
+    # `docker compose up <dienst>` schaltet das Profil eines GENANNTEN Dienstes
+    # von selbst ein; ein fester Name an dieser Stelle startete die KI also auch
+    # auf einem Geraet, das sie abgewaehlt hat.
+    local ki
+    ki="$(ki_dienste)"
+    if [ -n "$ki" ]; then
+        # shellcheck disable=SC2086
+        docker compose up -d $ki
+        log_info "Waiting for LLM and Embedding services (this may take a while)..."
+        wait_for_healthy llm-service 120 "docker compose exec -T llm-service curl -sf http://localhost:11434/api/tags" || true
+        wait_for_healthy embedding-service 120 "docker compose exec -T embedding-service curl -sf http://localhost:11435/health" || true
+    else
+        log_info "Lokale KI ist nicht gewaehlt: ${KI_DIENSTE} bleiben aus"
+        ki_dienste_abschalten
+    fi
 
     # Layer 4: Reverse proxy
     docker compose up -d reverse-proxy
@@ -1126,6 +1179,58 @@ start_services() {
     gib_data_dem_benutzer
 
     log_success "All services started"
+}
+
+# Die beiden KI-Proben des Rauchtests, nur mit lokaler KI. Laeuft INNERHALB von
+# `run_smoke_tests` und setzt dessen `failed` und `warnings`.
+rauchtest_lokale_ki() {
+    if dienst_pruefen "LLM Service" llm-service 120 \
+        docker compose exec -T llm-service curl -sf http://localhost:11434/api/tags; then
+        # Kein Modell ist der Normalfall auf einem frischen Geraet, und ohne
+        # Auffangnetz waere genau dieser Normalfall das stille Ende des
+        # Bootstraps: `grep -o` ohne Treffer gibt 1 zurueck.
+        local modelle antwort
+        antwort=$(docker compose exec -T llm-service curl -s http://localhost:11434/api/tags 2>/dev/null)
+        modelle=$(grep -o '"name"' <<<"$antwort" | wc -l || true)
+        if trockenlauf; then
+            uebersprungen "Modellzaehlung (ohne GPU holt der Lauf kein Modell)"
+        elif [ "${modelle:-0}" -gt 0 ]; then
+            log_success "LLM Models: ${modelle} model(s) available"
+        elif [ -n "${MODELL_LOG:-}" ]; then
+            # Kein Mangel, sondern der Zustand der ersten Stunde.
+            log_info "LLM Models: noch keins -- das Standardmodell wird gerade geholt (${MODELL_LOG})"
+        else
+            log_warning "LLM Models: keins geladen"
+            log_info "Nachholen: ./arasul modell"
+            warnings=1
+        fi
+    fi
+
+    if trockenlauf; then
+        # Ohne GPU und ohne Modell-Zwischenspeicher laedt der Dienst bge-m3 beim
+        # ersten Start aus dem Netz und rechnet auf der CPU: das kann laenger
+        # dauern als die 120 Sekunden dieser Probe. Das ist hier kein Fehler des
+        # Dienstes; `scripts/test/spark-trockenlauf.sh` wartet danach weiter und
+        # verlangt `healthy`.
+        if wait_for_healthy embedding-service 120 \
+            docker compose exec -T embedding-service curl -sf http://localhost:11435/health; then
+            log_success "Embedding Service: OK (auf der CPU)"
+        else
+            uebersprungen "Embedding Service noch nicht bereit (laedt das Modell auf der CPU); der Trockenlauf wartet danach weiter"
+        fi
+    elif dienst_pruefen "Embedding Service" embedding-service 120 \
+        docker compose exec -T embedding-service curl -sf http://localhost:11435/health; then
+        local einbettung
+        einbettung=$(docker compose exec -T embedding-service curl -s --max-time 5 \
+            http://localhost:11435/embed -H "Content-Type: application/json" \
+            -d '{"texts":["test"]}' 2>/dev/null)
+        if grep -q "vectors" <<<"$einbettung"; then
+            log_success "Embeddings Inference: OK"
+        else
+            log_warning "Embeddings Inference: Model may not be ready"
+            warnings=1
+        fi
+    fi
 }
 
 # Run smoke tests
@@ -1212,52 +1317,10 @@ run_smoke_tests() {
         fi
     fi
 
-    if dienst_pruefen "LLM Service" llm-service 120 \
-        docker compose exec -T llm-service curl -sf http://localhost:11434/api/tags; then
-        # Kein Modell ist der Normalfall auf einem frischen Geraet, und ohne
-        # Auffangnetz waere genau dieser Normalfall das stille Ende des
-        # Bootstraps: `grep -o` ohne Treffer gibt 1 zurueck.
-        local modelle antwort
-        antwort=$(docker compose exec -T llm-service curl -s http://localhost:11434/api/tags 2>/dev/null)
-        modelle=$(grep -o '"name"' <<<"$antwort" | wc -l || true)
-        if trockenlauf; then
-            uebersprungen "Modellzaehlung (ohne GPU holt der Lauf kein Modell)"
-        elif [ "${modelle:-0}" -gt 0 ]; then
-            log_success "LLM Models: ${modelle} model(s) available"
-        elif [ -n "${MODELL_LOG:-}" ]; then
-            # Kein Mangel, sondern der Zustand der ersten Stunde.
-            log_info "LLM Models: noch keins -- das Standardmodell wird gerade geholt (${MODELL_LOG})"
-        else
-            log_warning "LLM Models: keins geladen"
-            log_info "Nachholen: ./arasul modell"
-            warnings=1
-        fi
-    fi
-
-    if trockenlauf; then
-        # Ohne GPU und ohne Modell-Zwischenspeicher laedt der Dienst bge-m3 beim
-        # ersten Start aus dem Netz und rechnet auf der CPU: das kann laenger
-        # dauern als die 120 Sekunden dieser Probe. Das ist hier kein Fehler des
-        # Dienstes; `scripts/test/spark-trockenlauf.sh` wartet danach weiter und
-        # verlangt `healthy`.
-        if wait_for_healthy embedding-service 120 \
-            docker compose exec -T embedding-service curl -sf http://localhost:11435/health; then
-            log_success "Embedding Service: OK (auf der CPU)"
-        else
-            uebersprungen "Embedding Service noch nicht bereit (laedt das Modell auf der CPU); der Trockenlauf wartet danach weiter"
-        fi
-    elif dienst_pruefen "Embedding Service" embedding-service 120 \
-        docker compose exec -T embedding-service curl -sf http://localhost:11435/health; then
-        local einbettung
-        einbettung=$(docker compose exec -T embedding-service curl -s --max-time 5 \
-            http://localhost:11435/embed -H "Content-Type: application/json" \
-            -d '{"texts":["test"]}' 2>/dev/null)
-        if grep -q "vectors" <<<"$einbettung"; then
-            log_success "Embeddings Inference: OK"
-        else
-            log_warning "Embeddings Inference: Model may not be ready"
-            warnings=1
-        fi
+    if lokale_ki_an; then
+        rauchtest_lokale_ki
+    else
+        log_info "Lokale KI: nicht gewaehlt, Modell und Einbettung werden nicht geprueft"
     fi
 
     # Der eigene Health-Status des Agenten und nicht `pgrep`: sein Healthcheck
@@ -1473,6 +1536,10 @@ install_systemd_timers() {
 MODELL_LOG=""
 standardmodell_holen() {
     MODELL_LOG=""
+    if ! lokale_ki_an; then
+        log_info "Ohne lokale KI: es wird kein Modell geholt"
+        return 0
+    fi
     if trockenlauf; then
         uebersprungen "Standardmodell $(env_wert LLM_MODEL) (kein GPU, kein Platz fuer 17 GB)"
         return 0
@@ -1500,6 +1567,10 @@ standardmodell_holen() {
 # `./arasul modell [kennung]`: dasselbe im Vordergrund, zum Nachholen.
 cmd_modell() {
     shift || true
+    if ! lokale_ki_an; then
+        log_error "Dieses Geraet hat keine lokale KI gewaehlt, es laeuft kein Modell."
+        exit 1
+    fi
     bash "${SCRIPT_DIR}/scripts/util/modell-holen.sh" --env-nachziehen "$@"
 }
 
@@ -1514,12 +1585,35 @@ cmd_modell() {
 # was er tut.
 uebergib_an_install() {
     [ "$1" -eq 0 ] || return 0
+    shift
     [ -f "${SCRIPT_DIR}/arasul-release.json" ] || return 0
     local fassung
     fassung=$(sed -n 's/.*"fassung"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${SCRIPT_DIR}/arasul-release.json")
     [ -n "$fassung" ] || return 0
     [ "$(env_wert SYSTEM_VERSION)" != "$fassung" ] || return 0
-    exec bash "${SCRIPT_DIR}/install.sh"
+    exec bash "${SCRIPT_DIR}/install.sh" "$@"
+}
+
+# Die Wahl steht danach in der `.env` oder, solange es keine gibt, in der
+# Umgebung: `interactive_setup.sh` liest `ARASUL_LOKALE_KI` und schreibt sie,
+# und `lokale_ki_an` liest bis dahin `COMPOSE_PROFILES`.
+lokale_ki_festlegen() {
+    local satz
+    if [ -f .env ] && [ "$FORCE_SETUP" != "true" ]; then
+        if [ -n "$LOKALE_KI_WUNSCH" ]; then
+            lokale_ki_setzen .env "$LOKALE_KI_WUNSCH" || { log_error ".env ist nicht zu schreiben"; exit 1; }
+        else
+            satz="$(lokale_ki_nachtragen .env)" || { log_error ".env ist nicht zu schreiben, Abbruch vor jeder Aenderung"; exit 1; }
+            [ -z "$satz" ] || log_info "$satz"
+        fi
+        return 0
+    fi
+    [ -n "$LOKALE_KI_WUNSCH" ] || LOKALE_KI_WUNSCH="$(lokale_ki_wahl .env)"
+    ARASUL_LOKALE_KI="$(lokale_ki_entscheiden "$LOKALE_KI_WUNSCH")" || exit 1
+    export ARASUL_LOKALE_KI
+    # `--force-setup` ueber einer alten `.env`: bis das Setup sie neu schreibt,
+    # soll die Hardwarepruefung schon nach der neuen Wahl gehen.
+    [ ! -f .env ] || lokale_ki_setzen .env "$ARASUL_LOKALE_KI" || true
 }
 
 cmd_bootstrap() {
@@ -1545,13 +1639,22 @@ cmd_bootstrap() {
     ADMIN_USER_INITIALIZED=0
     trap 'redact_plaintext_password_on_exit 2>/dev/null' EXIT
 
+    # 0. Lokale KI: ja oder nein (scripts/lib/lokale-ki.sh). VOR der
+    # Hardwarepruefung, denn davon haengt ab, was sie verlangt.
+    lokale_ki_festlegen
+
     # 1. Hardware validieren
     if ! validate_hardware; then
         log_error "Hardware-Validierung fehlgeschlagen."
         log_info "Mindestanforderungen:"
-        log_info "  - NVIDIA GPU mit installierten Treibern"
-        log_info "  - Mindestens 16GB RAM (32GB+ empfohlen)"
-        log_info "  - Mindestens 64GB Speicherplatz (128GB+ empfohlen)"
+        if lokale_ki_an; then
+            log_info "  - NVIDIA GPU mit installierten Treibern"
+            log_info "  - Mindestens 16GB RAM (32GB+ empfohlen)"
+            log_info "  - Mindestens ${PLATTE_MIN_MIT_KI}GB Speicherplatz (128GB+ empfohlen)"
+        else
+            log_info "  - Mindestens 4GB RAM (8GB empfohlen)"
+            log_info "  - Mindestens ${PLATTE_MIN_OHNE_KI}GB Speicherplatz"
+        fi
         exit 1
     fi
 
@@ -1752,8 +1855,16 @@ cmd_bootstrap() {
 }
 
 # Start command
+# Vor jedem `up` von Hand: ein Geraet von frueher behaelt seine KI-Dienste.
+ki_profil_nachtragen() {
+    local satz
+    satz="$(lokale_ki_nachtragen .env)" || { log_error ".env ist nicht zu schreiben, es wird nichts gestartet"; exit 1; }
+    [ -z "$satz" ] || log_info "$satz"
+}
+
 cmd_start() {
     log_info "Starting Arasul Platform..."
+    ki_profil_nachtragen
     docker compose up -d
     log_success "Platform started"
 }
@@ -1790,6 +1901,7 @@ cmd_logs() {
 
 # Update command
 cmd_update() {
+    ki_profil_nachtragen
     log_info "Pulling latest images..."
     docker compose pull
     log_info "Rebuilding custom images..."
@@ -1985,6 +2097,8 @@ cmd_help() {
     echo "Commands:"
     echo "  setup             - Interaktive Konfiguration starten"
     echo "  bootstrap         - Plattform erstmalig einrichten und starten"
+    echo "    --ohne-lokale-ki  Ohne Sprachmodelle am Geraet (keine Grafikkarte noetig)"
+    echo "    --mit-lokaler-ki  Mit Sprachmodellen am Geraet (NVIDIA-Grafikkarte)"
     echo "    --skip-pull       Kein Docker Pull (fuer Factory-Images)"
     echo "    --skip-build      Kein Docker Build (fuer Factory-Images)"
     echo "    --force-setup     Setup erneut ausfuehren auch wenn .env existiert"
@@ -2035,8 +2149,21 @@ case "${1:-help}" in
         # `install.sh`, wenn es eine vorhandene Installation uebernommen oder
         # eine vorhandene `.env` vorgefunden hat.
         AKTUALISIERUNG=false
+        LOKALE_KI_WUNSCH="${ARASUL_LOKALE_KI:-}"
+        ki_schalter=""
+        case "$LOKALE_KI_WUNSCH" in
+            ja) ki_schalter=--mit-lokaler-ki ;;
+            nein) ki_schalter=--ohne-lokale-ki ;;
+            *) LOKALE_KI_WUNSCH="" ;;
+        esac
+        andere=0
         shift
         for arg in "$@"; do
+            case "$arg" in
+                --ohne-lokale-ki) LOKALE_KI_WUNSCH=nein; ki_schalter="$arg"; continue ;;
+                --mit-lokaler-ki) LOKALE_KI_WUNSCH=ja; ki_schalter="$arg"; continue ;;
+            esac
+            andere=$((andere + 1))
             case "$arg" in
                 --skip-pull)      SKIP_PULL=true ;;
                 --skip-build)     SKIP_BUILD=true ;;
@@ -2044,7 +2171,10 @@ case "${1:-help}" in
                 --aktualisierung) AKTUALISIERUNG=true ;;
             esac
         done
-        uebergib_an_install "$#"
+        # Der KI-Schalter zaehlt nicht als Option: `./arasul bootstrap
+        # --ohne-lokale-ki` in einem frischen Artefakt ist weiter eine
+        # Erstinstallation und reicht ihn an install.sh durch.
+        uebergib_an_install "$andere" ${LOKALE_KI_WUNSCH:+"$ki_schalter"}
         cmd_bootstrap
         ;;
     start)

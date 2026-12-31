@@ -95,7 +95,7 @@ A="${TMP}/geraet/arasul-9.9.7"
 B="${TMP}/geraet/arasul-9.9.8"
 C="${TMP}/geraet/arasul-9.9.9"
 
-if ! (cd "$A" && ./install.sh --nur-vorbereiten --passwort 'AbnahmeCi2026x') >"${TMP}/install-a.log" 2>&1; then
+if ! (cd "$A" && ./install.sh --nur-vorbereiten --mit-lokaler-ki --passwort 'AbnahmeCi2026x') >"${TMP}/install-a.log" 2>&1; then
   echo -e "   ${ROT}install.sh in 9.9.7 ist nicht durchgelaufen:${AUS}"
   sed 's/^/     /' "${TMP}/install-a.log"
   exit 1

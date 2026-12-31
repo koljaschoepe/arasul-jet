@@ -31,6 +31,9 @@ if [ "${1:-}" = "--non-interactive" ] || [ "${1:-}" = "-n" ]; then
 fi
 
 # Cleanup on Ctrl+C - partielle Dateien entfernen
+# shellcheck source=lib/lokale-ki.sh
+source "${PROJECT_ROOT}/scripts/lib/lokale-ki.sh"
+
 SETUP_ENV_WRITTEN=false
 cleanup_on_abort() {
     echo ""
@@ -511,10 +514,17 @@ main() {
 
     print_step 5 6 "KI-Modell"
 
+    # Lokale KI, ja oder nein: von `install.sh` oder `./arasul bootstrap`
+    # mitgegeben; wer dieses Skript allein ruft, wird hier gefragt.
+    LOKALE_KI="$(lokale_ki_entscheiden "${ARASUL_LOKALE_KI:-}")" || exit 1
+
     # Parse empfohlene Modelle
     IFS=',' read -ra MODEL_LIST <<< "$RECOMMENDED_MODELS_STR"
 
-    if [ "$NON_INTERACTIVE" = true ]; then
+    if [ "$LOKALE_KI" = nein ]; then
+        LLM_MODEL=""
+        print_ok "Ohne lokale KI: kein Modell auf diesem Geraet"
+    elif [ "$NON_INTERACTIVE" = true ]; then
         LLM_MODEL="${LLM_MODEL:-$DEFAULT_LLM_MODEL}"
         print_ok "Modell: ${LLM_MODEL}"
     else
@@ -563,7 +573,7 @@ main() {
     echo -e "  Administrator:  ${GREEN}${ADMIN_USERNAME}${NC}"
     echo -e "  E-Mail:         ${ADMIN_EMAIL}"
     echo -e "  Hostname:       ${GREEN}${SETUP_HOSTNAME}.local${NC}"
-    echo -e "  KI-Modell:      ${GREEN}${LLM_MODEL}${NC}"
+    echo -e "  KI-Modell:      ${GREEN}${LLM_MODEL:-keins (ohne lokale KI)}${NC}"
     echo -e "  Auto-Reboot:    $([ "$UNATTENDED_MODE" = true ] && echo "${GREEN}aktiviert${NC}" || echo "deaktiviert")"
     echo -e "  Tailscale:      $([ "$TAILSCALE_ENABLED" = true ] && echo "${GREEN}aktiviert${NC}" || echo "deaktiviert")"
     echo -e "  Profil:         ${DEVICE_PROFILE}"
@@ -626,6 +636,13 @@ POSTGRES_PORT=5432
 # --- Datenbank (erweitert) ---
 POSTGRES_MAX_CONNECTIONS=200
 
+# --- Bausteine ---
+# Lokale KI: \`ja\` faehrt die Sprachmodelle am Geraet (Profil lokale-ki in
+# COMPOSE_PROFILES), \`nein\` laesst sie weg. Aendern mit
+# ./install.sh --ohne-lokale-ki oder --mit-lokaler-ki.
+ARASUL_LOKALE_KI=${LOKALE_KI}
+COMPOSE_PROFILES=$([ "$LOKALE_KI" = ja ] && echo "$KI_PROFIL" || true)
+
 # --- KI-Modell ---
 LLM_MODEL=${LLM_MODEL}
 LLM_SERVICE_HOST=llm-service
@@ -680,6 +697,11 @@ ENVEOF
         local profile_config
         profile_config=$(get_config_for_profile "$DEVICE_PROFILE" 2>/dev/null || true)
 
+        # Ohne lokale KI nennt die .env kein Modell, auch nicht das empfohlene.
+        if [ "$LOKALE_KI" = nein ]; then
+            profile_config=$(grep -vE '^(LLM_MODEL|RECOMMENDED_MODELS)=' <<<"$profile_config" || true)
+        fi
+
         if [ -n "$profile_config" ]; then
             {
                 echo ""
@@ -698,6 +720,12 @@ ENVEOF
                 echo "JETSON_CPU_CORES=${DEVICE_CORES}"
             } >> "$env_file_tmp"
         fi
+    fi
+
+    # Die Datei gibt es nur auf einem Jetson. Fehlt sie, legte Docker fuer den
+    # Bindmount des Backends auf dem Host einen ORDNER /etc/nv_tegra_release an.
+    if [ ! -f /etc/nv_tegra_release ] && ! grep -q "^NV_TEGRA_RELEASE=" "$env_file_tmp"; then
+        printf '\n# Kein Jetson: statt /etc/nv_tegra_release (compose.app.yaml)\nNV_TEGRA_RELEASE=/dev/null\n' >> "$env_file_tmp"
     fi
 
     # Berechtigungen setzen BEVOR atomic move (damit .env nie mit 644 sichtbar ist)

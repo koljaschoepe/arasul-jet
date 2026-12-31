@@ -105,7 +105,7 @@ const { app } = require('../../src/server');
 function mockHealthyServices() {
   dockerService.getAllServicesStatus.mockResolvedValue({
     llm: { status: 'healthy' },
-    embedding: { status: 'healthy' },
+    embeddings: { status: 'healthy' },
     postgres: { status: 'healthy' },
     self_healing: { status: 'healthy' }
   });
@@ -154,6 +154,46 @@ describe('System Routes', () => {
       expect(response.body).toHaveProperty('timestamp');
     });
 
+    // J66: ohne lokale KI fehlen Modell, Einbettung und Grafikkarte mit Absicht.
+    test('ohne lokale KI: OK ohne Warnung, auch ohne Grafikkarte', async () => {
+      const vorher = process.env.COMPOSE_PROFILES;
+      const { getGpuInfo } = require('../../src/utils/hardware');
+      const axiosGet = axios.get;
+      dockerService.getAllServicesStatus.mockResolvedValue({
+        postgres: { status: 'healthy' },
+        self_healing: { status: 'healthy' },
+      });
+      mockNormalMetrics();
+      getGpuInfo.mockResolvedValue({ available: false });
+      try {
+        process.env.COMPOSE_PROFILES = 'firmenordner';
+        const ohne = await request(app).get('/api/system/status');
+        expect(ohne.body).toMatchObject({
+          status: 'OK',
+          lokale_ki: false,
+          llm: 'nicht_gewaehlt',
+          embeddings: 'nicht_gewaehlt',
+          warnings: [],
+        });
+        db.healthCheck = jest.fn().mockResolvedValue({ healthy: true, latency: 1 });
+        const gesund = await request(app).get('/api/health?detail=true');
+        expect(gesund.body.status).toBe('OK');
+        expect(gesund.body.checks.ollama).toEqual({ status: 'nicht_gewaehlt' });
+        expect(axiosGet).not.toHaveBeenCalled();
+
+        process.env.COMPOSE_PROFILES = 'lokale-ki';
+        const mit = await request(app).get('/api/system/status');
+        expect(mit.body).toMatchObject({ status: 'WARNING', lokale_ki: true, llm: 'unknown' });
+      } finally {
+        getGpuInfo.mockResolvedValue({ available: true, name: 'Test GPU' });
+        if (vorher === undefined) {
+          delete process.env.COMPOSE_PROFILES;
+        } else {
+          process.env.COMPOSE_PROFILES = vorher;
+        }
+      }
+    });
+
     test('should return WARNING when CPU is high', async () => {
       mockHealthyServices();
 
@@ -180,7 +220,7 @@ describe('System Routes', () => {
     test('should return CRITICAL when a service is down', async () => {
       dockerService.getAllServicesStatus.mockResolvedValue({
         llm: { status: 'exited' },
-        embedding: { status: 'healthy' },
+        embeddings: { status: 'healthy' },
             postgres: { status: 'healthy' },
         self_healing: { status: 'healthy' }
       });
@@ -197,7 +237,7 @@ describe('System Routes', () => {
     test('should return WARNING when a service is restarting', async () => {
       dockerService.getAllServicesStatus.mockResolvedValue({
         llm: { status: 'restarting' },
-        embedding: { status: 'healthy' },
+        embeddings: { status: 'healthy' },
             postgres: { status: 'healthy' },
         self_healing: { status: 'healthy' }
       });
@@ -241,7 +281,7 @@ describe('System Routes', () => {
     test('should report self_healing_active as false when self_healing service is not healthy', async () => {
       dockerService.getAllServicesStatus.mockResolvedValue({
         llm: { status: 'healthy' },
-        embedding: { status: 'healthy' },
+        embeddings: { status: 'healthy' },
             postgres: { status: 'healthy' },
         self_healing: { status: 'exited' }
       });

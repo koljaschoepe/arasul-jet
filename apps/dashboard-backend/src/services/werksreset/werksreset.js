@@ -439,6 +439,10 @@ async function raeumeUmsysteme({ stufe, modelleLoeschen }) {
  * `llm_installed_models` wird ohnehin geleert, wenn diese Option gewaehlt ist.
  */
 async function loescheAlleModelle() {
+  const { lokaleKiAn } = require('../../utils/bausteine');
+  if (!lokaleKiAn()) {
+    return { entfernt: 0, namen: [], fehler: [] };
+  }
   const axios = require('axios');
   const services = require('../../config/services');
   const basis = services.llm.url;

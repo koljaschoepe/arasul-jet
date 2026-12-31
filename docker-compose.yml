@@ -3,9 +3,8 @@
 name: arasul-platform
 # Startup Order (enforced by depends_on in each compose file):
 #   1. postgres-db, docker-proxy   (compose.core.yaml)
-#   2. llm-service,                (compose.ai.yaml)
-#      embedding-service,
-#      document-indexer
+#   2. document-indexer,           (compose.ai.yaml)
+#      llm-service, embedding-service nur mit dem Profil `lokale-ki`
 #   3. metrics-collector            (compose.monitoring.yaml)
 #   4. reverse-proxy                (compose.core.yaml)
 #   5. dashboard-backend,           (compose.app.yaml)

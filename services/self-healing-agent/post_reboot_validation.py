@@ -15,7 +15,10 @@ import requests
 from datetime import datetime
 from typing import Dict, Optional
 
+from config import lokale_ki_an
 from sprache import komma
+
+LOKALE_KI = lokale_ki_an()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -44,13 +47,13 @@ POSTGRES_DB = os.getenv('POSTGRES_DB', 'arasul_db')
 
 METRICS_COLLECTOR_URL = f"http://{os.getenv('METRICS_COLLECTOR_HOST', 'metrics-collector')}:9100"
 
-# Critical services that must be healthy
+# Critical services that must be healthy. `llm-service` nur, wenn dieses Geraet
+# lokale KI gewaehlt hat.
 CRITICAL_SERVICES = [
     'postgres-db',
     'metrics-collector',
-    'llm-service',
     'dashboard-backend',
-]
+] + (['llm-service'] if LOKALE_KI else [])
 
 
 def connect_db(max_retries: int = 5) -> Optional[psycopg2.extensions.connection]:
@@ -211,6 +214,10 @@ def validate_post_reboot_state() -> tuple[bool, str]:
         all_passed = False
 
     # 5. Check GPU availability
+    if not LOKALE_KI:
+        validation_results.append("✅ Ohne lokale KI, kein Grafikprozessor nötig")
+        return all_passed, "\n".join(validation_results)
+
     logger.info("Checking GPU...")
     try:
         import subprocess

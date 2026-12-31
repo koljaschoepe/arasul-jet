@@ -9,7 +9,8 @@
 #
 # Phases:
 #   1. Infrastructure: postgres-db
-#   2. AI Services: llm-service, embedding-service
+#   2. AI Services: llm-service, embedding-service -- nur mit lokaler KI
+#      (Profil `lokale-ki`, scripts/lib/lokale-ki.sh)
 #   3. Application: dashboard-backend, dashboard-frontend, egress-proxy, reverse-proxy
 #   4. Monitoring: metrics-collector, self-healing-agent, backup-service, document-indexer
 #   5. Profile: was Compose mit den gesetzten `COMPOSE_PROFILES` darueber
@@ -43,6 +44,8 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # steht in `arasul`.
 # shellcheck source=../lib/installation.sh
 source "${SCRIPT_DIR}/../lib/installation.sh"
+# shellcheck source=../lib/lokale-ki.sh
+source "${SCRIPT_DIR}/../lib/lokale-ki.sh"
 if [ -f "${PROJECT_DIR}/${ARASUL_ABGEGEBEN}" ]; then
     echo "Dieses Verzeichnis ist nicht mehr das Geraet, es wird hier nichts gestartet." >&2
     sed -n '3,$p' "${PROJECT_DIR}/${ARASUL_ABGEGEBEN}" >&2
@@ -72,7 +75,20 @@ mkdir -p "$LOG_DIR"
 
 # Phase definitions: space-separated service names
 PHASE1_SERVICES="postgres-db"
-PHASE2_SERVICES="llm-service embedding-service"
+# Ein Geraet von vor J66 nennt das Profil noch nicht und behaelt seine KI-Dienste
+# (E2). Ist die .env nicht zu schreiben, gilt es fuer diesen Start trotzdem.
+if ! KI_SATZ="$(lokale_ki_nachtragen "${PROJECT_DIR}/.env")"; then
+    KI_SATZ="Lokale KI: .env nicht zu schreiben, das Profil gilt nur fuer diesen Start"
+    KI_PROFILE="$(_ki_env_lesen "${PROJECT_DIR}/.env" COMPOSE_PROFILES)"
+    export COMPOSE_PROFILES="${KI_PROFILE:+$KI_PROFILE,}${KI_PROFIL}"
+elif [ -n "$KI_SATZ" ]; then
+    # `arasul-platform.service` laedt die .env als Umgebung (EnvironmentFile),
+    # BEVOR dieses Skript sie ergaenzt, und fuer Compose schlaegt die Umgebung
+    # die Datei. Der alte Wert naehme den eben eingetragenen sonst zurueck.
+    COMPOSE_PROFILES="$(_ki_env_lesen "${PROJECT_DIR}/.env" COMPOSE_PROFILES)"
+    export COMPOSE_PROFILES
+fi
+PHASE2_SERVICES="$(ki_dienste "${PROJECT_DIR}/.env")"
 PHASE3_SERVICES="dashboard-backend dashboard-frontend egress-proxy reverse-proxy"
 PHASE4_SERVICES="metrics-collector self-healing-agent backup-service document-indexer"
 
@@ -205,6 +221,7 @@ main() {
     log "INFO" "============================================"
     log "INFO" "ARASUL PLATFORM - Orchestrated Startup"
     log "INFO" "============================================"
+    [ -z "$KI_SATZ" ] || log "INFO" "$KI_SATZ"
 
     # Optional: pull images first
     if ! $SKIP_PULL; then
@@ -220,8 +237,12 @@ main() {
     # Start phases
     # shellcheck disable=SC2086
     start_phase 1 "Infrastructure" $PHASE1_SERVICES
-    # shellcheck disable=SC2086
-    start_phase 2 "AI Services" $PHASE2_SERVICES
+    if [ -n "$PHASE2_SERVICES" ]; then
+        # shellcheck disable=SC2086
+        start_phase 2 "AI Services" $PHASE2_SERVICES
+    else
+        log "INFO" "=== Phase 2: AI Services === lokale KI ist nicht gewaehlt"
+    fi
     # shellcheck disable=SC2086
     start_phase 3 "Application" $PHASE3_SERVICES
     # shellcheck disable=SC2086

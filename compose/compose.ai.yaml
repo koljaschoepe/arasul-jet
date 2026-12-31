@@ -1,5 +1,13 @@
 # Arasul Platform - AI Services
 # LLM (Ollama), Embedding, Document Indexer (Text-Extraktion)
+#
+# LOKALE KI IST EIN BAUSTEIN (J66, 31.12.2026). `llm-service` und
+# `embedding-service` tragen `profiles: [lokale-ki]` und fahren nur hoch, wenn
+# `COMPOSE_PROFILES` in der `.env` es nennt -- dasselbe Muster wie `firmenordner`
+# und `terminal`. Die Wahl trifft die Installation (`./install.sh
+# --ohne-lokale-ki`), Geraete von frueher bekommen das Profil vor jedem Update
+# nachgetragen. Alles dazu: `scripts/lib/lokale-ki.sh`. Der `document-indexer`
+# gehoert zum Kern: er liest Text aus Dateien und braucht keine GPU.
 
 x-logging: &default-logging
   driver: json-file
@@ -14,6 +22,7 @@ x-security: &default-security
 services:
   # 1. LLM Service (Ollama)
   llm-service:
+    profiles: [lokale-ki]
     build:
       context: ..
       # `Dockerfile` ist der JetPack-6-Bau (Orin), `Dockerfile.spark` der fuer
@@ -124,11 +133,7 @@ services:
 
   # 2. Embedding Service
   embedding-service:
-    # Kein Profil: der Dienst wird gebraucht. Er stand bis zum 24.08.2026 in
-    # 'classic-rag', obwohl sieben Stellen ausserhalb des klassischen RAG ihn
-    # rufen — darunter die OpenAI-kompatible Schnittstelle /v1/embeddings und
-    # das Wissensraum-Routing. Auf dem Geraet lief er deshalb ohnehin, nur
-    # sagte die Datei etwas anderes.
+    profiles: [lokale-ki]
     build:
       context: ..
       # Wie beim llm-service: `Dockerfile.spark` baut ohne L4T-Abbild auf

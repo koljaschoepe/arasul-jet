@@ -10,6 +10,8 @@
 
 - [ ] JetPack 6 geflasht, Gerät bootet, SSH-Zugang steht.
 - [ ] `docker` und `docker compose` (V2) installiert: `docker compose version`.
+- [ ] **Ohne lokale KI** (`./install.sh --ohne-lokale-ki`, x86-Linux ohne Grafikkarte): die
+      NVIDIA-Punkte entfallen, es genügen 40 GB frei und 4 GB RAM (8 GB empfohlen).
 - [ ] NVIDIA Container Runtime aktiv: `docker info | grep -i nvidia` liefert einen Treffer.
 - [ ] Mindestens ~64 GB freier Speicher auf der Zielpartition: `df -BG .`.
 - [ ] Repo ausgecheckt, im Repo-Root (`./arasul` vorhanden).

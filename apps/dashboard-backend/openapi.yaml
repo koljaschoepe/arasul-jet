@@ -146,13 +146,16 @@ components:
           type: string
           enum: [OK, WARNING, CRITICAL]
           description: Overall system status
+        lokale_ki:
+          type: boolean
+          description: Whether this device runs local AI (compose profile `lokale-ki`)
         llm:
           type: string
-          description: LLM service status
+          description: LLM service status, `nicht_gewaehlt` without local AI
           example: healthy
         embeddings:
           type: string
-          description: Embedding service status
+          description: Embedding service status, `nicht_gewaehlt` without local AI
         postgres:
           type: string
           description: PostgreSQL service status
@@ -296,6 +299,7 @@ paths:
                 $ref: '#/components/schemas/SystemStatus'
               example:
                 status: 'OK'
+                lokale_ki: true
                 llm: 'healthy'
                 embeddings: 'healthy'
                 postgres: 'healthy'

@@ -20,6 +20,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 
 cd "$PROJECT_ROOT"
+# shellcheck source=../lib/lokale-ki.sh
+source scripts/lib/lokale-ki.sh
 
 PASS=0
 FAIL=0
@@ -59,6 +61,7 @@ echo -e "${NC}"
 echo -e "${BOLD}Docker Services:${NC}"
 RUNNING_COUNT=$(docker compose ps --status running --format '{{.Name}}' 2>/dev/null | wc -l)
 check "Docker Compose erreichbar" test "$RUNNING_COUNT" -gt 0
+# Der Kern sind zehn Dienste, mit lokaler KI kommen zwei dazu.
 check "Mindestens 10 Services laufen" test "$RUNNING_COUNT" -ge 10
 echo "  (${RUNNING_COUNT} Services laufen)"
 echo ""
@@ -77,8 +80,12 @@ echo ""
 
 # AI services
 echo -e "${BOLD}KI-Services:${NC}"
-check "LLM-Service (Ollama)" docker compose exec -T llm-service ollama list
-check "Embedding-Service" curl -sf --max-time 10 http://localhost:11435/health
+if lokale_ki_an .env; then
+  check "LLM-Service (Ollama)" docker compose exec -T llm-service ollama list
+  check "Embedding-Service" curl -sf --max-time 10 http://localhost:11435/health
+else
+  echo "  Lokale KI ist nicht gewaehlt, nichts zu pruefen"
+fi
 echo ""
 
 # Network

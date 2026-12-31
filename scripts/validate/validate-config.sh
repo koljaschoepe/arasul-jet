@@ -8,6 +8,8 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG_PREFIX="CONFIG" source "${SCRIPT_DIR}/../lib/logging.sh"
+# shellcheck source=../lib/lokale-ki.sh
+source "${SCRIPT_DIR}/../lib/lokale-ki.sh"
 
 ERRORS=0
 WARNINGS=0
@@ -167,6 +169,9 @@ echo ""
 # LLM SERVICE CONFIGURATION
 ###############################################################################
 
+# Ohne lokale KI (scripts/lib/lokale-ki.sh) gibt es kein Modell zu verlangen.
+if lokale_ki_an "$ENV_FILE"; then
+
 log_info "Validating LLM Service Configuration..."
 
 validate_required_var "LLM_SERVICE_HOST"
@@ -202,6 +207,10 @@ validate_port "EMBEDDING_SERVICE_PORT"
 validate_required_var "EMBEDDING_MODEL"
 validate_number "EMBEDDING_VECTOR_SIZE" 128 4096
 validate_number "EMBEDDING_MAX_INPUT_TOKENS" 128 8192
+
+else
+    log_info "Lokale KI ist nicht gewaehlt: Modell und Einbettung werden nicht geprueft"
+fi
 
 echo ""
 

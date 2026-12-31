@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Dict, Optional
 
 from config import (
-    HEALING_INTERVAL, ENABLED, REBOOT_ENABLED, EXCLUDED_CONTAINERS,
+    HEALING_INTERVAL, ENABLED, LOKALE_KI, REBOOT_ENABLED, EXCLUDED_CONTAINERS,
     FAILURE_WINDOW_MINUTES, MAX_FAILURES_IN_WINDOW, CRITICAL_WINDOW_MINUTES,
     METRICS_COLLECTOR_URL, HEARTBEAT_URL, HEARTBEAT_INTERVAL_CYCLES,
     COMPOSE_PROJECT, WARTUNGSDATEI, WARTUNG_MAX_MINUTEN,
@@ -426,7 +426,9 @@ class SelfHealingEngine(DatabaseMixin, RecoveryActionsMixin, CategoryHandlersMix
 
     def handle_gpu_errors(self):
         """Handle GPU-specific errors and recovery"""
-        if not self.gpu_recovery:
+        # Ohne lokale KI rechnet hier nichts auf einer GPU, und jeder Hebel
+        # der GPU-Wiederherstellung greift nach `llm-service`.
+        if not self.gpu_recovery or not LOKALE_KI:
             return
 
         try:

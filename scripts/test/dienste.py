@@ -37,6 +37,13 @@ WAS HIER GEPRUEFT WIRD, dreierlei:
      schrieb schlicht „Up 28 seconds". Das ist die stillste Art, eine
      Ueberwachung zu verlieren -- gruen und tot sehen gleich aus.
 
+  5. LOKALE KI (J66, 31.12.2026). Die Dienste mit `profiles: [lokale-ki]` sind
+     genau `KI_DIENSTE` in `scripts/lib/lokale-ki.sh`, und KEINE Startliste
+     nennt sie beim Namen. Ein bei `docker compose up` genannter Dienst faehrt
+     auch ohne sein Profil hoch: ein fester `llm-service` in `start_services()`
+     macht eine Installation ohne Grafikkarte rot. Gestartet und gebaut werden
+     sie ueber `ki_dienste`.
+
 `profiles:` ist die Ausnahme und bleibt eine: `cloudflared` faehrt nur mit
 `--profile tunnel` und soll beim Bootstrap gerade NICHT hochkommen.
 
@@ -82,6 +89,7 @@ def compose_lesen(datei: Path) -> dict[str, dict]:
                 {
                     "build": False,
                     "profil": False,
+                    "profile": "",
                     "healthcheck": False,
                     "healthcheck_test": False,
                     "depends_on": set(),
@@ -93,6 +101,7 @@ def compose_lesen(datei: Path) -> dict[str, dict]:
                 dienste[name]["build"] = True
             elif schluessel == "profiles":
                 dienste[name]["profil"] = True
+                dienste[name]["profile"] = zeile.split(":", 1)[1]
             elif schluessel == "healthcheck":
                 dienste[name]["healthcheck"] = True
         elif einzug == 6 and name and schluessel == "healthcheck":
@@ -118,6 +127,7 @@ def compose(wurzel: Path) -> dict[str, dict]:
                 # ueberschreibt nichts, also wird nur dazugelegt.
                 gesamt[name]["build"] |= stand["build"]
                 gesamt[name]["profil"] |= stand["profil"]
+                gesamt[name]["profile"] += stand["profile"]
                 gesamt[name]["healthcheck"] |= stand["healthcheck"]
                 gesamt[name]["healthcheck_test"] |= stand["healthcheck_test"]
                 gesamt[name]["depends_on"] |= stand["depends_on"]
@@ -157,6 +167,53 @@ def huelle(start: set[str], dienste: dict[str, dict]) -> set[str]:
                 erreicht.add(weiter)
                 offen.append(weiter)
     return erreicht
+
+
+def ki_pruefen(wurzel: Path, dienste: dict[str, dict], arasul: str) -> int:
+    """Lokale KI: eine Liste, und keine Startliste nennt ihre Dienste fest."""
+    fehler = 0
+    lib = (wurzel / "scripts/lib/lokale-ki.sh").read_text(encoding="utf-8")
+    m = re.search(r"^KI_DIENSTE='([^']*)'", lib, re.M)
+    if not m:
+        raise SystemExit("scripts/lib/lokale-ki.sh: KI_DIENSTE nicht gefunden")
+    liste = set(m.group(1).split())
+    im_compose = {
+        n
+        for n, s in dienste.items()
+        if "lokale-ki" in re.findall(r"[\w-]+", s["profile"])
+    }
+    if liste != im_compose:
+        print(
+            f"KI     KI_DIENSTE ({', '.join(sorted(liste))}) und Profil lokale-ki "
+            f"im Compose ({', '.join(sorted(im_compose))}) sind verschieden"
+        )
+        fehler += 1
+
+    ohne_kommentar = lambda text: "\n".join(
+        z.split("#", 1)[0] if z.lstrip().startswith("#") else z for z in text.splitlines()
+    )
+    start = ohne_kommentar(block(arasul, "start_services"))
+    bau = ohne_kommentar(block(arasul, "build_images"))
+    hoch = (wurzel / "scripts/system/ordered-startup.sh").read_text(encoding="utf-8")
+    phasen = "\n".join(re.findall(r"^PHASE\d_SERVICES=.*$", hoch, re.M))
+    for ort, text in (
+        ("arasul start_services()", "\n".join(re.findall(r"docker compose up .*", start))),
+        ("arasul build_images()", "\n".join(re.findall(r"docker compose build .*", bau))),
+        ("ordered-startup.sh PHASE*_SERVICES", phasen),
+    ):
+        for name in sorted(im_compose):
+            if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text):
+                print(f"FEST   {ort}: {name} steht beim Namen da und faehrt auch ohne lokale KI hoch")
+                fehler += 1
+    for ort, text in (
+        ("arasul start_services()", start),
+        ("arasul build_images()", bau),
+        ("ordered-startup.sh", phasen),
+    ):
+        if "ki_dienste" not in text:
+            print(f"FEHLT  {ort}: fragt nicht nach ki_dienste, lokale KI faehrt dort nie hoch")
+            fehler += 1
+    return fehler
 
 
 def main() -> int:
@@ -201,6 +258,8 @@ def main() -> int:
         if stand["healthcheck"] and not stand["healthcheck_test"]:
             print(f"LEER   {name}: healthcheck: ohne test: -- Docker prueft nichts")
             fehler += 1
+
+    fehler += ki_pruefen(args.wurzel, dienste, arasul)
 
     if fehler:
         return 1

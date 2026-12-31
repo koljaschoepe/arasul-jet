@@ -13,6 +13,7 @@ const axios = require('axios');
 const logger = require('../../utils/logger');
 const database = require('../../database');
 const services = require('../../config/services');
+const { lokaleKiAn } = require('../../utils/bausteine');
 const modelLifecycleService = require('./modelLifecycleService');
 const { warUnsereEntladung, vergissEntladung } = require('./unloadRegistry');
 
@@ -81,6 +82,14 @@ class OllamaReadinessService {
    */
   async initialize(options = {}) {
     this.modelService = options.modelService || require('./modelService');
+
+    // Ohne lokale KI gibt es kein Ollama, auf das zu warten waere. Das Warten
+    // hielte den Start bis zur Zeitgrenze auf, und mit ihm Warteschlange und
+    // Flows, die danach drankommen.
+    if (!lokaleKiAn()) {
+      logger.info('[OllamaReadiness] Lokale KI ist nicht gewählt, kein Abgleich mit Ollama');
+      return { success: true, uebersprungen: true };
+    }
 
     logger.info('[OllamaReadiness] Starting initialization...');
 

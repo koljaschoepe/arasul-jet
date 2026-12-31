@@ -7,6 +7,7 @@ const os = require('os');
 const fs = require('fs').promises;
 const { execFile } = require('child_process');
 const { promisify } = require('util');
+const { lokaleKiAn } = require('./bausteine');
 
 const execFileAsync = promisify(execFile);
 
@@ -229,6 +230,9 @@ async function nvidiaSmiLesen() {
     }
   } catch {
     // kein nvidia-smi in diesem Container -- dann fragt der llm-service
+  }
+  if (!lokaleKiAn()) {
+    return null;
   }
   try {
     const services = require('../config/services');

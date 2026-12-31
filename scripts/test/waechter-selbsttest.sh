@@ -1539,6 +1539,24 @@ pruefe "Ballast: animate-[name_...] haelt die Keyframe am Leben" 0 \
   python3 "$WURZEL/scripts/test/css-ballast.py" --wurzel "$CB"
 rm -rf "$CB"
 
+# --- dienste.py: die lokale KI bleibt ein Baustein (J66) ----------------------
+# Ein KI-Dienst, der wieder beim Namen gestartet wird, faehrt auch auf einem
+# Geraet hoch, das ihn abgewaehlt hat (`up <dienst>` schaltet sein Profil ein).
+DI="$TMP/di"
+mkdir -p "$DI"
+# `git ls-files` und nicht `cp -R`: node_modules und data/ gehoeren nicht dazu.
+(cd "$WURZEL" && git ls-files -co --exclude-standard arasul docker-compose.yml compose scripts config services \
+  | tar cf - -T - 2>/dev/null) | tar xf - -C "$DI"
+pruefe "Dienste: der Stand, wie er ist, ist gruen" 0 python3 "$WURZEL/scripts/test/dienste.py" --wurzel "$DI"
+sed 's/docker compose up -d metrics-collector/docker compose up -d metrics-collector llm-service/' \
+  "$WURZEL/arasul" > "$DI/arasul"
+pruefe "Dienste: llm-service fest im Bootstrap ist rot" 1 python3 "$WURZEL/scripts/test/dienste.py" --wurzel "$DI"
+cp "$WURZEL/arasul" "$DI/arasul"
+sed 's/^PHASE1_SERVICES=.*/PHASE1_SERVICES="postgres-db llm-service"/' \
+  "$WURZEL/scripts/system/ordered-startup.sh" > "$DI/scripts/system/ordered-startup.sh"
+pruefe "Dienste: llm-service fest im Start nach dem Neustart ist rot" 1 python3 "$WURZEL/scripts/test/dienste.py" --wurzel "$DI"
+rm -rf "$DI"
+
 if [ "$FEHLER" = "0" ]; then
   echo "   Selbsttest der Waechter: bestanden"
 else

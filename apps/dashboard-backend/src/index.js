@@ -225,6 +225,7 @@ app.get('/api/health', async (req, res) => {
   const db = require('./database');
   const axios = require('axios');
   const services = require('./config/services');
+  const { lokaleKiAn } = require('./utils/bausteine');
   const checks = {};
 
   // Database
@@ -235,26 +236,39 @@ app.get('/api/health', async (req, res) => {
     checks.database = { status: 'error' };
   }
 
-  // Ollama (LLM)
+  // Ollama (LLM) und Einbettungen: ohne lokale KI nicht gewaehlt, also weder
+  // gefragt noch ein Grund fuer `DEGRADED`.
+  const mitKi = lokaleKiAn();
+  if (!mitKi) {
+    checks.ollama = { status: 'nicht_gewaehlt' };
+    checks.embeddings = { status: 'nicht_gewaehlt' };
+  }
+
   try {
-    const llmRes = await axios.get(`${services.llm.url}/api/tags`, { timeout: 5000 });
-    const modelCount = (llmRes.data.models || []).length;
-    checks.ollama = { status: 'ok', models: modelCount };
+    if (mitKi) {
+      const llmRes = await axios.get(`${services.llm.url}/api/tags`, { timeout: 5000 });
+      const modelCount = (llmRes.data.models || []).length;
+      checks.ollama = { status: 'ok', models: modelCount };
+    }
   } catch {
     checks.ollama = { status: 'unreachable' };
   }
 
   // Embeddings
   try {
-    await axios.get(`http://${services.embedding.host}:${services.embedding.port}/health`, {
-      timeout: 3000,
-    });
-    checks.embeddings = { status: 'ok' };
+    if (mitKi) {
+      await axios.get(`http://${services.embedding.host}:${services.embedding.port}/health`, {
+        timeout: 3000,
+      });
+      checks.embeddings = { status: 'ok' };
+    }
   } catch {
     checks.embeddings = { status: 'unreachable' };
   }
 
-  const allOk = Object.values(checks).every(c => c.status === 'ok');
+  const allOk = Object.values(checks).every(
+    c => c.status === 'ok' || c.status === 'nicht_gewaehlt'
+  );
   const hasCritical = checks.database?.status === 'error';
 
   res.status(hasCritical ? 503 : 200).json({
@@ -608,7 +622,7 @@ if (alsServerGestartet) {
         `GPU: ${gpu.available ? gpu.name : 'NOT AVAILABLE (CPU only)'} | CUDA: ${gpu.cudaVersion || 'N/A'}`
       );
       logger.info(
-        `LLM RAM: ${llmRamGB}GB | DB: ${dbHealth ? 'OK' : 'ERROR'} | Ollama: ${ollamaReadiness.isReady() ? 'READY' : 'WAITING'}`
+        `LLM RAM: ${llmRamGB}GB | DB: ${dbHealth ? 'OK' : 'ERROR'} | Ollama: ${!require('./utils/bausteine').lokaleKiAn() ? 'NICHT GEWÄHLT' : ollamaReadiness.isReady() ? 'READY' : 'WAITING'}`
       );
       logger.info('========================');
     } catch (err) {

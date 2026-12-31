@@ -120,6 +120,15 @@ elif frage == 'digest':
 PY
 }
 
+# Ohne lokale KI gibt es nichts zu holen und keine Kennung nachzuziehen.
+# shellcheck source=../lib/lokale-ki.sh
+source "${WURZEL}/scripts/lib/lokale-ki.sh"
+if [ -n "$(lokale_ki_wahl .env)" ] && ! lokale_ki_an .env; then
+    [ "$nur_env" = true ] && exit 0
+    meldung "dieses Geraet hat keine lokale KI gewaehlt, es laeuft kein Modell"
+    exit 1
+fi
+
 [ -n "$kennung" ] || kennung="$(env_wert LLM_MODEL)"
 [ -n "$kennung" ] || kennung="$(kurzliste standard)"
 if [ -z "$kennung" ]; then

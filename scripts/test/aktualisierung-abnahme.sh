@@ -117,7 +117,7 @@ echo "   B = $B"
 # -----------------------------------------------------------------------------
 # 2. Installation aus Artefakt A
 # -----------------------------------------------------------------------------
-if ! (cd "$A" && ./install.sh --nur-vorbereiten --passwort 'AbnahmeCi2026x') \
+if ! (cd "$A" && ./install.sh --nur-vorbereiten --mit-lokaler-ki --passwort 'AbnahmeCi2026x') \
       >"${TMP}/install-a.log" 2>&1; then
   echo -e "   ${ROT}install.sh in A ist nicht durchgelaufen:${AUS}"
   sed 's/^/     /' "${TMP}/install-a.log"
@@ -143,6 +143,14 @@ echo 'bootstrap lief am 28.08.'             > "${A}/logs/bootstrap.log"
 echo 'a1b2c3d4'                             > "${A}/config/device/device-id"
 echo 'bcrypt-abdruck des Administrators'    > "${A}/config/secrets/admin.hash"
 
+# Ein Geraet von vor J66: es faehrt seine KI-Dienste, nennt das Profil aber
+# nicht, und hat den Firmenordner eingeschaltet. `sed -i.bak` laeuft auf beiden
+# Systemen.
+sed -i.bak -e '/^ARASUL_LOKALE_KI=/d' -e 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=firmenordner/' "${A}/.env"
+rm -f "${A}/.env.bak"
+probe "A nennt das Profil lokale-ki nicht (wie ein Geraet von frueher)" \
+  bash -c "! grep -qE 'lokale-ki|ARASUL_LOKALE_KI' '${A}/.env'"
+
 ALT_POSTGRES="$(wert "${A}/.env" POSTGRES_PASSWORD)"
 ALT_JWT="$(wert "${A}/.env" JWT_SECRET)"
 cp "${A}/.env" "${TMP}/env-vorher"
@@ -161,6 +169,15 @@ if ! (cd "$B" && ./install.sh --nur-vorbereiten) >"${TMP}/install-b.log" 2>&1; t
 fi
 probe "B hat A von selbst gefunden" grep -q "Dieses Geraet gibt es schon" "${TMP}/install-b.log"
 probe "B hat KEINE neue .env geschrieben" bash -c "! grep -q 'Schreibe .env' '${TMP}/install-b.log'"
+
+# --- Die KI-Dienste bleiben (J66) --------------------------------------------
+probe "B faehrt lokale KI weiter, neben dem Firmenordner" \
+  test "$(wert "${B}/.env" COMPOSE_PROFILES)" = firmenordner,lokale-ki
+probe "B haelt die Wahl fest" test "$(wert "${B}/.env" ARASUL_LOKALE_KI)" = ja
+if docker compose version >/dev/null 2>&1; then
+  probe "Compose startet in B beide KI-Dienste" bash -c \
+    "cd '$B' && d=\"\$(docker compose config --services 2>/dev/null)\" && grep -qx llm-service <<<\"\$d\" && grep -qx embedding-service <<<\"\$d\""
+fi
 
 # --- Die Geheimnisse sind dieselben -----------------------------------------
 # Das ist die Probe auf den Fund vom 28.08.2026: ohne `.env` erzeugte
@@ -249,7 +266,7 @@ if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   D="${TMP}/geraet/nach-werksreset"
   mkdir -p "$D"
   tar xzf "${TMP}/dist/arasul-${NEU_FASSUNG}.tar.gz" -C "$D" --strip-components=1
-  (cd "$D" && ./install.sh --nur-vorbereiten --passwort 'AbnahmeCi2026x') \
+  (cd "$D" && ./install.sh --nur-vorbereiten --mit-lokaler-ki --passwort 'AbnahmeCi2026x') \
     >"${TMP}/install-d.log" 2>&1
   ausgang=$?
   probe "nur zurueckgelegte Modelle: die Installation laeuft durch" test "$ausgang" -eq 0
@@ -263,7 +280,7 @@ if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   rm -f "$ARASUL_ZEIGER"
   docker volume create "${ARASUL_PROJEKT}_probe" >/dev/null 2>&1
 
-  (cd "$C" && ./install.sh --nur-vorbereiten --passwort 'AbnahmeCi2026x') \
+  (cd "$C" && ./install.sh --nur-vorbereiten --mit-lokaler-ki --passwort 'AbnahmeCi2026x') \
     >"${TMP}/install-c.log" 2>&1
   ausgang=$?
   probe "eine Installation ohne auffindbares Geraet bricht ab" test "$ausgang" -ne 0

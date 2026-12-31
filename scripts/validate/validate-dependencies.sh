@@ -15,6 +15,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # haelt diese Rechnung jetzt fuer jedes Skript des Repos nach.
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 COMPOSE_FILE="$PROJECT_ROOT/docker-compose.yml"
+# shellcheck source=../lib/lokale-ki.sh
+source "$SCRIPT_DIR/../lib/lokale-ki.sh"
 
 # Colors
 RED='\033[0;31m'
@@ -91,11 +93,13 @@ echo ""
 
 # Define expected startup order (based on PRD)
 # CRITICAL: reverse-proxy must start BEFORE dashboard services (not after)
+# Die KI-Dienste nur, wenn dieses Geraet sie gewaehlt hat (scripts/lib/lokale-ki.sh).
+KI_ERWARTET="$(ki_dienste "$PROJECT_ROOT/.env")"
+# shellcheck disable=SC2206
 EXPECTED_ORDER=(
     "postgres-db"
     "metrics-collector"
-    "llm-service"
-    "embedding-service"
+    ${KI_ERWARTET}
     "reverse-proxy"
     "dashboard-backend"
     "dashboard-frontend"

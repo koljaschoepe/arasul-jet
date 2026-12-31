@@ -116,10 +116,13 @@ if [[ "${INCLUDE_LOGS}" == true ]]; then
   echo "  [3/8] Service logs (last ${LOG_DAYS} days)..."
   mkdir -p "${DIAG_DIR}/logs"
 
+  # shellcheck source=../lib/lokale-ki.sh
+  source "${PROJECT_DIR}/scripts/lib/lokale-ki.sh"
+  # shellcheck disable=SC2207
   services=(
-    dashboard-backend dashboard-frontend postgres-db
-    llm-service embedding-service document-indexer
+    dashboard-backend dashboard-frontend postgres-db document-indexer
     self-healing-agent metrics-collector reverse-proxy docker-proxy
+    $(ki_dienste "${PROJECT_DIR}/.env")
   )
 
   for svc in "${services[@]}"; do
