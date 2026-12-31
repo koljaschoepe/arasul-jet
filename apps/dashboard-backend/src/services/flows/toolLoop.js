@@ -30,6 +30,9 @@ const { withGpuLock } = require('./gpuQueue');
 const { ServiceUnavailableError } = require('../../utils/errors');
 const { parseTextToolCalls, enthaeltToolSyntax } = require('../llm/textToolCalls');
 const kiProtokoll = require('../app/kiProtokoll');
+const externesModell = require('../llm/externesModell');
+const modellWeg = require('../llm/modellWeg');
+const { lokaleKiAn } = require('../../utils/bausteine');
 
 // Eine eigene Variable, und zwar seit dem 22.08.2026 wirklich eine eigene.
 //
@@ -89,98 +92,6 @@ async function zuOllamaName(model) {
 /** Nur für Tests: den Namens-Cache leeren. */
 function _clearOllamaNameCache() {
   ollamaNameCache.clear();
-}
-
-/**
- * Ein Aufruf gegen ein EXTERNES, OpenAI-kompatibles Modell (Phase D4).
- *
- * OHNE GPU-SPERRE, und das ist der Sinn der Sache: dieses Modell rechnet
- * woanders. Die Sperre haelt genau eine Sache auseinander -- wer die GPU
- * dieses Geraets benutzt -- und ein Aufruf, der sie nicht anfasst, soll
- * niemanden aufhalten, der sie braucht.
- *
- * `/chat/completions` und nicht `/v1/chat/completions`: die `basis_url`
- * enthaelt das Versionsstueck bereits (`https://api.openai.com/v1`). So kann
- * ein Kunde auch ein Gateway anwaehlen, das seine Wege anders schneidet.
- *
- * Die Antwort wird auf die Form gebracht, die die Schleife von Ollama kennt
- * (`{content, tool_calls:[{function:{name, arguments}}]}`). OpenAI liefert die
- * Argumente als JSON-ZEICHENKETTE, Ollama als Objekt; die Schleife erwartet
- * ein Objekt, und diese Uebersetzung ist der einzige echte Unterschied
- * zwischen den beiden Protokollen an dieser Stelle.
- *
- * @param {{extern: {anbieter:string, modell:string, basisUrl:string, schluessel:string|null},
- *          messages: object[], tools: object[]}} was
- * @returns {Promise<object>} das `message`-Objekt, in Ollama-Form
- */
-async function callExtern({ extern, messages, tools }) {
-  const koepfe = { 'content-type': 'application/json' };
-  if (extern.schluessel) {
-    koepfe.authorization = `Bearer ${extern.schluessel}`;
-  }
-  const body = { model: extern.modell, messages, stream: false };
-  if (tools && tools.length > 0) {
-    body.tools = tools;
-  }
-
-  let antwort;
-  try {
-    antwort = await axios.post(`${extern.basisUrl}/chat/completions`, body, {
-      headers: koepfe,
-      timeout: CALL_TIMEOUT_MS,
-    });
-  } catch (err) {
-    // Der Schluessel darf in KEINER Fehlermeldung landen -- axios haengt die
-    // Anfrage samt Koepfen an seinen Fehler, und der geht als Lauf-Fehler in
-    // die Datenbank und in die Oberflaeche.
-    const status = err.response?.status;
-    throw new ServiceUnavailableError(
-      `Das externe Modell ${extern.anbieter}/${extern.modell} antwortete nicht` +
-        (status ? ` (HTTP ${status})` : ` (${err.code || 'keine Antwort'})`)
-    );
-  }
-
-  const wahl = antwort.data?.choices?.[0]?.message || {};
-  const aufrufe = Array.isArray(wahl.tool_calls) ? wahl.tool_calls : [];
-  return {
-    content: wahl.content || '',
-    // `roh` ist die Antwort des Anbieters, unveraendert. Die Schleife schickt
-    // sie WORTGLEICH als Assistenten-Zug zurueck: OpenAI verlangt an einem
-    // `tool_calls` eine `id`, `type: 'function'` und Argumente als
-    // ZEICHENKETTE. Die uebersetzte Ollama-Form hat nichts davon, und ein
-    // Gespraech, das sie zurueckschickt, wird abgewiesen oder falsch
-    // verstanden. Uebersetzt wird nur, was die SCHLEIFE liest.
-    roh: wahl,
-    ...(aufrufe.length > 0
-      ? {
-          tool_calls: aufrufe.map(a => ({
-            id: a.id,
-            function: {
-              name: a.function?.name,
-              arguments:
-                typeof a.function?.arguments === 'string'
-                  ? sicherGeparst(a.function.arguments)
-                  : a.function?.arguments || {},
-            },
-          })),
-        }
-      : {}),
-  };
-}
-
-/**
- * JSON aus einer Zeichenkette, ohne zu werfen. Ein Modell, das seine Argumente
- * kaputt formatiert, soll eine Werkzeug-Fehlermeldung bekommen und keinen
- * abgebrochenen Lauf -- dieselbe Linie wie beim Text-Fallback weiter unten.
- */
-function sicherGeparst(text) {
-  try {
-    const wert = JSON.parse(text);
-    return wert && typeof wert === 'object' ? wert : {};
-  } catch {
-    logger.warn('Flow-toolLoop: Werkzeug-Argumente des externen Modells sind kein JSON');
-    return {};
-  }
 }
 
 /**
@@ -252,17 +163,22 @@ function schemaAuspacken(params, tool) {
  * -- wenn der Administrator diesen Flow umgestellt hat (D4) -- gegen den
  * externen Anbieter.
  *
- * EINE WEICHE, und sie steht hier: jeder Modell-Aufruf eines Flows geht durch
- * diese Funktion, auch der einer Subagent-Rolle und der des Pruefschritts.
- * Stuende die Weiche weiter oben, gaebe es Pfade, die sie umgehen -- und ein
- * Flow, der halb draussen und halb hier rechnet, waere das Gegenteil einer
- * Entscheidung.
+ * Jeder Modell-Aufruf eines Flows geht durch diese Funktion, auch der einer
+ * Subagent-Rolle und der des Pruefschritts. WOHIN er geht, hat `modellWeg`
+ * vorher entschieden (`runFlow`); hier steht es in `extern`. Scheitert der
+ * lokale Aufruf, scheitert er: es gibt von hier keinen Weg nach draussen.
+ *
+ * Ohne GPU-Sperre nach draussen: dieses Modell rechnet woanders und soll
+ * niemanden aufhalten, der die GPU dieses Geraets braucht.
  *
  * @returns {Promise<object>} Das `message`-Objekt der Antwort.
  */
-async function callOllama({ model, messages, tools, think = false, extern = null }) {
+async function callOllama({ model, messages, tools, think = false, extern = null, signal }) {
   if (extern) {
-    return callExtern({ extern, messages, tools });
+    return externesModell.frage({ zugang: extern, messages, tools, signal });
+  }
+  if (!lokaleKiAn()) {
+    throw new ServiceUnavailableError(modellWeg.KEIN_MODELL);
   }
   // `think: false` (Standard) schaltet den Reasoning-Trace „denkender" Modelle
   // (qwen3 & Co.) ab. Ein Flow FÜHRT AUS statt zu plaudern — der lange
@@ -275,11 +191,31 @@ async function callOllama({ model, messages, tools, think = false, extern = null
     body.tools = tools;
   }
   return withGpuLock(async () => {
-    const response = await axios.post(services.llm.chatEndpoint, body, {
-      timeout: CALL_TIMEOUT_MS,
-    });
-    return response.data?.message || {};
+    try {
+      const response = await axios.post(services.llm.chatEndpoint, body, {
+        timeout: CALL_TIMEOUT_MS,
+      });
+      return response.data?.message || {};
+    } catch (err) {
+      throw lokalerFehler(err);
+    }
   });
+}
+
+/**
+ * Ohne Antwort steht im Fehler die Technik (`getaddrinfo ENOTFOUND …`, die
+ * Adresse eines Containers). Das geht ins Protokoll; der Lauf traegt einen Satz.
+ */
+function lokalerFehler(err) {
+  if (err.response || !err.code) {
+    return err;
+  }
+  logger.warn(`Lokales Modell ohne Antwort: ${err.message}`);
+  return new ServiceUnavailableError(
+    err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT'
+      ? `Das KI-Modell an diesem Gerät hat nicht innerhalb von ${Math.round(CALL_TIMEOUT_MS / 1000)} Sekunden geantwortet.`
+      : 'Die lokale KI an diesem Gerät ist gerade nicht erreichbar.'
+  );
 }
 
 /**
@@ -297,16 +233,7 @@ function ersteNachricht(text, bilder, extern) {
   if (!extern) {
     return { role: 'user', content: text, images: bilder };
   }
-  return {
-    role: 'user',
-    content: [
-      { type: 'text', text },
-      ...bilder.map(b => ({
-        type: 'image_url',
-        image_url: { url: `data:${b.startsWith('/9j/') ? 'image/jpeg' : 'image/png'};base64,${b}` },
-      })),
-    ],
-  };
+  return externesModell.nachrichtMitBildern(text, bilder);
 }
 
 /**
@@ -319,14 +246,14 @@ function ersteNachricht(text, bilder, extern) {
  * (`runFlow`, `roleContextBase`). Ohne Lauf im Kontext (ein Test, eine
  * Schleife ausserhalb eines Flows) steht nichts im Protokoll.
  */
-async function modellFragen({ model, messages, toolDefs, think, extern, context }) {
-  const aufruf = () => callOllama({ model, messages, tools: toolDefs, think, extern });
+async function modellFragen({ model, messages, toolDefs, think, extern, context, signal }) {
+  const aufruf = () => callOllama({ model, messages, tools: toolDefs, think, extern, signal });
   if (!context || context.runId == null) {
     return aufruf();
   }
   // Wer draussen rechnet, steht mit dem Anbieter da: „qwen3" allein waere
   // falsch, wenn der Satz von einem Modell eines anderen Hauses kam.
-  const modell = extern ? `${extern.anbieter}/${extern.modell}` : model;
+  const modell = extern ? externesModell.anzeigeName(extern) : model;
   return kiProtokoll.flowSchritt(
     {
       runId: context.runId,
@@ -425,7 +352,15 @@ async function runFlowLoop({
         return { result: note, runden: runde, truncated: true };
       }
 
-      const message = await modellFragen({ model, messages, toolDefs, think, extern, context });
+      const message = await modellFragen({
+        model,
+        messages,
+        toolDefs,
+        think,
+        extern,
+        context,
+        signal,
+      });
       const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
       let rundenContent = message.content || '';
 

@@ -14,6 +14,10 @@ const AsyncMutex = require('./AsyncMutex');
 const { processChatJob, onJobComplete } = require('./llmJobProcessor');
 const { abbruchMelden, abbruchFesthalten } = require('./abbruchGrund');
 const { ServiceUnavailableError, InternalError } = require('../../utils/errors');
+const { lokaleKiAn } = require('../../utils/bausteine');
+const modellWeg = require('./modellWeg');
+const externesModell = require('./externesModell');
+const { buildSystemPromptExtern } = require('./systemPromptBuilder');
 
 // Configuration from environment
 const MODEL_BATCHING_ENABLED = process.env.MODEL_BATCHING_ENABLED !== 'false';
@@ -54,6 +58,8 @@ function createLLMQueueService(deps = {}) {
     llmJobService = require('./llmJobService'),
     modelService = require('./modelService'),
     axios = require('axios'),
+    waehleWeg = modellWeg.waehle,
+    frageExtern = externesModell.frage,
     // Lazy-load ollamaReadiness to avoid circular dependency
     getOllamaReadiness = () => {
       try {
@@ -206,6 +212,16 @@ function createLLMQueueService(deps = {}) {
       // 1. Auftraege ohne Prozess schliessen
       await llmJobService.cleanupStaleJobs();
 
+      // Ohne lokale KI rechnet jeder Auftrag im Speicher des Prozesses, der ihn
+      // annahm (J67). Was jetzt noch offen ist, gehoerte dem vorigen.
+      if (!lokaleKiAn()) {
+        await database.query(
+          `UPDATE llm_jobs SET status = 'error', completed_at = NOW(),
+                  error_message = 'Das Gerät startete neu, bevor die Antwort da war. Bitte noch einmal versuchen.'
+            WHERE status IN ('pending', 'streaming')`
+        );
+      }
+
       // 2. Recalculate queue positions for pending jobs
       await database.query(`
                 WITH ranked AS (
@@ -245,8 +261,14 @@ function createLLMQueueService(deps = {}) {
         maxWaitSeconds = DEFAULT_MAX_WAIT_SECONDS,
       } = options;
 
+      // Wohin (J67)? `null` heisst: an diesem Geraet, wie immer. Ein genanntes
+      // Modell ist eines DIESES Geraets; nach draussen gilt das des Zugangs.
+      const extern = await waehleWeg({ bild: requestData?.images?.length > 0 });
+
       // Resolve model: explicit > default
-      const resolvedModel = model || (await modelService.getDefaultModel());
+      const resolvedModel = extern
+        ? externesModell.anzeigeName(extern)
+        : model || (await modelService.getDefaultModel());
 
       // Validate model is available
       if (!resolvedModel) {
@@ -256,7 +278,7 @@ function createLLMQueueService(deps = {}) {
       }
 
       // Check if model exists in Ollama
-      const isAvailable = await modelService.isModelAvailable(resolvedModel);
+      const isAvailable = extern || (await modelService.isModelAvailable(resolvedModel));
       if (!isAvailable) {
         throw new ServiceUnavailableError(
           `Model "${resolvedModel}" ist nicht in Ollama verfügbar. Bitte im Model Store synchronisieren oder erneut herunterladen.`
@@ -291,7 +313,14 @@ function createLLMQueueService(deps = {}) {
                      SET queue_position = $1, queued_at = NOW(), status = 'pending',
                          requested_model = $2, model_sequence = $3, max_wait_seconds = $4, priority = $5
                      WHERE id = $6`,
-          [queuePos, resolvedModel, JSON.stringify(modelSequence), maxWaitSeconds, priority, jId]
+          [
+            queuePos,
+            resolvedModel.slice(0, 100),
+            JSON.stringify(modelSequence),
+            maxWaitSeconds,
+            priority,
+            jId,
+          ]
         );
 
         // Nach außen die ECHTE Warteposition melden (1 = als Nächstes dran):
@@ -306,10 +335,66 @@ function createLLMQueueService(deps = {}) {
 
       logger.info(`Job ${jobId} enqueued for model ${resolvedModel} at position ${queuePosition}`);
 
-      // Start processing if queue was empty
-      setImmediate(() => this.processNext());
+      if (extern) {
+        this.rechneExtern(jobId, requestData, extern);
+      } else {
+        // Start processing if queue was empty
+        setImmediate(() => this.processNext());
+      }
 
       return { jobId, queuePosition, model: resolvedModel };
+    }
+
+    /**
+     * Einen Auftrag beim externen Zugang rechnen (J67), losgeloest.
+     *
+     * Neben der Ein-Platz-Warteschlange: die schuetzt die GPU dieses Geraets.
+     * Wie viele zugleich hinausgehen, begrenzt `externesModell`. Der Zugang samt
+     * Schluessel lebt nur in diesem Aufruf, nie in `llm_jobs`.
+     */
+    async rechneExtern(jobId, requestData, zugang) {
+      const { messages, temperature, max_tokens: maxTokens, images } = requestData;
+      const abbruch = new AbortController();
+      // Sofort: so trifft ein Abbruch auch einen Auftrag, der noch wartet.
+      llmJobService.registerStream(jobId, abbruch);
+      try {
+        const verlauf = [{ role: 'system', content: buildSystemPromptExtern() }, ...messages];
+        if (images?.length > 0) {
+          const letzte = verlauf.pop();
+          verlauf.push(externesModell.nachrichtMitBildern(letzte.content, images));
+        }
+        const antwort = await frageExtern({
+          zugang,
+          messages: verlauf,
+          temperature,
+          maxTokens,
+          signal: abbruch.signal,
+          onStart: () =>
+            database.query(
+              `UPDATE llm_jobs SET status = 'streaming', started_at = NOW()
+                WHERE id = $1 AND status = 'pending'`,
+              [jobId]
+            ),
+        });
+        if (abbruch.signal.aborted) {
+          return;
+        }
+        await llmJobService.setJobContent(jobId, antwort.content);
+        await llmJobService.completeJob(jobId);
+        this.notifySubscribers(jobId, { type: 'response', token: antwort.content });
+        this.notifySubscribers(jobId, { done: true, jobId });
+      } catch (err) {
+        if (abbruch.signal.aborted) {
+          return; // `cancelJob` hat den Auftrag schon geschlossen
+        }
+        logger.error(`Auftrag ${jobId} beim externen Modell gescheitert: ${err.message}`);
+        try {
+          await llmJobService.errorJob(jobId, err.message);
+        } catch (dbErr) {
+          logger.error(`Auftrag ${jobId} nicht als Fehler verbucht: ${dbErr.message}`);
+        }
+        this.notifySubscribers(jobId, { type: 'error', error: err.message, done: true });
+      }
     }
 
     /**
@@ -414,6 +499,10 @@ function createLLMQueueService(deps = {}) {
      * Uses smart model batching to minimize model switches
      */
     async processNext() {
+      // Ohne lokale KI gibt es hier nichts zu rechnen (J67, `rechneExtern`).
+      if (!lokaleKiAn()) {
+        return;
+      }
       if (this.processingJobId) {
         logger.debug(`Already processing job ${this.processingJobId}, skipping processNext`);
         return;

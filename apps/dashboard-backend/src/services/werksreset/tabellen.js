@@ -104,6 +104,8 @@ const AUSLIEFERUNG = [
   ['public.ausgang_zaehler', 'Zähler des Ausgangs ins Internet (Apps und Plattform)'],
   ['public.bot_audit_log', 'Prüfprotokoll der Bots'],
   ['public.component_updates', 'Aktualisierungsstand der Bestandteile'],
+  // Der externe KI-Zugang (J67, Migration 222): ein Zugang des Hauses, kein Inhalt.
+  ['public.ki_zugang', 'Der externe KI-Zugang des Geräts, Schlüssel verschlüsselt'],
   ['public.flow_settings', 'Was der Administrator an den Flows einer App eingestellt hat'],
   // Modell je Schritt (M5, Migration 205): die Wahl des Administrators, gehört
   // wie `flow_settings` zu den Apps des Geräts.

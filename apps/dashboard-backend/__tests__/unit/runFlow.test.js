@@ -822,7 +822,7 @@ describe('Ein Flow rechnet extern (Phase D4)', () => {
       tools: [],
     });
 
-    expect(r.error).toContain('OpenAI/gpt-4o');
+    expect(r.error).toContain('OpenAI');
     expect(JSON.stringify(r)).not.toContain('sk-geheim');
   });
 

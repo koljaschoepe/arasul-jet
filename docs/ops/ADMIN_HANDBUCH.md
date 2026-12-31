@@ -888,14 +888,30 @@ brauchen Sie den Namen des Anbieters, den Modellnamen dort, die Adresse (die
 OpenAI-kompatible Basis-Adresse, z. B. `https://api.openai.com/v1`) und
 gegebenenfalls einen Schlüssel.
 
-> **Der Prompt dieses Flows verlässt dann das Haus.** Alles andere an Arasul
-> läuft lokal; ein Flow mit einem externen Modell ist die eine Ausnahme, und
-> Sie treffen sie bewusst, je Flow. Wer sie zurücknehmen will, wählt wieder
+> **Der Prompt dieses Flows verlässt dann das Haus.** Auf einem Gerät mit
+> lokaler KI läuft alles andere lokal; ein Flow mit einem externen Modell ist die
+> eine Ausnahme, und Sie treffen sie bewusst, je Flow. Wer sie zurücknehmen will, wählt wieder
 > „Aus dem Paket", das räumt auch den hinterlegten Schlüssel weg.
 
 Der Schlüssel wird verschlüsselt abgelegt und danach nie wieder angezeigt;
 sichtbar bleiben nur seine letzten vier Zeichen. Wollen Sie nur den Modellnamen
 ändern, lassen Sie das Schlüsselfeld leer, der hinterlegte bleibt stehen.
+
+### Ein Gerät ohne lokale KI: der KI-Zugang
+
+Wurde Arasul ohne lokale KI installiert, brauchen Apps mit KI-Funktionen einen
+Anbieter draußen. Sie tragen ihn einmal für das ganze Gerät ein: Name, Adresse
+(OpenAI-kompatibel), Schlüssel, ein Modell für Text und eines für Bilder. Bis es
+dafür eine Ansicht gibt, geht das über die Schnittstelle `/api/ki-zugang`
+([API-Referenz](../api/API_REFERENCE.md)). Fehlt der Zugang, sagt die App: „Kein
+KI-Modell eingerichtet."
+
+> **Was die Apps an das Modell geben, verlässt dann das Haus,** auch Texte aus
+> Belegen und Bilder. Klären Sie vorher den Vertrag zur Auftragsverarbeitung mit
+> dem Anbieter. Die Kosten rechnet der Anbieter mit Ihnen ab.
+
+Auf einem Gerät **mit** lokaler KI wird der Zugang nie benutzt, auch nicht, wenn
+die lokale KI ausfällt.
 
 ### Firmenordner: Papierkorb und Adresse
 

@@ -26,6 +26,7 @@
 const { fillPlaceholders } = require('./flowFile');
 const { felderText } = require('./resultContract');
 const { felderDerErkennung } = require('./freigabeAnfragen');
+const modellWeg = require('../llm/modellWeg');
 const { runFlowLoop } = require('./toolLoop');
 const SubagentTool = require('./subagent');
 const originalDienst = require('./original');
@@ -509,9 +510,10 @@ async function executeSteps({
             ? { schritt: index, name: schritt.name }
             : null;
         const stufeHier = flow.stufen?.length ? { stufe: flow.stufen[0].name } : {};
-        // Wie `SubagentTool`: extern rechnet die Rolle, wenn der Flow extern
-        // steht und sie kein eigenes Modell nennt.
-        const rechnetExtern = Boolean(context?.extern) && !rolle?.modell;
+        // Dieselbe Frage wie in `SubagentTool`.
+        const rechnetExtern = Boolean(
+          modellWeg.fuerRolle({ rolle, extern: context?.extern || null })
+        );
 
         // Das Original (Kontrakt 14): nennt der Schritt eines, bekommt das
         // Modell es als Bild -- oder der Lauf haelt mit dem Grund an, warum
@@ -526,6 +528,11 @@ async function executeSteps({
                 'fehlt',
                 'Der Pfad des Originals ist nach dem Einsetzen kein Pfad relativ zur App.'
               );
+            }
+            // Der Zugang des Geraets nennt kein Modell fuer Bilder: der Grund
+            // steht in der Freigabe, wie bei einem Geraet ohne Bildmodell.
+            if (rechnetExtern && context.extern.quelle === 'geraet' && !context.extern.modellBild) {
+              throw originalDienst.originalFehler('kein_bildmodell', modellWeg.KEIN_BILDMODELL);
             }
             const geholt = await holeOriginal({ pfad: original, context });
             // Hat der Administrator den Flow auf ein externes Modell gestellt

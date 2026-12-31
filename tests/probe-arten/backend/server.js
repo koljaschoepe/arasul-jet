@@ -2,10 +2,10 @@
  * Die Proben-App der Abnahme „Arten" (M5, 04.10.2026).
  *
  * Ein Messgeraet und keine Vorlage. Sie startet einen ihrer Flows (`texte`,
- * `beleg`, `nur-autonom`) mit dem Menschen aus X-Arasul-User als Einreicher.
+ * `beleg`, `nur-autonom`, `rollenmodell`) mit dem Menschen aus X-Arasul-User als Einreicher.
  *
  *   POST /starten?flow=<name>&datum=<text>&unsicher=<text>  startet, antwortet { lauf }
- *   GET  /lauf?lauf=<id>          { status, freigabe } aus dem Geraet
+ *   GET  /lauf?lauf=<id>          { status, freigabe, hinweise, fehler } aus dem Geraet
  *   POST /v1/chat/completions     ein FESTES Modell (seit 04.10.2026)
  *
  * WARUM EIN FESTES MODELL. Die Abnahme liess bis zum 04.10.2026 das echte
@@ -14,7 +14,9 @@
  * Arten, nicht das Modell: die Abnahme stellt `texte` und `beleg` ueber den
  * Weg des Administrators auf ein externes Modell um, und das ist diese Route.
  * Sie antwortet, was im Auftrag zwischen `<<<` und `>>>` steht; ohne Marke
- * (die Synthese am Ende) die Ergebnisse der Schritte. Der Weg durch das Geraet
+ * (die Synthese am Ende) die Ergebnisse der Schritte. Seit J67 dazu: `<<<HTTP
+ * 500>>>` antwortet mit diesem Status, und `#BILDER#` wird zur Zahl der Bilder,
+ * die wirklich angekommen sind. Der Weg durch das Geraet
  * (Rolle, Vertrag, Erkennung, Freigabe) bleibt der echte.
  *
  * Die Pfade sieht sie OHNE `/apps/<id>/api`; Traefik schneidet ab.
@@ -90,13 +92,20 @@ function lies(anfrage) {
 
 /** Die feste Antwort auf den letzten Auftrag (siehe Kopf). */
 function festeAntwort(nachrichten) {
-  const auftraege = (Array.isArray(nachrichten) ? nachrichten : [])
+  const inhalt = (Array.isArray(nachrichten) ? nachrichten : [])
     .filter(n => n && n.role === 'user')
-    .map(n => (typeof n.content === 'string' ? n.content : JSON.stringify(n.content)));
-  const letzter = auftraege[auftraege.length - 1] || '';
+    .map(n => n.content)
+    .pop();
+  // Ein Auftrag mit Bildern ist eine Liste aus Text- und Bildteilen.
+  const teile = Array.isArray(inhalt) ? inhalt : [{ type: 'text', text: String(inhalt || '') }];
+  const letzter = teile
+    .filter(t => t.type === 'text')
+    .map(t => t.text)
+    .join('\n');
+  const bilder = teile.filter(t => /^data:image\/[a-z]+;base64,./.test(t.image_url?.url || ''));
   const treffer = /<<<([\s\S]*?)>>>/.exec(letzter);
   if (treffer) {
-    return treffer[1].trim();
+    return treffer[1].trim().replaceAll('#BILDER#', String(bilder.length));
   }
   const schritte = letzter.split('--- Ergebnisse der Schritte (in Reihenfolge) ---')[1];
   return schritte ? schritte.trim().replace(/\s*\n\s*/g, ' ') : 'Fertig.';
@@ -106,6 +115,7 @@ const ARGUMENTE = {
   texte: p => ({ thema: p.get('thema') || 'Wartung' }),
   beleg: p => ({ datum: p.get('datum') || '', unsicher: p.get('unsicher') || '' }),
   'nur-autonom': () => ({}),
+  rollenmodell: p => ({ pruefung: p.get('pruefung') || '{"stimmt": "ja"}' }),
 };
 
 function sende(antwort, code, inhalt) {
@@ -130,6 +140,12 @@ const server = http.createServer(async (anfrage, antwort) => {
     } catch {
       leib = {};
     }
+    const inhalt = festeAntwort(leib.messages);
+    const status = /^HTTP (\d{3})$/.exec(inhalt);
+    if (status) {
+      sende(antwort, Number(status[1]), { error: { message: 'Probe: absichtlich gescheitert' } });
+      return;
+    }
     sende(antwort, 200, {
       id: 'probe-fest',
       object: 'chat.completion',
@@ -137,7 +153,7 @@ const server = http.createServer(async (anfrage, antwort) => {
       choices: [
         {
           index: 0,
-          message: { role: 'assistant', content: festeAntwort(leib.messages) },
+          message: { role: 'assistant', content: inhalt },
           finish_reason: 'stop',
         },
       ],
@@ -173,6 +189,8 @@ const server = http.createServer(async (anfrage, antwort) => {
       antwort: code,
       status: rumpf?.status ?? null,
       freigabe: rumpf?.freigabe ?? null,
+      hinweise: rumpf?.hinweise ?? null,
+      fehler: rumpf?.error ?? null,
     });
     return;
   }

@@ -12,6 +12,7 @@ const logger = require('../../utils/logger');
 const services = require('../../config/services');
 const kiProtokoll = require('../app/kiProtokoll');
 const { ApiError, ServiceUnavailableError } = require('../../utils/errors');
+const { lokaleKiAn } = require('../../utils/bausteine');
 
 const EMBEDDING_SERVICE_URL = services.embedding.url;
 
@@ -39,6 +40,11 @@ async function einreihen(kontext, auftrag) {
  * @returns {Promise<number[][]>} ein Vektor je Text
  */
 async function einbetten(inputs) {
+  if (!lokaleKiAn()) {
+    throw new ServiceUnavailableError(
+      'Einbettungen rechnet nur die lokale KI, und dieses Gerät hat keine.'
+    );
+  }
   let response;
   try {
     response = await axios.post(

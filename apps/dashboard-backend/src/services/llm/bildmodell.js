@@ -27,6 +27,7 @@
 
 const database = require('../../database');
 const { ValidationError, ServiceUnavailableError } = require('../../utils/errors');
+const { lokaleKiAn } = require('../../utils/bausteine');
 
 /** Die Bildmodelle, die am Geraet liegen -- das bevorzugte zuerst. */
 async function bildmodelleAmGeraet() {
@@ -49,9 +50,13 @@ async function bildmodelleAmGeraet() {
  * Das Modell, das die Bilder dieses Aufrufs bekommt.
  *
  * @param {string|null|undefined} modell - was die App genannt hat
- * @returns {Promise<string>} die Kennung des Modells
+ * @returns {Promise<string|null>} die Kennung des Modells; `null` ohne lokale KI,
+ *   dann nimmt die Warteschlange das Bildmodell des externen Zugangs (J67)
  */
 async function bildmodellFuer(modell) {
+  if (!lokaleKiAn()) {
+    return null;
+  }
   const vorhanden = await bildmodelleAmGeraet();
 
   if (!modell) {

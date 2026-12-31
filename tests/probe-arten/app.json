@@ -4,7 +4,7 @@
   "name": "Probe: Arten",
   "symbol": "shapes",
   "version": "1.0.0",
-  "beschreibung": "Messgeraet fuer scripts/test/arten-abnahme.sh: drei Flows, ein erzeugender, ein erkennender und einer, der nur autonom kann (M5).",
+  "beschreibung": "Messgeraet fuer scripts/test/arten-abnahme.sh: vier Flows, ein erzeugender, ein erkennender, einer, der nur autonom kann (M5), und einer mit Rollen, die ein Modell nennen (J67).",
   "frontend": {
     "verzeichnis": "frontend"
   },

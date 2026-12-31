@@ -316,4 +316,65 @@ describe('OpenAI-compatible routes', () => {
       expect(llmQueueService.enqueue).not.toHaveBeenCalled();
     });
   });
+
+  // J67: ohne lokale KI fragt niemand Ollama, und das Modell nennt die Warteschlange.
+  describe('ohne lokale KI', () => {
+    const vorher = process.env.COMPOSE_PROFILES;
+    beforeEach(() => {
+      process.env.COMPOSE_PROFILES = '';
+      llmQueueService.enqueue.mockResolvedValue({ jobId: 'job-9', model: 'Probe/text-1' });
+      llmJobService.getJob.mockResolvedValue({
+        id: 'job-9',
+        user_id: 1,
+        status: 'completed',
+        content: 'Von draußen.',
+      });
+    });
+    afterEach(() => {
+      if (vorher === undefined) {
+        delete process.env.COMPOSE_PROFILES;
+      } else {
+        process.env.COMPOSE_PROFILES = vorher;
+      }
+    });
+    const frage = stream =>
+      request(app)
+        .post('/v1/chat/completions')
+        .set('X-API-Key', 'aras_valid_key')
+        .send({ messages: [{ role: 'user', content: 'Hi' }], stream });
+
+    test('antwortet mit dem Modell des Zugangs', async () => {
+      const res = await frage(false);
+      expect(res.status).toBe(200);
+      expect(res.body.model).toBe('Probe/text-1');
+      expect(res.body.choices[0].message.content).toBe('Von draußen.');
+      expect(ollamaReadiness.quickCheck).not.toHaveBeenCalled();
+    });
+
+    test('ein Strom bekommt das Ergebnis, auch wenn es vor dem Zuhören fertig war', async () => {
+      llmQueueService.subscribeToJob.mockReturnValue(() => {});
+      const res = await frage(true);
+      expect(res.text).toContain('Von draußen.');
+      expect(res.text).toContain('[DONE]');
+    });
+
+    test('ohne Zugang ist der Satz der Warteschlange ein 503', async () => {
+      const { ServiceUnavailableError } = require('../../src/utils/errors');
+      llmQueueService.enqueue.mockRejectedValue(
+        new ServiceUnavailableError('Kein KI-Modell eingerichtet.')
+      );
+      const res = await frage(false);
+      expect(res.status).toBe(503);
+      expect(res.body.error.message).toBe('Kein KI-Modell eingerichtet.');
+    });
+
+    test('Einbettungen sagen, dass es sie hier nicht gibt', async () => {
+      const res = await request(app)
+        .post('/v1/embeddings')
+        .set('X-API-Key', 'aras_valid_key')
+        .send({ input: 'test' });
+      expect(res.status).toBe(503);
+      expect(mockAxiosPost).not.toHaveBeenCalled();
+    });
+  });
 });
