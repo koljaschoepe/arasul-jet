@@ -42,6 +42,7 @@ trap aufraeumen EXIT
 ende() {
   if [ "$rot" -ne 0 ]; then
     echo; echo "--- SSH in der VM"
+    sleep 35 # die Drossel der Firewall ablaufen lassen, sonst sieht man nur sie
     local zustand='ss -Hltnp; systemctl status ssh.socket ssh.service arasul-ssh-umzug.timer --no-pager | head -60
       cat /etc/ssh/sshd_config.d/*.conf /var/lib/arasul/ssh-umzug; ufw status; fail2ban-client status sshd
       journalctl --no-pager -n 80 -u ssh -u ssh.socket -u arasul-ssh-umzug; docker ps -a'

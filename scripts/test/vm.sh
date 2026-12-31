@@ -40,7 +40,9 @@ vm_warten() { # <root|kunde> [alte kennung]: bis die VM antwortet, nach einem Ne
   while [ "$SECONDS" -lt "$frist" ]; do
     neu="$("als_$1" cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
     if [ -n "$neu" ] && [ "$neu" != "${2:-}" ]; then return 0; fi
-    sleep 3
+    # Langsam: `ufw limit` weist ab der sechsten Verbindung in 30 s ab und zaehlt
+    # die abgewiesenen mit. Wer alle drei Sekunden klopft, kommt nie mehr herein.
+    sleep 8
   done
   echo "Die VM antwortet nicht:"; tail -60 "$T/konsole"; rot=$((rot + 1)); return 1
 }
