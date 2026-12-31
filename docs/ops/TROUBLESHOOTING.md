@@ -34,6 +34,8 @@ Nach dem Einschalten startet das Geraet nicht oder die LED blinkt ungewoehnlich.
 
 ### Per SSH pruefen (falls erreichbar)
 
+Bis zur ersten Anmeldung ueber 2222 ist auch der alte Port (meist 22) noch offen.
+
 ```bash
 ssh -p 2222 arasul@<jetson-ip>
 

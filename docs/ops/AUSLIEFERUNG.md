@@ -658,6 +658,27 @@ sudo ./install.sh --benutzer-anlegen  # Server nur mit root: Benutzer mit UID 10
 ./install.sh --nur-vorbereiten        # bis vor den Bootstrap, für die Prüfung
 ```
 
+### Abgebrochen: derselbe Befehl geht weiter (J72)
+
+Bricht die Erstinstallation ab (Netz weg, Neustart, Fehler in einem Schritt),
+setzt derselbe Befehl sie fort. Vor der `.env` legt `install.sh` den Zettel
+`config/device/erstinstallation-offen` ab, der Bootstrap nimmt ihn nach dem
+grünen Rauchtest weg. Solange er liegt, ist jeder weitere Lauf eine
+**Erst**installation: Geheimnisse und Datenbank bleiben, gehärtet wird
+vollständig, und die Erstausgabe nennt Startpasswort, Kit-Schlüssel und
+Wiederherstellungscode noch einmal. Das gilt auch
+
+- **als root nach `--benutzer-anlegen`:** der Benutzer und sein Ordner sind schon
+  da, der Lauf geht dort weiter;
+- **mit einer neueren Fassung:** sie kommt daneben und übernimmt den Stand, den
+  Zettel eingeschlossen.
+
+Der Zettel gilt sieben Tage. Danach ist es ein Gerät in Betrieb, und ein Update
+legt ihm SSH nicht ungefragt um. `--uebernehmen` und das Einspielen aus der
+Oberfläche setzen nie eine Erstinstallation fort. Ein Abbruch mit 0.12.0 oder
+älter hat keinen Zettel; er gilt als offen, wenn das Startpasswort noch im
+Klartext in der `.env` steht und es keine Datenbank gibt.
+
 ### Wer das Gerät erreicht (J69)
 
 | Zugang        | Ports 80, 443, 8443 hören auf                                 | Wann                                                                 |
@@ -752,6 +773,27 @@ Erstausgabe. Die Firewall lässt mDNS (5353/udp) und die Tailscale-Schnittstelle
 offen. Abschalten: `ENABLE_SSH_HARDENING=false`, `ENABLE_FIREWALL=false` in
 der `.env` oder der Umgebung.
 
+**Der alte Port schließt erst, wenn der neue belegt ist** (J72,
+`scripts/security/ssh-umzug.sh`). Bis 0.12.0 blieb SSH auf Ubuntu 24.04 auf Port
+22, weil dort `ssh.socket` den Port hält, und die Firewall ließ nur noch 2222
+herein: der Server war zu. Seither:
+
+1. SSH hört auf dem neuen **und** dem alten Port. Am neuen gilt die Härtung (nur
+   Schlüssel, nur dieser Benutzer), am alten alles wie vorher. Antwortet der neue
+   nicht, ist die alte Einstellung sofort wieder da und eine Warnung nennt den Grund.
+2. `arasul-ssh-umzug.timer` sieht alle 15 Sekunden ins Protokoll von SSH. Hat sich
+   der Benutzer **von einem anderen Rechner** über den neuen Port angemeldet,
+   schließt der alte, auch in Firewall und fail2ban, und der Timer räumt sich weg.
+   Offene Sitzungen laufen weiter.
+
+Lässt die Firewall des Anbieters 2222 nicht durch, bleibt also der alte Zugang.
+Ansehen und von Hand abschließen:
+
+```bash
+sudo bash scripts/security/ssh-umzug.sh offen         # der alte Port, solange er offen ist
+sudo bash scripts/security/ssh-umzug.sh abschliessen  # sofort schließen, ohne Beleg
+```
+
 **Eine Aktualisierung härtet nicht nach** (J35, 27.09.2026). Das Update von
 0.8.10 auf 0.8.11 am Orin hat SSH ungefragt von 22 auf 2222 gelegt, Passwörter
 gesperrt und ufw samt fail2ban eingeschaltet; das Kit klopfte danach ins Leere.
@@ -761,6 +803,7 @@ Seither gilt:
 | ------------------------------------- | --------------------------------------------- |
 | Erstinstallation                      | gehärtet (Port 2222, nur Schlüssel, Firewall) |
 | Erstinstallation mit `--ssh-behalten` | bleiben, wie sie sind (Kit: `--keep-ssh`)     |
+| Fortgesetzte Erstinstallation         | gehärtet wie die erste                        |
 | Aktualisierung (vorhandenes Gerät)    | bleiben, wie sie sind                         |
 | Aktualisierung mit `--haerten`        | gehärtet                                      |
 

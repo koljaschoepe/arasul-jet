@@ -194,7 +194,7 @@ fi
 section "3. Security"
 
 # SSH key-only auth
-if [ -f "/etc/ssh/sshd_config.d/99-arasul-hardening.conf" ]; then
+if [ -f /etc/ssh/sshd_config.d/00-arasul-hardening.conf ] || [ -f /etc/ssh/sshd_config.d/99-arasul-hardening.conf ]; then
   check_pass "SSH hardening config present"
 elif grep -q "passwordauthentication no" <<<"$(sshd -T 2>/dev/null)"; then
   check_pass "SSH password auth disabled"

@@ -15,6 +15,8 @@
 - [ ] **Gemieteter Server:** nur `root` vorhanden? `./install.sh --benutzer-anlegen`. Nach der
       Installation von einem zweiten Rechner prüfen, dass 80, 443 und 8443 an der öffentlichen
       Adresse zu sind (`./arasul zugang` sagt, wo Arasul hört).
+- [ ] **SSH nach der Installation:** von einem zweiten Rechner `ssh -p 2222 <benutzer>@<server>`.
+      Danach muss der alte Port zu sein (binnen 30 Sekunden).
 - [ ] NVIDIA Container Runtime aktiv: `docker info | grep -i nvidia` liefert einen Treffer.
 - [ ] Mindestens ~64 GB freier Speicher auf der Zielpartition: `df -BG .`.
 - [ ] Repo ausgecheckt, im Repo-Root (`./arasul` vorhanden).
