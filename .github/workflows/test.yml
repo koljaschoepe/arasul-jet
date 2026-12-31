@@ -643,6 +643,11 @@ jobs:
       - name: Kein Update nimmt einem Geraet seine KI-Dienste (J66)
         run: bash scripts/test/lokale-ki-bleibt.sh
 
+      # Zugang, Vorabpruefung und Speichergrenzen kleiner und gemieteter Server
+      # (J69), mit Attrappen. Der echte Lauf ist der Job `mietserver`.
+      - name: Kleine und gemietete Server
+        run: bash scripts/test/kleine-server.sh
+
       - name: Drosselzahlen (Backend und Abnahmen nennen dieselben Drosseln)
         run: python3 scripts/test/drosselzahlen.py --wurzel .
 
@@ -1115,6 +1120,37 @@ jobs:
           done
 
   # ----------------------------------------------------------------------------
+  # Ein gemieteter Server (J69, 31.12.2026): eine VM mit 2 Kernen, 4 GB, ohne
+  # IPv6 im Kern, nur mit `root` und mit einer oeffentlichen Adresse. Darin laeuft
+  # dieselbe Abnahme wie im Job darueber; danach prueft der Laeufer von aussen,
+  # ueber IPv4 und IPv6, dass kein Port offen steht, bis jemand es ausdruecklich
+  # waehlt. Die Schritte stehen im Kopf von `scripts/test/mietserver-vm.sh`.
+  # ----------------------------------------------------------------------------
+  mietserver:
+    name: Mietserver (VM, 4 GB, ohne IPv6, Ports von aussen)
+    needs: changes
+    if: needs.changes.outputs.spark == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Werkzeuge fuer die VM
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils wireguard-tools
+          ls -l /dev/kvm
+
+      - name: Artefakt bauen
+        run: bash scripts/deploy/artefakt-bauen.sh --ausgabe /tmp/dist
+
+      - name: Mieten, installieren, von aussen pruefen
+        timeout-minutes: 65
+        run: sudo bash scripts/test/mietserver-vm.sh /tmp/dist/arasul-*.tar.gz tests/probe-arten
+
+  # ----------------------------------------------------------------------------
   # Toter Code im Frontend (Phase B3 des Ueberordner-Plans vom 26.08.2026).
   # knip findet, was toter-code.sh nicht sieht: einzelne ungenutzte Exporte in
   # einer sonst genutzten Datei, ungenutzte Abhaengigkeiten, doppelte Exporte.
@@ -1171,6 +1207,7 @@ jobs:
         installation,
         spark-trockenlauf,
         ohne-ki,
+        mietserver,
       ]
     if: always()
     steps:
@@ -1197,6 +1234,7 @@ jobs:
             Installation=${{ needs.installation.result }}
             SparkTrockenlauf=${{ needs.spark-trockenlauf.result }}
             OhneKI=${{ needs.ohne-ki.result }}
+            Mietserver=${{ needs.mietserver.result }}
         run: |
           fehler=0
           while IFS='=' read -r name ergebnis; do
@@ -1209,7 +1247,7 @@ jobs:
             # Pfadpruefungszeile setzt fehler=1. Wer hier etwas aendert, darf
             # sich also nicht auf eine Reihenfolge verlassen, die dieser Block
             # gar nicht erzwingt. Aus der Review von #454.
-            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ]; } && [ "$ergebnis" = "skipped" ]; then
+            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "Mietserver" ]; } && [ "$ergebnis" = "skipped" ]; then
               printf '%-13s %s (keine betroffenen Pfade)\n' "$name" "$ergebnis"
               continue
             fi
