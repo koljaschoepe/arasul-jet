@@ -62,7 +62,11 @@ fi
 # unbedingt der, der dieses Skript aufruft (der Deploy laeuft als derselbe,
 # `sudo bash …` aber als root).
 BENUTZER="$(stat -c '%U' "$WURZEL" 2>/dev/null || id -un)"
-GRUPPE="$(stat -c '%G' "$WURZEL" 2>/dev/null || id -gn)"
+# Seine Hauptgruppe, NICHT die Gruppe des Ordners (J66): wer das Paket mit sudo
+# auspackt und nur den Besitzer aendert, hat einen Ordner `kunde:root`. Mit
+# `Group=root` laedt systemd die Zusatzgruppen des Benutzers nicht, `docker`
+# fehlt, und der Start nach dem Stromausfall darf nicht an den Docker-Socket.
+GRUPPE="$(id -gn "$BENUTZER")"
 
 # `ProtectHome=read-only` in jedem Fall, auch wenn das Geraet nicht unter /home
 # liegt (J66). `yes` macht /home fuer den Dienst unlesbar, und dann scheitert

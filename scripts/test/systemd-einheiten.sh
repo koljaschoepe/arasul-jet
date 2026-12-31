@@ -88,6 +88,19 @@ case "$HOME/" in
     ;;
 esac
 
+# Ein Ordner `kunde:root` (mit sudo ausgepackt, nur der Besitzer geaendert): mit
+# `Group=root` laedt systemd die Gruppe `docker` des Benutzers nicht (J66).
+mkdir -p "$AUS/stat"
+cat >"$AUS/stat/stat" <<STAT_ENDE
+#!/bin/bash
+case "\$*" in *%G*) echo root ;; *) echo "$(id -un)" ;; esac
+STAT_ENDE
+chmod +x "$AUS/stat/stat"
+PATH="$AUS/stat:$PATH" bash "$SKRIPT" --nur-plattform --ausgabe "$AUS/gruppe" >/dev/null 2>&1
+pruefe "Group ist die Hauptgruppe des Benutzers, nicht die des Ordners" \
+  "$(ja grep -qx "Group=$(id -gn)" "$AUS/gruppe/arasul-platform.service")" \
+  "$(grep '^Group' "$AUS/gruppe/arasul-platform.service" 2>/dev/null)"
+
 # 4.
 for aufrufer in install.sh arasul scripts/deploy/deploy-local.sh; do
   pruefe "$aufrufer ruft einheiten-installieren.sh" \

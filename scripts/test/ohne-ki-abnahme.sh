@@ -234,7 +234,13 @@ docker compose down 2>&1 | tail -5
 sudo -n systemctl restart arasul-platform.service
 rc=$?
 pruefe "arasul-platform.service startet den Stapel" "$(ja [ "$rc" -eq 0 ])" "Rueckgabe $rc"
-[ "$rc" -eq 0 ] || sudo -n journalctl -u arasul-platform.service --no-pager -n 40
+if [ "$rc" -ne 0 ]; then
+  # Alles Weitere waere nur Folgefehler, und jeder kostet eine Wartefrist.
+  sudo -n journalctl -u arasul-platform.service --no-pager -n 40
+  grep -E '^(User|Group|Protect)' /etc/systemd/system/arasul-platform.service
+  id
+  ende
+fi
 offen="$(gesund 300)" && ok=ja || ok=nein
 pruefe "alle Dienste wieder gesund" "$ok" "$offen"
 nach="$(docker inspect --format '{{.Id}}' dashboard-backend 2>/dev/null)"
