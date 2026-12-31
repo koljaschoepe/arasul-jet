@@ -50,6 +50,8 @@ const SENSITIVE_FIELDS = [
   // beide in Anfragen an /api/backup.
   'passwort',
   'wiederherstellungscode',
+  // Zugaenge zu Anbietern draussen (`extern.schluessel`, KI-Zugang, J67).
+  'schluessel',
 ];
 
 /**
