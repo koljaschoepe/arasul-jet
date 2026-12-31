@@ -1480,6 +1480,8 @@ export const VERWALTUNG = [
 ];
 BEISPIEL
 cat > "$HW/docs/ops/ADMIN_HANDBUCH.md" <<'BEISPIEL'
+Ohne lokale KI: **Verwaltung → KI-Zugang**.
+
 Unter **Verwaltung → Personen** und **Verwaltung → Daten → Sicherung**
 steht es; das Passwort unter **Einstellungen →
 Passwort**.
@@ -1492,24 +1494,32 @@ pruefe "Handbuch-Wege: ein alter Weg unter Einstellungen ist rot" 1 \
   python3 "$WURZEL/scripts/test/handbuch-wege.py" --wurzel "$HW"
 
 cat > "$HW/docs/ops/ADMIN_HANDBUCH.md" <<'BEISPIEL'
+Ohne lokale KI: **Verwaltung → KI-Zugang**.
+
 **Verwaltung → Personen**, **Verwaltung → Daten** und **Verwaltung → Lizenz**.
 BEISPIEL
 pruefe "Handbuch-Wege: ein unbekannter Bereich ist rot" 1 \
   python3 "$WURZEL/scripts/test/handbuch-wege.py" --wurzel "$HW"
 
 cat > "$HW/docs/ops/ADMIN_HANDBUCH.md" <<'BEISPIEL'
+Ohne lokale KI: **Verwaltung → KI-Zugang**.
+
 **Verwaltung → Personen**, **Verwaltung → Daten → Zurückholen**.
 BEISPIEL
 pruefe "Handbuch-Wege: ein unbekannter Abschnitt ist rot" 1 \
   python3 "$WURZEL/scripts/test/handbuch-wege.py" --wurzel "$HW"
 
 cat > "$HW/docs/ops/ADMIN_HANDBUCH.md" <<'BEISPIEL'
+Ohne lokale KI: **Verwaltung → KI-Zugang**.
+
 **Verwaltung > Personen** und **Verwaltung → Daten**.
 BEISPIEL
 pruefe "Handbuch-Wege: ein Spitzklammer-Trenner ist rot" 1 \
   python3 "$WURZEL/scripts/test/handbuch-wege.py" --wurzel "$HW"
 
 cat > "$HW/docs/ops/ADMIN_HANDBUCH.md" <<'BEISPIEL'
+Ohne lokale KI: **Verwaltung → KI-Zugang**.
+
 **Verwaltung → Personen**.
 BEISPIEL
 pruefe "Handbuch-Wege: ein nie genannter Bereich ist rot" 1 \
