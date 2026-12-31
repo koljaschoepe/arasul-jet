@@ -950,7 +950,7 @@ init_admin_user() {
 
         # Methode 1: htpasswd
         if command -v htpasswd &>/dev/null; then
-            admin_hash=$(htpasswd -nbB "" "$admin_pass" | cut -d: -f2)
+            admin_hash=$(htpasswd -nbB -C 12 "" "$admin_pass" | cut -d: -f2)
         # Methode 2: Backend-Container (bcryptjs)
         elif grep -q "Up\|running" <<<"$(docker compose ps dashboard-backend 2>/dev/null)"; then
             admin_hash=$(docker compose exec -T dashboard-backend \
@@ -970,6 +970,10 @@ init_admin_user() {
         fi
         log_success "Passwort-Hash generiert"
     fi
+
+    # `htpasswd` schreibt die Kennung 2y; das Backend liest nur 2b und wiese
+    # sonst jede Anmeldung ab. Auch fuer eine .env von einem frueheren Setup (J66).
+    admin_hash=$(sed 's/^[$]2y[$]/$2b$/' <<<"$admin_hash")
 
     # Hash in Secrets speichern
     mkdir -p config/secrets

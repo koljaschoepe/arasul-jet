@@ -152,3 +152,13 @@ teardown() {
     result=$(generate_password 24)
     [[ ${#result} -ge 24 ]]
 }
+
+# J66: das Backend (node bcrypt) liest nur 2a und 2b. `htpasswd` schreibt 2y, und
+# damit war nach einer frischen Installation jede Anmeldung falsch.
+@test "bcrypt: der Hash aus htpasswd traegt eine Kennung, die das Backend liest" {
+    command -v htpasswd || skip "kein htpasswd"
+    log_debug() { :; }
+    eval "$(sed -n '/^generate_bcrypt_hash()/,/^}/p' "$SETUP_SCRIPT")"
+    run generate_bcrypt_hash 'Probe2026x'
+    [[ "$output" == '$2b$12$'* ]]
+}

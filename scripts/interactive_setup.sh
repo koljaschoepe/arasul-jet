@@ -259,7 +259,10 @@ generate_bcrypt_hash() {
     log_debug "Trying bcrypt hash with htpasswd..."
     if command -v htpasswd &>/dev/null; then
         local result
-        result=$(htpasswd -nbB "" "$password" 2>/dev/null | cut -d: -f2)
+        # `htpasswd` schreibt die Kennung 2y. Das Verfahren ist dasselbe wie 2b,
+        # aber die bcrypt-Bibliothek des Backends weist 2y ab: nach einer frischen
+        # Installation waere jede Anmeldung falsch (J66).
+        result=$(htpasswd -nbB -C 12 "" "$password" 2>/dev/null | cut -d: -f2 | sed 's/^[$]2y[$]/$2b$/')
         if [ -n "$result" ]; then
             echo "$result"
             return

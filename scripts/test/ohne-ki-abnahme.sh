@@ -155,7 +155,7 @@ pruefe "alle Dienste gesund: $(docker compose config --services | tr '\n' ' ')" 
 keine_ki
 TOK="$(curl -sk --max-time 30 -H 'content-type: application/json' \
   -d "{\"username\":\"admin\",\"password\":\"$PASSWORT\"}" "$BASIS/api/auth/login" | feld token)"
-pruefe "Anmeldung" "$(ja [ -n "$TOK" ])"
+pruefe "Anmeldung mit dem Startpasswort" "$(ja [ -n "$TOK" ])"
 [ -n "$TOK" ] || ende
 status_ok
 

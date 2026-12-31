@@ -149,7 +149,7 @@ echo 'bcrypt-abdruck des Administrators'    > "${A}/config/secrets/admin.hash"
 sed -i.bak -e '/^ARASUL_LOKALE_KI=/d' -e 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=firmenordner/' "${A}/.env"
 rm -f "${A}/.env.bak"
 probe "A nennt das Profil lokale-ki nicht (wie ein Geraet von frueher)" \
-  bash -c "! grep -qE 'lokale-ki|ARASUL_LOKALE_KI' '${A}/.env'"
+  test "$(wert "${A}/.env" COMPOSE_PROFILES)$(wert "${A}/.env" ARASUL_LOKALE_KI)" = firmenordner
 
 ALT_POSTGRES="$(wert "${A}/.env" POSTGRES_PASSWORD)"
 ALT_JWT="$(wert "${A}/.env" JWT_SECRET)"
