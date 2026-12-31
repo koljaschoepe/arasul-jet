@@ -221,9 +221,11 @@ nur_privat() { # <wann>
 }
 neustart
 nur_privat "Netz neu"
+[ "$rot" -eq 0 ] || ende
 pruefe "das Zertifikat nennt die private Adresse" "$(ja grep -q 'does match' <<<"$(openssl s_client -connect "$WG:443" </dev/null 2>/dev/null | openssl x509 -noout -checkip "$WG")")"
 neustart
 nur_privat "nach dem Neustart"
+[ "$rot" -eq 0 ] || ende
 als_kunde 'cd arasul && ./arasul zugang'
 
 # --- 6. Ausdruecklich oeffentlich -------------------------------------------------------------------
@@ -243,6 +245,7 @@ anmeldung() { # <origin>: ein falsches Passwort ist 401, ein fremder Ursprung 40
 }
 antwort="$(anmeldung "https://$V4") $(anmeldung "https://[$V6]") $(anmeldung https://arasul.example.org) $(anmeldung https://fremd.example.org)"
 pruefe "anmelden geht unter beiden Adressen und dem Namen, sonst nicht" "$(ja [ "$antwort" = '401 401 401 403' ])" "$antwort"
+[ "$rot" -eq 0 ] || ende
 echo "offen: IPv4$(offene "$V4"), IPv6$(offene "$V6")"
 als_kunde 'cd arasul && ./arasul zugang privat'
 nur_privat "zurueck auf privat"

@@ -103,7 +103,9 @@ services:
       - /run:size=8M
       - /tmp:noexec,nosuid,size=8M
     healthcheck:
-      test: ['CMD-SHELL', 'wget --spider -q http://localhost:2375/_ping || exit 1']
+      # 127.0.0.1, nicht localhost: das ist mit IPv6 zuerst `::1`, und mit
+      # DISABLE_IPV6 hoert der Proxy dort nicht.
+      test: ['CMD-SHELL', 'wget --spider -q http://127.0.0.1:2375/_ping || exit 1']
       interval: 10s
       timeout: 3s
       retries: 3
