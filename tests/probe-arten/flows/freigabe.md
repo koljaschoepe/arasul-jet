@@ -4,7 +4,9 @@ beschreibung: Freigabe und danach eine Route der App, kein Schritt braucht ein M
 arten: [autonom]
 werkzeuge: [freigabe_anfordern, route_aufrufen]
 routen:
-  - { methode: GET, pfad: /gesund, zweck: Zeigt, dass der Lauf nach der Freigabe weiterging }
+  - methode: GET
+    pfad: /gesund
+    zweck: Der Schritt nach der Freigabe
 schritte:
   - name: freigeben
     typ: werkzeug

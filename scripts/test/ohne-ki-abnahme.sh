@@ -314,7 +314,7 @@ flow_laeuft flow=gemischt && ok=nein || ok=ja
 pruefe "ein Flow mit KI-Schritt nach der Freigabe scheitert" "$ok" "$STATUS"
 satz_statt_technik "  und sagt, was fehlt"
 halbes="$(sql "SELECT (SELECT count(*) FROM flow_run_steps WHERE run_id = ${LAUF:-0}) + (SELECT count(*) FROM approvals WHERE run_id = ${LAUF:-0})")"
-pruefe "  vor dem ersten Schritt: kein Schritt, keine Freigabe" "$(ja [ "$halbes" = 0 ])" "$halbes"
+pruefe "  vor dem ersten Schritt: kein Schritt, keine Freigabe" "$([ -n "$LAUF" ] && [ "$halbes" = 0 ] && echo ja || echo nein)" "Lauf ${LAUF:-keiner}, $halbes"
 
 echo "-- mit Zugang"
 zugang() { # <Schluesselteil des Rumpfs>
