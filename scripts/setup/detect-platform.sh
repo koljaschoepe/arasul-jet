@@ -394,6 +394,7 @@ get_platform_profile_id() {
         rtx_pro_6000)                   echo "rtx-pro-6000" ;;
         dgx_spark)                      echo "dgx-spark" ;;
         dgx_station)                    echo "dgx-station" ;;
+        server_ohne_ki)                 echo "server-ohne-ki" ;;
         server_generic|*_memory)        echo "server-generic" ;;
         *)                              echo "server-generic" ;;
     esac
@@ -401,8 +402,10 @@ get_platform_profile_id() {
 
 # Gibt den Pfad zur passenden Katalog-JSON aus (oder deren Inhalt mit --json).
 show_platform_profile() {
-    local id path
-    id="$(get_platform_profile_id)"
+    local id path profil
+    profil="$(get_device_profile)"
+    if grep -q '^ARASUL_LOKALE_KI=nein' "${PROJECT_ROOT}/.env" 2>/dev/null; then profil="$(profil_ohne_ki "$profil")"; fi
+    id="$(get_platform_profile_id "$profil")"
     path="${PROJECT_ROOT}/config/platforms/${id}.json"
     if [ "${1:-}" = "--json" ]; then
         if [ -f "$path" ]; then
@@ -482,12 +485,78 @@ for schluessel, wert in werte:
 SPARK
 }
 
+# Ein Server ohne lokale KI (J69). Die Grenzen darueber sind Zahlen fuer Jetsons
+# mit Modellen, die Vorgaben im Compose fuer 32 GB und mehr. Hier zaehlt nur der
+# Kern: im Leerlauf rund 500 MB (gemessen in der CI, Job "Ohne lokale KI"), die
+# Grenzen sind Deckel fuer den Ausreisser. In Summe lassen sie den Apps bei 4 GB
+# rund 1 GB, bei 8 GB rund 3 GB (je App-Stand 64 MB Vorgabe).
+#
+# CPU_LIMIT_*: Docker lehnt einen Container ab, der mehr Kerne verlangt, als der
+# Rechner hat.
+ram_mb_gesamt() {
+    if [ -n "${ARASUL_RAM_MB:-}" ]; then echo "$ARASUL_RAM_MB"; return; fi
+    awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo
+}
+
+server_konfiguration() {
+    local mb kerne stufe pg backend front mess heil index proxy sicher ordner bau
+    mb="$(ram_mb_gesamt)"
+    kerne="$(detect_cpu_cores)"
+    if [ "$kerne" -gt 4 ]; then kerne=4; fi
+    if [ "$mb" -lt 6000 ]; then
+        stufe='4 GB'; pg=640M backend=512M front=128M mess=128M heil=192M
+        index=512M proxy=192M sicher=256M ordner=1G bau=1
+    elif [ "$mb" -lt 14000 ]; then
+        stufe='8 GB'; pg=1G backend=1G front=256M mess=256M heil=256M
+        index=1G proxy=256M sicher=512M ordner=2G bau=2
+    else
+        stufe='16 GB und mehr'; pg=2G backend=2G front=256M mess=512M heil=512M
+        index=2G proxy=512M sicher=512M ordner=4G bau=
+    fi
+    cat <<SERVER
+# Server ohne lokale KI, Stufe ${stufe}
+JETSON_PROFILE=server_ohne_ki
+JETSON_DESCRIPTION="Linux-Server ohne lokale KI"
+
+RAM_LIMIT_POSTGRES=${pg}
+RAM_LIMIT_BACKEND=${backend}
+RAM_LIMIT_FRONTEND=${front}
+RAM_LIMIT_METRICS=${mess}
+RAM_LIMIT_SELF_HEALING=${heil}
+RAM_LIMIT_DOCUMENT_INDEXER=${index}
+RAM_LIMIT_REVERSE_PROXY=${proxy}
+RAM_LIMIT_BACKUP=${sicher}
+RAM_LIMIT_FIRMENORDNER=${ordner}
+
+CPU_LIMIT_POSTGRES=${kerne}
+CPU_LIMIT_DASHBOARD=${kerne}
+
+# Postgres mit kleinen Puffern (config/postgres/postgresql.klein.conf)
+POSTGRES_KONFIG=../config/postgres/postgresql.klein.conf
+# So viele Abbilder baut die Installation zugleich (leer: alle)
+BAU_NEBENEINANDER=${bau}
+SERVER
+}
+
+# Welches Profil ein Rechner OHNE lokale KI bekommt: die Allzweckprofile werden
+# zum Server, ein erkannter Jetson behaelt seins.
+profil_ohne_ki() { # <profil>
+    case "$1" in
+        server_generic|*_memory|generic) echo server_ohne_ki ;;
+        *) echo "$1" ;;
+    esac
+}
+
 get_config_for_profile() {
     local profile=$1
 
     case "$profile" in
         "dgx_spark")
             spark_konfiguration
+            ;;
+
+        "server_ohne_ki")
+            server_konfiguration
             ;;
 
         "thor_128gb")
@@ -923,6 +992,12 @@ print_device_info() {
 generate_env_config() {
     local profile=$(get_device_profile)
     local output_file="${PROJECT_ROOT}/.env.jetson"
+
+    # Die Wahl steht schon in der .env: ohne lokale KI gelten die Grenzen des
+    # Servers, nicht die eines Geraets mit Modellen.
+    if grep -q '^ARASUL_LOKALE_KI=nein' "${PROJECT_ROOT}/.env" 2>/dev/null; then
+        profile="$(profil_ohne_ki "$profile")"
+    fi
 
     echo -e "${YELLOW}Generating configuration for profile: ${profile}${NC}"
 

@@ -30,6 +30,10 @@ TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$PROJECT_ROOT"
+# shellcheck source=../lib/lokale-ki.sh
+source "$PROJECT_ROOT/scripts/lib/lokale-ki.sh"
+# shellcheck source=../lib/zugang.sh
+source "$PROJECT_ROOT/scripts/lib/zugang.sh"
 
 # CLI flags
 for arg in "$@"; do
@@ -203,11 +207,11 @@ echo -e "  ${BLUE}Collecting health check results...${NC}"
   echo ""
 
   echo "=== API Health ==="
-  curl -s --max-time 5 "http://localhost/api/system/heartbeat" 2>/dev/null || echo "API not reachable"
+  curl -sk --max-time 5 "$(zugang_basis_url .env)/api/system/heartbeat" 2>/dev/null || echo "API not reachable"
   echo ""
 
   echo "=== API Status ==="
-  curl -s --max-time 5 "http://localhost/api/system/status" 2>/dev/null || echo "Status endpoint not reachable"
+  curl -sk --max-time 5 "$(zugang_basis_url .env)/api/system/status" 2>/dev/null || echo "Status endpoint not reachable"
 } > "${EXPORT_DIR}/health-checks.txt" 2>&1
 
 ###############################################################################

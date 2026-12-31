@@ -12,6 +12,7 @@
 
 set -euo pipefail
 
+WURZEL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LOG_DIR="/arasul/logs"
 LOG_FILE="${LOG_DIR}/watchdog.log"
 STATE_FILE="/tmp/docker-watchdog-state"
@@ -42,6 +43,13 @@ if systemctl is-active --quiet docker; then
         if [ -f "$STATE_FILE" ]; then
             log "INFO" "Docker recovered successfully"
             rm -f "$STATE_FILE"
+        fi
+        # Server im privaten Netz (J69): kam das Netz erst nach Docker, oder hat
+        # es eine neue Adresse, hoert Traefik ab jetzt dort. Als der Besitzer des
+        # Ordners, sonst gehoerte die .env danach root.
+        if grep -q '^ARASUL_ZUGANG=privat' "${WURZEL}/.env" 2>/dev/null; then
+            runuser -u "$(stat -c %U "$WURZEL")" -- bash "${WURZEL}/arasul" zugang auffrischen >&2 \
+                || log "WARN" "Zugang nicht aufgefrischt"
         fi
         exit 0
     else

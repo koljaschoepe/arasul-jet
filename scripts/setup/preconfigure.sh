@@ -306,6 +306,15 @@ EOF
   # Merge config layers into fresh .env
   merge_config_layers
 
+  # Wer das Geraet erreicht (J69), entschieden wie bei jeder Erstinstallation.
+  # shellcheck source=../lib/lokale-ki.sh
+  source "${PROJECT_ROOT}/scripts/lib/lokale-ki.sh"
+  # shellcheck source=../lib/zugang.sh
+  source "${PROJECT_ROOT}/scripts/lib/zugang.sh"
+  zugang="$(zugang_entscheiden '')"
+  zugang_schreiben "$ENV_FILE" "$zugang" "$(zugang_bindung "$zugang")"
+  _ki_env_schreiben "$ENV_FILE" DOCKER_PROXY_DISABLE_IPV6 "$(rechner_ohne_ipv6)"
+
   # Secure .env permissions (owner-only read/write)
   chmod 600 "$ENV_FILE"
   log_info ".env Berechtigungen gesetzt (600)"

@@ -106,6 +106,7 @@ curl -fsSLO https://github.com/koljaschoepe/arasul-jet/releases/download/v1.2.0/
 tar xzf arasul-1.2.0.tar.gz && cd arasul-1.2.0
 ./install.sh                        # Startpasswort wird erzeugt und einmal gezeigt
 ./install.sh --passwort 'Geheim123' --name werkstatt
+./install.sh --ohne-lokale-ki       # Server ohne Grafikkarte; im Internet nur über ein privates Netz
 ```
 
 `install.sh` prüft die Voraussetzungen, schreibt die `.env` (samt

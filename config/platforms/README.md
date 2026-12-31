@@ -72,6 +72,8 @@ eines Ziels. Es gilt genau:
   `detect-platform.sh` schreibt aus diesem Profil die `.env`
   (`spark_konfiguration`), und `bau.dockerfile` waehlt die Abbilder ohne
   Jetson-Basis. `verification` bleibt `follow-up`, bis am Geraet gemessen ist.
+- `server-ohne-ki` → **`null`** (J69): ein Server ohne lokale KI, ohne Engine
+  und ohne Modelle. `kurzliste.py` verlangt dort genau das.
 - Die übrigen Ziele (Thor/x86) → **`vllm`** (löst die SGLang-Wahl aus Plan 020
   ab). Im Code gibt es seit dem 26.08.2026 keine vllm-Anbindung mehr
   (`engineGateway.js` ist gefallen); das Feld beschreibt dort einen Plan.

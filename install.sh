@@ -40,7 +40,18 @@
 #                                             den Code einer frueheren Installation
 #                                             nennen, damit deren Sicherungen
 #                                             lesbar bleiben (nach einem Werksreset)
+#   ./install.sh --zugang privat|oeffentlich  auf einem Server im Internet hoert
+#                                             Arasul von selbst nur auf ein
+#                                             privates Netz; `oeffentlich` muss
+#                                             man waehlen (scripts/lib/zugang.sh)
+#   ./install.sh --private-adresse 10.0.0.2   diese Adresse des privaten Netzes
+#                                             nehmen (sonst Tailscale, WireGuard)
+#   sudo ./install.sh --benutzer-anlegen      Server nur mit root: den Benutzer
+#                                             mit UID 1000 anlegen und dort weiter
 #   ./install.sh --hilfe
+#
+# EINE ERSTINSTALLATION PRUEFT ALLES VORHER (J69, scripts/lib/vorabpruefung.sh)
+# und nennt jeden Verstoss mit Abhilfe, bevor sie irgendetwas aendert.
 #
 # UND ES AKTUALISIERT. Findet dieses Artefakt eine vorhandene Installation in
 # einem ANDEREN Verzeichnis, uebernimmt es sie: der Zustand des Geraets zieht
@@ -71,6 +82,10 @@ source "${WURZEL}/scripts/lib/fassung.sh"
 source "${WURZEL}/scripts/lib/installation.sh"
 # shellcheck source=scripts/lib/lokale-ki.sh
 source "${WURZEL}/scripts/lib/lokale-ki.sh"
+# shellcheck source=scripts/lib/zugang.sh
+source "${WURZEL}/scripts/lib/zugang.sh"
+# shellcheck source=scripts/lib/vorabpruefung.sh
+source "${WURZEL}/scripts/lib/vorabpruefung.sh"
 
 ROT='\033[0;31m'; GRUEN='\033[0;32m'; GELB='\033[1;33m'; BLAU='\033[0;34m'; FETT='\033[1m'; AUS='\033[0m'
 sagen()   { echo -e "${BLAU}[INSTALL]${AUS} $*"; }
@@ -84,6 +99,10 @@ NUR_VORBEREITEN=false
 UEBERNEHMEN="${ARASUL_UEBERNEHMEN:-}"
 AKTUALISIERUNG=false
 LOKALE_KI="${ARASUL_LOKALE_KI:-}"
+ZUGANG_WUNSCH="${ARASUL_ZUGANG:-}"
+PRIVATE_ADRESSE="${ARASUL_PRIVATE_ADRESSE:-}"
+BENUTZER_ANLEGEN=false
+SCHALTER=("$@")
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -95,10 +114,13 @@ while [ $# -gt 0 ]; do
       export ENABLE_SSH_HARDENING=false ENABLE_FIREWALL=false; shift ;;
     --ohne-lokale-ki) LOKALE_KI=nein; shift ;;
     --mit-lokaler-ki) LOKALE_KI=ja; shift ;;
+    --zugang) ZUGANG_WUNSCH="${2:-}"; shift 2 ;;
+    --private-adresse) PRIVATE_ADRESSE="${2:-}"; shift 2 ;;
+    --benutzer-anlegen) BENUTZER_ANLEGEN=true; shift ;;
     --haerten) export ARASUL_HAERTEN=ja; shift ;;
     --wiederherstellungscode) export ARASUL_WIEDERHERSTELLUNGSCODE="$2"; shift 2 ;;
     --hilfe|-h)
-      sed -n '2,60p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | grep '^#' | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) fehler "Unbekannte Option: $1"; exit 2 ;;
@@ -127,44 +149,117 @@ fi
 gut "Fassung ${FASSUNG} (Stand ${HASH:-unbekannt})"
 
 # -----------------------------------------------------------------------------
-# 1a. Der Benutzer muss UID 1000 haben (J41)
+# 1a. Erstinstallation? Dann alles vorher pruefen (J69)
 # -----------------------------------------------------------------------------
-# Alle Container laufen als UID 1000 und lesen die Geheimnisse (config/secrets,
-# Rechte 600) als Bindmount. Ein anderer Installateur legt sie mit seiner UID
-# an, und jeder Dienst bricht danach still mit EACCES auf /run/secrets ab (am
-# 02.10.2026 mit UID 1001 gemessen). Darum haelt die Installation hier an, vor
-# jeder Aenderung am System. `--nur-vorbereiten` startet nichts und ist frei.
-if [ "$NUR_VORBEREITEN" != true ] && [ "$(id -u)" -ne 1000 ]; then
-  fehler "Dieser Benutzer hat UID $(id -u), die Container brauchen UID 1000: als der erste Benutzer des Geraets (UID 1000) neu anmelden und ./install.sh dort starten."
-  exit 1
+# Eine Aktualisierung geht hier nicht durch: das Geraet laeuft, seine Ports
+# belegt es selbst, und an Rechnern in Betrieb gibt es nichts neu zu fordern.
+erstinstallation() {
+  [ ! -f "${WURZEL}/.env" ] && [ -z "$UEBERNEHMEN" ] && [ -z "$(installation_finden)" ] && ! zustand_vorhanden
+}
+ERSTINSTALLATION=false
+if erstinstallation; then ERSTINSTALLATION=true; fi
+
+if [ "$ERSTINSTALLATION" = true ]; then
+  case "$ZUGANG_WUNSCH" in
+    ''|firmennetz|privat|oeffentlich) ;;
+    *) fehler "--zugang ${ZUGANG_WUNSCH}: es gibt privat, oeffentlich und firmennetz."; exit 2 ;;
+  esac
 fi
 
-# -----------------------------------------------------------------------------
-# 2. Voraussetzungen
-# -----------------------------------------------------------------------------
-fehlt=0
-for programm in docker openssl curl; do
-  if ! command -v "$programm" >/dev/null 2>&1; then
-    fehler "Es fehlt: ${programm}"
-    fehlt=1
+if [ "$ERSTINSTALLATION" = true ] && [ "$NUR_VORBEREITEN" != true ]; then
+  # Die Fragen zuerst, sie aendern nichts. Geht eine Wahl nicht auf, laeuft die
+  # Pruefung trotzdem zu Ende: es soll EINE Liste geben.
+  wahl_fehlt=0
+  LOKALE_KI="$(lokale_ki_entscheiden "$LOKALE_KI")" || { wahl_fehlt=1; LOKALE_KI=nein; }
+  ZUGANG="$(zugang_entscheiden "$ZUGANG_WUNSCH")" || { wahl_fehlt=1; ZUGANG=privat; }
+  if [ -n "$PRIVATE_ADRESSE" ]; then
+    adress_satz="$(zugang_adresse_pruefen "$PRIVATE_ADRESSE")"
+    if [ -n "$adress_satz" ]; then fehler "--private-adresse: ${adress_satz}"; wahl_fehlt=1; fi
   fi
-done
-if ! docker compose version >/dev/null 2>&1; then
-  fehler "Es fehlt: docker compose (Plugin V2)"
-  fehlt=1
+
+  # Als root: den Benutzer mit UID 1000 legt der Installer an, wenn man ihn laesst.
+  benutzer_schritt=''
+  if [ "$(id -u)" -eq 0 ] && { [ "$BENUTZER_ANLEGEN" = true ] || [ -t 0 ]; }; then
+    benutzer_schritt=ohne-benutzer
+  fi
+  sagen "Pruefe diesen Rechner, geaendert wird noch nichts ..."
+  if ! VORAB="$(vorabpruefung "$LOKALE_KI" "$WURZEL" "$(zugang_bindung "$ZUGANG" "$PRIVATE_ADRESSE")" $benutzer_schritt)"; then
+    echo ""
+    fehler "Dieser Rechner ist noch nicht so weit. Es fehlt:"
+    printf '%s\n' "$VORAB" >&2
+    echo "" >&2
+    fehler "Geaendert wurde nichts. Danach denselben Befehl noch einmal."
+    exit 1
+  fi
+  if [ "$wahl_fehlt" -ne 0 ]; then
+    fehler "Geaendert wurde nichts. Sonst fehlt diesem Rechner nichts."
+    exit 1
+  fi
+  gut "Rechner in Ordnung: $(nproc) Kerne, $(ram_mb) MB Arbeitsspeicher, Docker antwortet"
+
+  if [ -n "$benutzer_schritt" ]; then
+    if [ "$BENUTZER_ANLEGEN" != true ]; then
+      wer="$(getent passwd 1000 | cut -d: -f1 || true)"
+      echo ""
+      echo "  Arasul laeuft nicht als root, sondern als Benutzer mit UID 1000."
+      echo "  Der Installer richtet ihn ein: ${wer:-arasul}, mit Docker, sudo ohne Passwort"
+      echo "  und den SSH-Schluesseln von root. Dieser Ordner zieht zu ihm um."
+      printf '  Einrichten und dort weiter installieren? [J/n] '
+      read -r antwort || antwort=n
+      case "$antwort" in
+        [nN]*) fehler "Dann bitte selbst anlegen und ./install.sh dort starten. Geaendert wurde nichts."; exit 1 ;;
+      esac
+    fi
+    neuer="$(bash "${WURZEL}/scripts/setup/benutzer-anlegen.sh" "$WURZEL")" || {
+      fehler "Der Benutzer ist nicht eingerichtet, siehe oben."; exit 1; }
+    read -r wer heim ordner <<<"$(printf '%s\n' "$neuer" | sed -n '$p')"
+    gut "Weiter als ${wer} in ${ordner}"
+    export ARASUL_LOKALE_KI="$LOKALE_KI"
+    cd "$ordner"
+    exec runuser -u "$wer" -- env HOME="$heim" USER="$wer" LOGNAME="$wer" \
+      bash "${ordner}/install.sh" "${SCHALTER[@]+"${SCHALTER[@]}"}"
+  fi
+
+  if [ -t 0 ]; then
+    # Zwei Dinge ausserhalb dieses Ordners, die man vorher gefragt wird. Ohne
+    # Tastatur gelten die Schalter (--ssh-behalten) und TAILSCALE_AUTH_KEY.
+    if [ "$ZUGANG" = privat ] && [ -z "${TAILSCALE_AUTH_KEY:-}" ] &&
+      [ -z "$(zugang_private_adresse "$PRIVATE_ADRESSE")" ]; then
+      echo ""
+      echo "  Dieser Server steht im Internet, und ein privates Netz hat er noch nicht."
+      echo "  Mit einem Schluessel von Tailscale richtet die Installation es ein"
+      echo "  (login.tailscale.com, Settings, Keys). Ohne Eingabe bleibt Arasul zu, bis"
+      echo "  eines da ist."
+      printf '  Tailscale-Schluessel [Enter = spaeter]: '
+      read -rs TAILSCALE_AUTH_KEY || TAILSCALE_AUTH_KEY=''
+      echo ""
+      if [ -n "$TAILSCALE_AUTH_KEY" ]; then export TAILSCALE_AUTH_KEY; else unset TAILSCALE_AUTH_KEY; fi
+    fi
+    if [ -z "${ENABLE_SSH_HARDENING:-}${ENABLE_FIREWALL:-}" ]; then
+      echo ""
+      echo "  SSH und Firewall haerten? SSH zieht dann auf Port 2222 um und nimmt nur noch"
+      echo "  Schluessel an, dazu kommen fail2ban und ufw (vorhandene ufw-Regeln werden ersetzt)."
+      printf '  Haerten? [J/n] '
+      read -r antwort || antwort=n
+      case "$antwort" in [nN]*) export ENABLE_SSH_HARDENING=false ENABLE_FIREWALL=false ;; esac
+    fi
+  fi
+else
+  # Der Benutzer muss UID 1000 haben (J41): alle Container laufen als UID 1000
+  # und lesen die Geheimnisse (config/secrets, Rechte 600) als Bindmount. Ein
+  # anderer Installateur legt sie mit seiner UID an, und jeder Dienst bricht
+  # still mit EACCES ab. `--nur-vorbereiten` startet nichts und ist frei.
+  if [ "$NUR_VORBEREITEN" != true ] && [ "$(id -u)" -ne 1000 ]; then
+    fehler "Dieser Benutzer hat UID $(id -u), die Container brauchen UID 1000: als der erste Benutzer des Geraets (UID 1000) neu anmelden und ./install.sh dort starten."
+    exit 1
+  fi
+  if ! VORAB="$(VORAB_FEHLT=0; vorab_programme; [ "$VORAB_FEHLT" -eq 0 ])"; then
+    fehler "Es fehlt:"
+    printf '%s\n' "$VORAB" >&2
+    exit 1
+  fi
+  gut "Docker ist da und antwortet"
 fi
-if [ "$fehlt" -ne 0 ]; then
-  fehler "Docker mit Compose installieren (Befehle in docs/ops/DEPLOYMENT.md, Abschnitt 2)"
-  fehler "  oder das Ara-Kit das Geraet vorbereiten lassen, dann ./install.sh wiederholen."
-  exit 1
-fi
-if ! docker info >/dev/null 2>&1; then
-  fehler "Docker antwortet nicht. Laeuft der Dienst, und darf dieser Benutzer ihn ansprechen?"
-  fehler "  sudo systemctl start docker && sudo usermod -aG docker \$USER   (danach neu anmelden)"
-  fehlt=1
-fi
-[ "$fehlt" -eq 0 ] || exit 1
-gut "Docker ist da und antwortet"
 
 # -----------------------------------------------------------------------------
 # 2a. Gibt es dieses Geraet schon?
@@ -296,6 +391,7 @@ if [ "$GERAET_HIER" = true ]; then
 else
   # Lokale KI: Schalter, Frage oder Abbruch -- vor der ersten Datei.
   LOKALE_KI="$(lokale_ki_entscheiden "$LOKALE_KI")" || exit 1
+  ZUGANG="${ZUGANG:-$(zugang_entscheiden "$ZUGANG_WUNSCH")}" || exit 1
   if [ -z "$PASSWORT" ]; then
     # 19 Zeichen aus dem Zufallsgenerator des Systems, mit garantiert einem
     # Grossbuchstaben, einem Kleinbuchstaben und einer Ziffer -- sonst weist
@@ -312,6 +408,8 @@ else
   ADMIN_PASSWORD="$PASSWORT" \
   ARASUL_NETZNAME="$NETZNAME" \
   ARASUL_LOKALE_KI="$LOKALE_KI" \
+  ARASUL_ZUGANG="$ZUGANG" \
+  ARASUL_PRIVATE_ADRESSE="$PRIVATE_ADRESSE" \
     bash "${WURZEL}/scripts/interactive_setup.sh" --non-interactive
 fi
 
@@ -326,6 +424,31 @@ else
 fi
 # Ab hier spricht die .env; der Bootstrap soll keine zweite Meinung erben.
 unset ARASUL_LOKALE_KI
+
+# Der Zugang (J69). Nur bei der Erstinstallation entschieden; ein Geraet, das es
+# schon gibt, bleibt erreichbar, wie es war.
+if [ "$AKTUALISIERUNG" = true ]; then
+  if [ -n "$ZUGANG_WUNSCH" ]; then
+    achtung "--zugang gilt nur bei der Erstinstallation. Hier aendert ihn: ./arasul zugang ${ZUGANG_WUNSCH}"
+  fi
+  if [ -z "$(zugang_art "${WURZEL}/.env")" ]; then
+    oeffentlich="$(zugang_oeffentlicher_grund)"
+    if [ -n "$oeffentlich" ]; then
+      achtung "Warnung: Dieser Rechner steht im Internet (${oeffentlich}), und Arasul hoert auf allen Adressen."
+      achtung "  Nur ueber ein privates Netz: ./arasul zugang privat"
+    fi
+  fi
+else
+  case "$(zugang_art "${WURZEL}/.env")" in
+    privat) sagen "Zugang: nur ueber ein privates Netz, aus dem Internet ist Arasul nicht erreichbar" ;;
+    firmennetz) sagen "Zugang: im Firmennetz" ;;
+  esac
+  if [ "$ZUGANG_WUNSCH" = oeffentlich ]; then
+    export ARASUL_ZUGANG_WUNSCH=oeffentlich
+    achtung "Oeffentlich wird Arasul erst, wenn das Startpasswort gewechselt ist. Wie, steht am Ende."
+  fi
+fi
+unset ARASUL_ZUGANG ARASUL_PRIVATE_ADRESSE
 
 # Der Zeiger auf dieses Verzeichnis. Er ist die zweite Quelle fuer die Frage
 # "wo steht dieses Geraet" -- die erste ist Docker, und die schweigt, solange
@@ -351,6 +474,8 @@ if [ "$NUR_VORBEREITEN" = true ]; then
   sagen "Netzname wird nicht gesetzt (--nur-vorbereiten)."
 elif [ "${ARASUL_TROCKENLAUF:-}" = "ohne-gpu" ]; then
   achtung "UEBERSPRUNGEN (Trockenlauf): Netzname -- der Laeufer behaelt seinen Namen."
+elif [ "$(zugang_art "${WURZEL}/.env")" = privat ]; then
+  sagen "Netzname: kein mDNS auf einem Server im privaten Netz, dort loest es den Namen auf."
 elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
   # Die Ausgabe wird gelesen und nicht weggeworfen: scheitert es, steht der
   # Grund da (bis J35 hiess es nur "nicht gesetzt").

@@ -49,6 +49,8 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$PROJECT_ROOT"
 # shellcheck source=../lib/lokale-ki.sh
 source scripts/lib/lokale-ki.sh
+# shellcheck source=../lib/zugang.sh
+source scripts/lib/zugang.sh
 
 ###############################################################################
 # HELPER FUNCTIONS
@@ -300,7 +302,7 @@ section "5. Erststart"
 # Bis Phase D4 stand hier der Einrichtungsassistent. Den gibt es nicht mehr;
 # geprueft wird die Frage, die ein ausgeliefertes Geraet wirklich stellt: hat
 # es schon einen Administrator?
-ERSTSTART=$(curl -s --max-time 5 "http://localhost/api/auth/needs-setup" 2>/dev/null || echo "{}")
+ERSTSTART=$(curl -sk --max-time 5 "$(zugang_basis_url .env)/api/auth/needs-setup" 2>/dev/null || echo "{}")
 BRAUCHT_ADMIN=$(echo "$ERSTSTART" | python3 -c "import sys,json; print(json.load(sys.stdin).get('needsSetup', 'unbekannt'))" 2>/dev/null || echo "unbekannt")
 
 if [ "$BRAUCHT_ADMIN" = "True" ] || [ "$BRAUCHT_ADMIN" = "true" ]; then

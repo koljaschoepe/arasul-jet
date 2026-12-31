@@ -1113,6 +1113,23 @@ Das System ist über das lokale Netzwerk erreichbar:
 - **Web:** `https://<hostname>.local` (selbstsigniertes Zertifikat, Warnung beim ersten Aufruf bestätigen)
 - **SSH:** `ssh -p 2222 arasul@<jetson-ip>`
 
+### Arasul auf einem gemieteten Server
+
+Auf einem Server mit öffentlicher Adresse ist Arasul von selbst nur über ein
+privates Netz erreichbar, zum Beispiel Tailscale oder WireGuard. Solange keines
+verbunden ist, ist die Oberfläche von außen zu. Sobald es steht, antwortet
+Arasul dort innerhalb einer Minute. Am Server zeigt `./arasul zugang` die Adresse.
+
+Soll die Oberfläche öffentlich im Internet stehen, wählen Sie das ausdrücklich:
+
+1. Startpasswort wechseln: im privaten Netz anmelden oder am Server
+   `./arasul reset-password admin`.
+2. `./arasul zugang oeffentlich arasul.ihre-firma.de`, der Name ist freiwillig.
+   Arasul lehnt ab, solange noch jemand ein Startpasswort hat.
+
+Zurück geht es mit `./arasul zugang privat`. Legen Sie im öffentlichen Betrieb
+neue Personen an, lassen Sie sie das Startpasswort sofort wechseln.
+
 ### Fernzugriff mit Tailscale (Opt-in)
 
 Tailscale ermöglicht sicheren Zugriff von überall - ohne Port-Forwarding oder VPN-Server.

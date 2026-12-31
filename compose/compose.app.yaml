@@ -106,6 +106,9 @@ services:
       # real access name instead of a hardcoded "arasul.local" when a customer
       # runs a custom hostname. Defaults to "arasul".
       MDNS_NAME: ${MDNS_NAME:-arasul}
+      # Unter welchen Adressen ausserhalb des Firmennetzes ein Browser sich
+      # anmelden darf; `./arasul zugang oeffentlich [name]` schreibt sie (J69).
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       COMPOSE_PROJECT_DIR: ${COMPOSE_PROJECT_DIR:-.}
       DOCKER_HOST: tcp://docker-proxy:2375
       # In welches Netz die App-Container kommen (J38). Rueckweg in einem

@@ -612,8 +612,11 @@ Bootstrap voraussetzt und was ein unbeaufsichtigter Lauf nicht erfragen kann:
 1. Fassung aus `arasul-release.json` lesen. Fehlt sie, bricht es ab — ein Gerät
    ohne Fassung nimmt später keine Aktualisierung an, und das fällt erst
    Monate später auf.
-2. Voraussetzungen prüfen: `docker`, `docker compose`, `openssl`, `curl`, und
-   ob der Docker-Dienst diesem Benutzer antwortet.
+2. Voraussetzungen prüfen, **alle auf einmal und vor der ersten Änderung**
+   (`scripts/lib/vorabpruefung.sh`): Programme, Benutzer mit UID 1000, Kerne,
+   Arbeitsspeicher, freier Platz, Docker und Compose, belegte Ports,
+   Erreichbarkeit der Bildquellen. Je Verstoß steht die Abhilfe daneben. Eine
+   Aktualisierung prüft nur die Programme und Docker.
 3. **Nachsehen, ob es dieses Gerät schon gibt** (`scripts/lib/installation.sh`).
    Läuft es in einem anderen Verzeichnis, zieht sein Zustand hierher um und aus
    der Installation wird eine Aktualisierung — siehe
@@ -648,9 +651,48 @@ Optionen:
 ./install.sh --name werkstatt         # anderer Netzname als `arasul`
 ./install.sh --ohne-lokale-ki         # x86-Server ohne Grafikkarte: ohne Sprachmodelle
 ./install.sh --mit-lokaler-ki         # mit Sprachmodellen, ohne Rückfrage
+./install.sh --zugang privat          # nur über ein privates Netz (siehe unten)
+./install.sh --private-adresse 10.0.0.2 # diese Adresse des privaten Netzes nehmen
+sudo ./install.sh --benutzer-anlegen  # Server nur mit root: Benutzer mit UID 1000 anlegen
 ./install.sh --uebernehmen /pfad/alt  # die vorhandene Installation von Hand nennen
 ./install.sh --nur-vorbereiten        # bis vor den Bootstrap, für die Prüfung
 ```
+
+### Wer das Gerät erreicht (J69)
+
+| Zugang        | Ports 80, 443, 8443 hören auf                                 | Wann                                                                 |
+| ------------- | ------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `firmennetz`  | allen IPv4-Adressen                                           | von selbst auf einem Rechner ohne öffentliche Adresse                |
+| `privat`      | der Adresse des privaten Netzes, ohne ein solches `127.0.0.1` | von selbst auf einem Server im Internet, sonst mit `--zugang privat` |
+| `oeffentlich` | allen Adressen                                                | nur ausdrücklich, und erst wenn niemand mehr ein Startpasswort hat   |
+| (kein Wert)   | allen Adressen                                                | Geräte von vor 0.11.0; eine Aktualisierung ändert daran nichts       |
+
+Als Server im Internet gilt ein Rechner mit öffentlicher IPv4, mit öffentlicher
+IPv6 ohne private IPv4, oder bei einem bekannten Anbieter
+(`scripts/lib/zugang.sh`). Die Grenze ist die Adresse, auf der Docker den Port
+veröffentlicht, nicht die Firewall: Docker schreibt eigene Regeln an ufw vorbei.
+
+Kommt das private Netz erst später oder mit einer anderen Adresse, zieht der
+Docker-Watchdog die Bindung innerhalb einer Minute nach. Ansehen und ändern:
+
+```bash
+./arasul zugang                              # wer dieses Gerät erreicht
+./arasul zugang privat [adresse]             # nur das private Netz
+./arasul zugang oeffentlich [name]           # alle Adressen; name = Domain des Servers
+```
+
+`--zugang oeffentlich` installiert deshalb erst einmal `privat` und nennt am
+Ende die zwei Schritte: Passwort wechseln, dann `./arasul zugang oeffentlich`.
+
+Eingriffe außerhalb des Arasul-Ordners (Benutzer anlegen, Härtung von SSH und
+Firewall) geschehen mit Tastatur nur nach einer Rückfrage, ohne Tastatur nach
+den Schaltern.
+
+### Kleine Server (J69)
+
+Ab 2 Kernen und 4 GB Arbeitsspeicher. Unter 14 GB nimmt die Installation
+kleinere Grenzen je Dienst und `postgresql.klein.conf`, und die Images werden
+nacheinander gebaut. 8 GB sind die Empfehlung, sobald Apps dazukommen.
 
 ### Das Standardmodell kommt mit (J35, 25.09.2026)
 
@@ -828,6 +870,7 @@ Drei Stufen, und jede misst etwas, das die anderen nicht sehen:
 | CI, `aktualisierung-abnahme.sh`     | Derselbe Job, zweiter Zug: Artefakt A installieren, den Zustand eines benutzten Geräts anlegen (Geheimnisse, Geräte-CA, eine App, ein Flow, eine Sicherung, Protokolle), Artefakt B daneben auspacken und `./install.sh` darin — **ohne** ihm zu sagen, wo A steht. Gemessen wird: dieselben Geheimnisse, jedes Zustandsstück da, neue Fassung, Rechte unverändert, A leer und mit `ABGEGEBEN.txt`, `./arasul` weigert sich dort. Dazu die Gegenprobe (Volumes ohne auffindbare Installation → Abbruch, ohne eine `.env` zu schreiben) und der Weg von Hand (`--uebernehmen`). |
 | CI, `aktualisierung-von-release.sh` | Derselbe Job: das veröffentlichte Paket 0.9.0 (an seiner Prüfsumme gemessen) legt das Gerät an und spielt diesen Stand mit seinem eigenen `fassung-einspielen.sh` ein. Beide KI-Dienste, jeder andere Dienst und jedes Volume von vorher bleiben, auch neben dem Firmenordner und nach dem Rückweg. Gemessen an dem, was Compose starten würde, ohne Bau der Images.                                                                                                                                                                                                           |
 | CI, Job `Ohne lokale KI`            | `./install.sh --ohne-lokale-ki` bis zum Ende auf x86 ohne Grafikkarte: anmelden, App einspielen, Flow gegen eine feste OpenAI-Antwort, sichern, Neustart über die systemd-Einheit, Status OK, keine Heilung, Speicher je Dienst (`scripts/test/ohne-ki-abnahme.sh`, J66).                                                                                                                                                                                                                                                                                                      |
+| CI, Job `Mietserver`                | Eine VM mit 2 Kernen, 4 GB, ohne IPv6 im Kern und mit öffentlicher Adresse: Vorabprüfung, Benutzer anlegen, die Abnahme ohne lokale KI, dann Portprüfung von einer zweiten Adresse über IPv4 und IPv6, mit Gegenprobe (`scripts/test/mietserver-vm.sh`).                                                                                                                                                                                                                                                                                                                       |
 | `bootstrap-abnahme.sh`              | Am Gerät nach dem Reset: laufen alle Dienste bis `document-indexer` und `self-healing-agent`, gibt es einen gültigen Kit-Schlüssel, antwortet `/api/health`, sind die App-Container von vorher weg.                                                                                                                                                                                                                                                                                                                                                                            |
 | `auslieferung-abnahme.sh`           | Über die Schnittstelle: Fassung, CA-Zertifikat, Namen im Zertifikat, TLS ohne SNI, Kit-Schlüssel.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 

@@ -163,6 +163,11 @@ def pruefe_profile(wurzel: Path, liste: list[str]) -> list[str]:
     for datei in sorted((wurzel / 'config' / 'platforms').glob('*.json')):
         daten = json.loads(datei.read_text(encoding='utf-8'))
         rel = f'config/platforms/{datei.name}'
+        # Ein Ziel ohne lokale KI (J69) hat keine Engine und nennt kein Modell.
+        if 'engine' in daten and daten['engine'] is None:
+            if daten.get('models') or daten.get('default_model'):
+                fehler.append(f'{rel}: ohne Engine, nennt aber ein Modell')
+            continue
         if daten.get('models') != liste:
             fehler.append(f'{rel}: `models` ist nicht die Kurzliste ({daten.get("models")})')
         if daten.get('default_model') != liste[0]:

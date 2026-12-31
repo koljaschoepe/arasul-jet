@@ -89,6 +89,16 @@ env_wert() {
   printf '%s' "${wert:-$vorgabe}"
 }
 
+# Der Zugang (J69, scripts/lib/zugang.sh). Auf einem Server im Internet ist der
+# Netzname im Firmennetz die falsche Auskunft: dort zaehlt die private Adresse.
+ZUGANG="$(env_wert ARASUL_ZUGANG)"
+BINDUNG="$(env_wert ARASUL_BIND_ADRESSE)"
+NOCH_ZU=false
+ADRESSE_PRIVAT=""
+if [ "$ZUGANG" = privat ]; then
+  if [ "${BINDUNG:-127.0.0.1}" = 127.0.0.1 ]; then NOCH_ZU=true; else ADRESSE_PRIVAT="https://${BINDUNG}/"; fi
+fi
+
 BENUTZER="$(env_wert ADMIN_USERNAME admin)"
 NETZNAME="$(env_wert MDNS_NAME arasul)"
 FASSUNG="$(env_wert SYSTEM_VERSION)"
@@ -128,8 +138,29 @@ if [ "$NUR_DATEI" = false ]; then
   echo ""
   # Der nackte Name zuerst: den lernt der Router ueber den DHCP-Hostnamen, und
   # so tippt ein Mitarbeiter ihn. `.local` ist der Rueckfall ueber mDNS.
+  if [ "$NOCH_ZU" = true ]; then
+    echo -e "  ${GELB}Warnung: Arasul ist noch von keinem anderen Rechner aus erreichbar.${AUS}"
+    echo "                Dieser Server steht im Internet, deshalb hoert Arasul nur auf"
+    echo "                ein privates Netz, und das fehlt noch. Einrichten (Tailscale):"
+    echo "                  curl -fsSL https://tailscale.com/install.sh | sh"
+    echo "                  sudo tailscale up"
+    echo "                Danach oeffnet sich Arasul dort innerhalb einer Minute von"
+    echo "                selbst. Die Adresse zeigt: ./arasul zugang"
+  elif [ -n "$ADRESSE_PRIVAT" ]; then
+    echo -e "  Oberflaeche   ${BLAU}${ADRESSE_PRIVAT}${AUS} (nur im privaten Netz)"
+  else
   echo -e "  Oberflaeche   ${BLAU}https://${NETZNAME}/${AUS}"
   echo -e "                ${BLAU}https://${NETZNAME}.local/${AUS} (Rueckfall)"
+  fi
+  if [ "${ARASUL_ZUGANG_WUNSCH:-}" = oeffentlich ]; then
+    echo ""
+    echo "  Oeffentlich   Sie wollten Arasul oeffentlich erreichbar machen. Das geht erst"
+    echo "                ohne Startpasswort. Hier auf dem Server ein eigenes setzen:"
+    echo "                  ./arasul reset-password ${BENUTZER}"
+    echo "                  ./arasul zugang oeffentlich"
+  fi
+  # Fuer eine Maschine (das Ara-Kit), wie ARASUL_SSH_PORT.
+  if [ "$ZUGANG" = privat ]; then echo "  ARASUL_ZUGANG=privat ARASUL_ADRESSE=${BINDUNG:-127.0.0.1}"; fi
   [ -n "$TAILNETZ" ] && echo -e "  Von unterwegs ${BLAU}https://${TAILNETZ}${AUS} (Tailscale)"
   echo ""
   echo "  Administrator ${BENUTZER}"
@@ -212,7 +243,11 @@ chmod 600 "$DATEI" 2>/dev/null || true
   echo ""
   echo "    shred -u ${DATEI}   (oder: rm ${DATEI})"
   echo ""
-  echo "Oberflaeche     https://${NETZNAME}/   (Rueckfall https://${NETZNAME}.local/)"
+  if [ "$ZUGANG" = privat ]; then
+    echo "Oberflaeche     nur im privaten Netz, Adresse: ./arasul zugang"
+  else
+    echo "Oberflaeche     https://${NETZNAME}/   (Rueckfall https://${NETZNAME}.local/)"
+  fi
   [ -n "$TAILNETZ" ] && echo "Von unterwegs   https://${TAILNETZ}"
   echo ""
   [ -n "$SSH_PORT_NEU" ] && echo "SSH             Port ${SSH_PORT_NEU} (nach der Haertung; im Ara-Kit --port ${SSH_PORT_NEU})"

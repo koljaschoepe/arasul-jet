@@ -33,6 +33,8 @@ fi
 # Cleanup on Ctrl+C - partielle Dateien entfernen
 # shellcheck source=lib/lokale-ki.sh
 source "${PROJECT_ROOT}/scripts/lib/lokale-ki.sh"
+# shellcheck source=lib/zugang.sh
+source "${PROJECT_ROOT}/scripts/lib/zugang.sh"
 
 SETUP_ENV_WRITTEN=false
 cleanup_on_abort() {
@@ -381,7 +383,7 @@ main() {
     detect_hardware
 
     echo -e "  Erkannt: ${GREEN}${DEVICE_MODEL}${NC}"
-    echo -e "  RAM:     ${DEVICE_RAM} GB | CPU: ${DEVICE_CORES} Kerne | CUDA: ${DEVICE_CUDA}"
+    echo -e "  RAM:     $((($(ram_mb_gesamt) + 512) / 1024)) GB | CPU: ${DEVICE_CORES} Kerne | CUDA: ${DEVICE_CUDA}"
     echo -e "  Profil:  ${GREEN}${DEVICE_PROFILE}${NC}"
     echo -e "  Modell:  ${DEFAULT_LLM_MODEL} (empfohlen)"
     echo ""
@@ -520,6 +522,10 @@ main() {
     # Lokale KI, ja oder nein: von `install.sh` oder `./arasul bootstrap`
     # mitgegeben; wer dieses Skript allein ruft, wird hier gefragt.
     LOKALE_KI="$(lokale_ki_entscheiden "${ARASUL_LOKALE_KI:-}")" || exit 1
+    # Und wer das Geraet erreicht (J69): im Internet nur ein privates Netz.
+    ZUGANG="$(zugang_entscheiden "${ARASUL_ZUGANG:-}")" || exit 1
+    # Ein Server ohne Grafikkarte: Grenzen nach seinem Arbeitsspeicher.
+    if [ "$LOKALE_KI" = nein ]; then DEVICE_PROFILE="$(profil_ohne_ki "$DEVICE_PROFILE")"; fi
 
     # Parse empfohlene Modelle
     IFS=',' read -ra MODEL_LIST <<< "$RECOMMENDED_MODELS_STR"
@@ -686,6 +692,15 @@ DISK_REBOOT_PERCENT=95
 # --- Netzwerk ---
 MDNS_NAME=${SETUP_HOSTNAME}
 
+# --- Zugang (scripts/lib/zugang.sh, aendern mit ./arasul zugang) ---
+# firmennetz: alle IPv4-Adressen. privat: nur die Adresse des privaten Netzes,
+# 127.0.0.1 solange es keines gibt. oeffentlich: alle Adressen.
+ARASUL_ZUGANG=${ZUGANG}
+ARASUL_BIND_ADRESSE=$(zugang_bindung "$ZUGANG" "${ARASUL_PRIVATE_ADRESSE:-}")
+ARASUL_PRIVATE_ADRESSE=${ARASUL_PRIVATE_ADRESSE:-}
+# 1 auf einem Rechner ohne IPv6
+DOCKER_PROXY_DISABLE_IPV6=$(rechner_ohne_ipv6)
+
 # --- Tailscale (Remote-Zugriff) ---
 TAILSCALE_ENABLED=${TAILSCALE_ENABLED}
 TAILSCALE_AUTH_KEY=${TAILSCALE_AUTH_KEY_VALUE}
@@ -823,8 +838,12 @@ ENVEOF
     echo -e "${BOLD}══════════════════════════════════════════════════════${NC}"
     echo -e "  ${GREEN}Setup abgeschlossen!${NC}"
     echo ""
-    echo -e "  Dashboard erreichbar unter: ${GREEN}https://${SETUP_HOSTNAME}.local${NC}"
-    echo -e "  ${DIM}(unterwegs zusaetzlich via Tailscale-Name, siehe Fernzugriff-Tab)${NC}"
+    if [ "$ZUGANG" = privat ]; then
+        echo -e "  Erreichbar nur ueber ein privates Netz, die Adresse zeigt: ${GREEN}./arasul zugang${NC}"
+    else
+        echo -e "  Dashboard erreichbar unter: ${GREEN}https://${SETUP_HOSTNAME}.local${NC}"
+        echo -e "  ${DIM}(unterwegs zusaetzlich via Tailscale-Name, siehe Fernzugriff-Tab)${NC}"
+    fi
     echo ""
     echo -e "  Naechster Schritt:"
     echo -e "    ${BOLD}./arasul bootstrap${NC}"

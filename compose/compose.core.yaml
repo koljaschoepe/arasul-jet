@@ -43,7 +43,8 @@ services:
     volumes:
       - arasul-postgres:/var/lib/postgresql/data
       - ../services/postgres/init:/docker-entrypoint-initdb.d
-      - ../config/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      # Kleine Server ohne lokale KI nehmen `postgresql.klein.conf` (J69).
+      - ${POSTGRES_KONFIG:-../config/postgres/postgresql.conf}:/etc/postgresql/postgresql.conf:ro
       - ../config/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
       - ../services/postgres/entrypoint-wal.sh:/usr/local/bin/entrypoint-wal.sh:ro
       - arasul-wal:/backups/wal
@@ -58,7 +59,7 @@ services:
       resources:
         limits:
           memory: ${RAM_LIMIT_POSTGRES:-4G}
-          cpus: '4.0'
+          cpus: '${CPU_LIMIT_POSTGRES:-4.0}'
           pids: 200
     logging: *default-logging
 
@@ -93,13 +94,18 @@ services:
       NODES: 0
       PLUGINS: 0
       SERVICES: 0
+      # 1 auf einem Rechner ohne IPv6: der Proxy hoert sonst auf `[::]` und
+      # startet dort nicht (J69, scripts/lib/zugang.sh).
+      DISABLE_IPV6: ${DOCKER_PROXY_DISABLE_IPV6:-0}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     tmpfs:
       - /run:size=8M
       - /tmp:noexec,nosuid,size=8M
     healthcheck:
-      test: ['CMD-SHELL', 'wget --spider -q http://localhost:2375/_ping || exit 1']
+      # 127.0.0.1, nicht localhost: das ist mit IPv6 zuerst `::1`, und mit
+      # DISABLE_IPV6 hoert der Proxy dort nicht.
+      test: ['CMD-SHELL', 'wget --spider -q http://127.0.0.1:2375/_ping || exit 1']
       interval: 10s
       timeout: 3s
       retries: 3
@@ -133,8 +139,12 @@ services:
     command:
       - '--configFile=/etc/traefik/traefik.yml'
     ports:
-      - '${HTTP_PORT:-80}:80'
-      - '${HTTPS_PORT:-443}:443'
+      # `ARASUL_BIND_ADRESSE` (J69): leer heisst alle Adressen, wie auf jedem
+      # Geraet von frueher. Auf einem Server im Internet schreibt die Installation
+      # hier die Adresse des privaten Netzes hinein (scripts/lib/zugang.sh). Nicht
+      # als `host_ip`: ein leeres `host_ip` lehnt Compose ab.
+      - '${ARASUL_BIND_ADRESSE:+${ARASUL_BIND_ADRESSE}:}${HTTP_PORT:-80}:80'
+      - '${ARASUL_BIND_ADRESSE:+${ARASUL_BIND_ADRESSE}:}${HTTPS_PORT:-443}:443'
       # Der Firmenordner (J33, 22.09.2026) auf seinem eigenen Einstiegspunkt.
       # Der Port steht IM Container fest (`config/traefik/traefik.yml` ist
       # statische Konfiguration und kennt keine Variablen), draussen ist er
@@ -143,7 +153,7 @@ services:
       # Orin gemessen): der Router steht, der Dienst dahinter nicht. Das ist
       # die ehrliche Auskunft und kein Mangel; wer 8443 dicht haben will, hat
       # dafuer die Firewall des Hauses.
-      - '${FIRMENORDNER_PORT:-8443}:8443'
+      - '${ARASUL_BIND_ADRESSE:+${ARASUL_BIND_ADRESSE}:}${FIRMENORDNER_PORT:-8443}:8443'
       - '127.0.0.1:${TRAEFIK_DASHBOARD_PORT:-8080}:8080'
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro

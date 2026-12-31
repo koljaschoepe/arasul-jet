@@ -46,6 +46,8 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "${SCRIPT_DIR}/../lib/installation.sh"
 # shellcheck source=../lib/lokale-ki.sh
 source "${SCRIPT_DIR}/../lib/lokale-ki.sh"
+# shellcheck source=../lib/zugang.sh
+source "${SCRIPT_DIR}/../lib/zugang.sh"
 if [ -f "${PROJECT_DIR}/${ARASUL_ABGEGEBEN}" ]; then
     echo "Dieses Verzeichnis ist nicht mehr das Geraet, es wird hier nichts gestartet." >&2
     sed -n '3,$p' "${PROJECT_DIR}/${ARASUL_ABGEGEBEN}" >&2
@@ -214,6 +216,30 @@ start_phase() {
     fi
 }
 
+# Auf einem Server im privaten Netz hoert Traefik auf dessen Adresse, und die gibt
+# es nach einem Neustart oft erst nach Docker (J69). Kurz warten; kommt sie nicht,
+# faehrt der Stapel trotzdem hoch, mit Traefik nur auf 127.0.0.1. Der
+# Docker-Watchdog stellt um, sobald das Netz da ist (`./arasul zugang auffrischen`).
+zugang_abwarten() {
+    local datei="${PROJECT_DIR}/.env" frist=$((SECONDS + ${ZUGANG_WARTEN:-60})) genannt soll
+    [ "$(zugang_art "$datei")" = privat ] || return 0
+    genannt="$(_ki_env_lesen "$datei" ARASUL_PRIVATE_ADRESSE)"
+    soll="$(_ki_env_lesen "$datei" ARASUL_BIND_ADRESSE)"
+    if [ -n "$soll" ] && [ "$soll" != "$ZUGANG_LOKAL" ]; then
+        while [ -z "$(zugang_private_adresse "$genannt")" ] && [ "$SECONDS" -lt "$frist" ]; do sleep 2; done
+    fi
+    zugang_auffrischen "$datei" >/dev/null || log "WARN" "Zugang: .env ist nicht zu schreiben"
+    # Die Einheit laedt die .env als Umgebung, und die schlaegt fuer Compose die
+    # Datei: hier steht deshalb immer der Wert, der fuer diesen Start gilt.
+    if [ -n "$(zugang_private_adresse "$genannt")" ]; then
+        ARASUL_BIND_ADRESSE="$(_ki_env_lesen "$datei" ARASUL_BIND_ADRESSE)"
+    else
+        ARASUL_BIND_ADRESSE="$ZUGANG_LOKAL"
+    fi
+    export ARASUL_BIND_ADRESSE
+    log "INFO" "Zugang: privates Netz, Traefik hoert auf ${ARASUL_BIND_ADRESSE}"
+}
+
 # Main
 main() {
     local total_start=$SECONDS
@@ -243,6 +269,7 @@ main() {
     else
         log "INFO" "=== Phase 2: AI Services === lokale KI ist nicht gewaehlt"
     fi
+    zugang_abwarten
     # shellcheck disable=SC2086
     start_phase 3 "Application" $PHASE3_SERVICES
     # shellcheck disable=SC2086
