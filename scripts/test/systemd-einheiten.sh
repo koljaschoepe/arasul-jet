@@ -13,7 +13,8 @@
 #      ein ausfuehrbares Skript in diesem Baum;
 #   3. unter /home steht ProtectHome=read-only, sonst sieht der Dienst sein
 #      eigenes Skript nicht (gemessen an einem Wegwerfbaum unter $HOME, wenn
-#      $HOME unter /home liegt -- auf dem CI-Laeufer ist das so);
+#      $HOME unter /home liegt -- auf dem CI-Laeufer ist das so), und liegt es
+#      woanders, findet die Docker-CLI ohne ~/.docker ihr Compose nicht (J66);
 #   4. install.sh, ./arasul und der Deploy rufen genau dieses Skript;
 #   5. die Skripte hinter den Einheiten nennen keinen ausgedachten
 #      Containernamen und keinen Port, den der Host nicht hat;
@@ -66,6 +67,8 @@ pruefe "die Plattform laeuft im Fassungsordner" \
   "$(ja grep -qx "WorkingDirectory=$WURZEL" "$AUS/alle/arasul-platform.service")"
 
 # 3.
+pruefe "ProtectHome=read-only, wo auch immer das Geraet liegt (sonst fehlt docker compose)" \
+  "$(ja grep -qx 'ProtectHome=read-only' "$AUS/alle/arasul-platform.service")"
 case "$HOME/" in
   /home/*)
     BAUM="$(mktemp -d "$HOME/arasul-einheiten-XXXX")"
@@ -84,6 +87,19 @@ case "$HOME/" in
     printf '  --   ProtectHome unter /home (HOME=%s liegt nicht dort)\n' "$HOME"
     ;;
 esac
+
+# Ein Ordner `kunde:root` (mit sudo ausgepackt, nur der Besitzer geaendert): mit
+# `Group=root` laedt systemd die Gruppe `docker` des Benutzers nicht (J66).
+mkdir -p "$AUS/stat"
+cat >"$AUS/stat/stat" <<STAT_ENDE
+#!/bin/bash
+case "\$*" in *%G*) echo root ;; *) echo "$(id -un)" ;; esac
+STAT_ENDE
+chmod +x "$AUS/stat/stat"
+PATH="$AUS/stat:$PATH" bash "$SKRIPT" --nur-plattform --ausgabe "$AUS/gruppe" >/dev/null 2>&1
+pruefe "Group ist die Hauptgruppe des Benutzers, nicht die des Ordners" \
+  "$(ja grep -qx "Group=$(id -gn)" "$AUS/gruppe/arasul-platform.service")" \
+  "$(grep '^Group' "$AUS/gruppe/arasul-platform.service" 2>/dev/null)"
 
 # 4.
 for aufrufer in install.sh arasul scripts/deploy/deploy-local.sh; do

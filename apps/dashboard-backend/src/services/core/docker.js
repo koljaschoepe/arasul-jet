@@ -6,6 +6,7 @@
 
 const Docker = require('dockerode');
 const logger = require('../../utils/logger');
+const { lokaleKiAn, KI_DIENSTE } = require('../../utils/bausteine');
 
 // Create Docker client: prefer DOCKER_HOST (tcp://docker-proxy:2375), fallback to socket
 function createDockerClient() {
@@ -34,16 +35,30 @@ const SERVICE_NAMES = {
 };
 
 /**
+ * Die Dienste, die dieses Geraet faehrt. Ohne lokale KI fehlen die beiden
+ * KI-Dienste ganz: `unknown` in der Liste laese sich wie eine Stoerung.
+ */
+function dienstNamen() {
+  if (lokaleKiAn()) {
+    return SERVICE_NAMES;
+  }
+  return Object.fromEntries(
+    Object.entries(SERVICE_NAMES).filter(([container]) => !KI_DIENSTE.includes(container))
+  );
+}
+
+/**
  * Get status of all relevant services
  */
 async function getAllServicesStatus() {
   const statuses = {};
+  const namen = dienstNamen();
 
   try {
     const containers = await docker.listContainers({ all: true });
 
     // Initialize all services as unknown
-    Object.values(SERVICE_NAMES).forEach(name => {
+    Object.values(namen).forEach(name => {
       statuses[name] = { status: 'unknown', health: 'unknown' };
     });
 
@@ -51,10 +66,10 @@ async function getAllServicesStatus() {
       const containerName = container.Names[0].replace('/', '');
 
       // Try exact match first, then try to match by suffix (handles prefixed container names)
-      let serviceName = SERVICE_NAMES[containerName];
+      let serviceName = namen[containerName];
       if (!serviceName) {
         // Check if container name ends with a known service name (e.g., "e4ba42a12982_postgres-db" -> "postgres-db")
-        for (const [knownName, mappedName] of Object.entries(SERVICE_NAMES)) {
+        for (const [knownName, mappedName] of Object.entries(namen)) {
           if (containerName.endsWith(knownName) || containerName.endsWith('_' + knownName)) {
             serviceName = mappedName;
             break;

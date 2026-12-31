@@ -259,6 +259,12 @@ Returns user info headers on success:
 | GET    | `/api/system/heartbeat`     | Lebenszeichen, ohne Anmeldung       |
 | GET    | `/api/system/ca-zertifikat` | CA-Zertifikat des Geräts, als Datei |
 
+**GET /api/system/status, ohne lokale KI (J66):** `lokale_ki` ist `false`, `llm`
+und `embeddings` stehen auf `nicht_gewaehlt`, und eine fehlende Grafikkarte ist
+keine Warnung. `GET /api/health?detail=true` nennt `ollama` und `embeddings`
+ebenso und bleibt dabei `OK`. `POST /api/services/restart/llm-service` antwortet
+auf einem solchen Gerät mit `403`.
+
 **GET /api/system/ca-zertifikat:**
 
 Auth: Administrator. Liefert das CA-Zertifikat dieses Geräts als Datei

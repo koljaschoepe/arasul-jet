@@ -29,6 +29,7 @@
 
 const crypto = require('crypto');
 const fs = require('fs');
+const { profilAn } = require('../../utils/bausteine');
 
 const PRAEFIX = 'ara-';
 
@@ -87,10 +88,7 @@ function siegel(nutzer, geheim) {
  * wenn `COMPOSE_PROFILES` das Profil `terminal` nennt.
  */
 function istAn() {
-  return (process.env.COMPOSE_PROFILES || '')
-    .split(',')
-    .map(s => s.trim())
-    .includes('terminal');
+  return profilAn('terminal');
 }
 
 /** Was die Shell ueber das Terminal wissen muss, fuer den Angemeldeten. */

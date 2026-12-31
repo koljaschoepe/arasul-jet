@@ -53,8 +53,9 @@ no chat in the UI, no editor, terminal, sandbox, n8n or extension toolkit. What
 remains is sign-in, models, flows with runs and steps, the external API with
 keys (`/api/v1/external`, OpenAI-compatible under `/v1`) and operations. The
 document indexer extracts text on request (`POST /extract-text`); flows work
-with their file tools inside the folders they declare; `embedding-service`
-serves the OpenAI-compatible `/v1/embeddings`. The app model (manifest
+with their file tools inside the folders they declare. Local AI is optional:
+`./install.sh --ohne-lokale-ki` installs the platform on an x86 Linux server
+without a GPU, minus the LLM service and the embeddings behind `/v1/embeddings`. The app model (manifest
 `app.json`, static frontend under `/apps/<id>/`, backend as a container) and
 the new UI are the next phases of the rebuild.
 

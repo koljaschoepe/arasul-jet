@@ -1,0 +1,276 @@
+#!/bin/bash
+# =============================================================================
+# Arasul ohne lokale KI, auf x86-Linux ohne Grafikkarte (J66, 31.12.2026)
+# =============================================================================
+# Laeuft in einem frisch ausgepackten Artefakt (CI: Job "Ohne lokale KI") und
+# geht den Weg eines Kunden mit einem gewoehnlichen Server, mit dem ECHTEN
+# Schalter und ohne `ARASUL_TROCKENLAUF`:
+#
+#   1. `./install.sh` ohne Schalter: bricht ab, nennt den Schalter, schreibt nichts
+#   2. `./install.sh --ohne-lokale-ki` bis zum Ende
+#   3. genau die Container ohne KI, alle gesund; Status "OK"
+#   4. anmelden, App einspielen, Flow gegen eine feste OpenAI-Antwort
+#   5. sichern und den Datenbankabzug zurueckholen
+#   6. den Stapel neu starten, wie nach einem Stromausfall (systemd-Einheit)
+#   7. danach: Status "OK", App da, und die Selbstheilung hat NICHTS getan
+#   8. Speicher je Dienst
+#
+# ROT WIRD ER, wenn `llm-service` wieder irgendwo fest eingetragen ist: dann
+# entsteht sein Container (oder der Start scheitert an der NVIDIA-Laufzeit).
+#
+# DAS EXTERNE MODELL ist die Probe-App selbst (`/v1/chat/completions` in
+# `tests/probe-arten/backend/server.js`): sie antwortet, was im Auftrag zwischen
+# <<< und >>> steht. Es verlaesst nichts den Rechner.
+#
+# Aufruf (im ausgepackten Artefakt, als UID 1000 mit Docker und sudo):
+#   PROBE_APP=/pfad/zu/tests/probe-arten bash scripts/test/ohne-ki-abnahme.sh
+#
+# NUR AUF EINEM WEGWERF-RECHNER: das Skript installiert wirklich.
+# Rueckgabe 0, wenn jede Pruefung gruen war.
+# =============================================================================
+set -uo pipefail
+WURZEL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$WURZEL" || exit 1
+# shellcheck source=scripts/lib/lokale-ki.sh
+source scripts/lib/lokale-ki.sh
+
+rot=0
+pruefe() { # <Beschriftung> <ja|nein> [Hinweis]
+  if [ "$2" = ja ]; then
+    printf 'gruen  %s%s\n' "$1" "${3:+  ($3)}"
+  else
+    rot=$((rot + 1))
+    printf 'ROT    %s%s\n' "$1" "${3:+  ($3)}"
+  fi
+}
+ja() { if "$@" >/dev/null 2>&1; then echo ja; else echo nein; fi; }
+abschnitt() { printf '\n== %s ==\n' "$1"; }
+ende() {
+  echo
+  if [ "$rot" -eq 0 ]; then echo "Ohne lokale KI: GRUEN"; exit 0; fi
+  echo "Ohne lokale KI: ROT, ${rot} Pruefung(en)."
+  exit 1
+}
+
+PASSWORT="${ARASUL_PROBE_PASSWORT:-AbnahmeCi2026x}"
+PROBE_APP="${PROBE_APP:?Pfad zu tests/probe-arten fehlt (steht nicht im Artefakt)}"
+APP=probe-arten
+BASIS=https://localhost
+ARBEIT="$(mktemp -d)"
+trap 'rm -rf "$ARBEIT"' EXIT
+
+feld() { # JSON von stdin, Pfad a.b.0
+  python3 -c 'import sys,json
+try: d = json.load(sys.stdin)
+except Exception: print(""); raise SystemExit
+for k in sys.argv[1].split("."):
+    if isinstance(d, list): d = d[int(k)] if k.isdigit() and int(k) < len(d) else None
+    elif isinstance(d, dict): d = d.get(k)
+    else: d = None
+    if d is None: break
+print("" if d is None else (json.dumps(d, ensure_ascii=False) if isinstance(d, (bool, dict, list)) else d))' "$1"
+}
+CODE=""
+ruf() { # <verb> <pfad> [leib]: setzt $CODE, Rumpf in $ARBEIT/rumpf
+  local -a mehr=()
+  [ -n "${3:-}" ] && mehr=(-H 'content-type: application/json' -d "$3")
+  CODE="$(curl -sk -o "$ARBEIT/rumpf" -w '%{http_code}' --max-time 300 -X "$1" \
+    -H "authorization: Bearer ${TOK:-}" "${mehr[@]}" "$BASIS$2")"
+}
+rumpf() { cat "$ARBEIT/rumpf" 2>/dev/null; }
+sql() { docker exec postgres-db psql -U arasul -d arasul_db -tA -c "$1" 2>&1; }
+
+# --- 0. Der Rechner ---------------------------------------------------------------
+abschnitt "0. Der Rechner"
+pruefe "x86_64" "$(ja [ "$(uname -m)" = x86_64 ])" "$(uname -m)"
+if gpu_vorhanden; then
+  echo "Hier ist eine NVIDIA-Grafikkarte: dieser Lauf sagt dann nichts. Abbruch." >&2
+  exit 2
+fi
+pruefe "keine NVIDIA-Grafikkarte" ja
+pruefe "UID 1000, wie am Geraet" "$(ja [ "$(id -u)" -eq 1000 ])" "UID $(id -u)"
+if [ -n "$(docker ps -aq --filter label=com.docker.compose.project=arasul-platform)" ] || [ -f .env ]; then
+  echo "Hier steht schon eine Installation. Dieses Skript gehoert auf einen leeren Rechner." >&2
+  exit 2
+fi
+[ "$rot" -eq 0 ] || ende
+
+# --- 1. Ohne Schalter, ohne Tastatur ------------------------------------------------
+abschnitt "1. ./install.sh ohne Schalter"
+aus="$(bash ./install.sh --ssh-behalten --passwort "$PASSWORT" </dev/null 2>&1)"
+rc=$?
+pruefe "bricht ab" "$(ja [ "$rc" -ne 0 ])" "Rueckgabe $rc"
+pruefe "nennt --ohne-lokale-ki" "$(ja grep -q -- '--ohne-lokale-ki' <<<"$aus")"
+pruefe "hat keine .env geschrieben" "$(ja [ ! -e .env ])"
+
+# --- 2. Die Installation -------------------------------------------------------------
+abschnitt "2. ./install.sh --ohne-lokale-ki"
+bash ./install.sh --ohne-lokale-ki --ssh-behalten --passwort "$PASSWORT" </dev/null
+rc=$?
+pruefe "install.sh endet mit 0" "$(ja [ "$rc" -eq 0 ])" "Rueckgabe $rc"
+[ -f .env ] || ende
+pruefe "die .env haelt die Wahl fest" "$(ja [ "$(lokale_ki_wahl .env)" = nein ])"
+pruefe "die .env nennt das Profil nicht" "$([ "$(ja lokale_ki_an .env)" = nein ] && echo ja || echo nein)"
+
+# --- 3. Die Container -----------------------------------------------------------------
+gesund() { # wartet, bis jeder Dienst des Compose gesund ist (oder ohne Healthcheck laeuft)
+  local frist=$((SECONDS + $1)) offen d id z
+  while :; do
+    offen=''
+    for d in $(docker compose config --services 2>/dev/null); do
+      id="$(docker compose ps -aq "$d" 2>/dev/null)"
+      z="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "${id:-nichts}" 2>/dev/null)"
+      case "$z" in healthy|running) ;; *) offen="$offen $d:${z:-fehlt}" ;; esac
+    done
+    [ -z "$offen" ] && return 0
+    [ "$SECONDS" -lt "$frist" ] || { echo "$offen"; return 1; }
+    sleep 5
+  done
+}
+keine_ki() {
+  local da
+  da="$(docker ps -a --format '{{.Names}}' | grep -E '^(llm-service|embedding-service)$' | tr '\n' ' ')"
+  pruefe "kein Container der lokalen KI" "$(ja [ -z "$da" ])" "$da"
+  da="$(docker images --format '{{.Repository}}' | grep -E 'llm-service|embedding-service' | tr '\n' ' ')"
+  pruefe "kein Abbild der lokalen KI gebaut" "$(ja [ -z "$da" ])" "$da"
+}
+status_ok() { # die CPU ist nach dem Bau kurz ueber 80 %: bis zu drei Minuten warten
+  local frist=$((SECONDS + 180)) s=''
+  while [ "$SECONDS" -lt "$frist" ]; do
+    ruf GET /api/system/status
+    s="$(rumpf | feld status)"
+    [ "$s" = OK ] && break
+    sleep 5
+  done
+  pruefe "/api/system/status: OK" "$(ja [ "$s" = OK ])" \
+    "$s, Warnungen $(rumpf | feld warnings), kritisch $(rumpf | feld criticals)"
+  pruefe "  Modell und Einbettung: nicht gewaehlt" \
+    "$(ja [ "$(rumpf | feld llm)$(rumpf | feld embeddings)" = nicht_gewaehltnicht_gewaehlt ])"
+  ruf GET '/api/health?detail=true'
+  pruefe "ausfuehrliche Gesundheit: OK" "$(ja [ "$(rumpf | feld status)" = OK ])" "$(rumpf | feld checks)"
+}
+abschnitt "3. Container und Status"
+offen="$(gesund 300)" && ok=ja || ok=nein
+pruefe "alle Dienste gesund: $(docker compose config --services | tr '\n' ' ')" "$ok" "$offen"
+keine_ki
+TOK="$(curl -sk --max-time 30 -H 'content-type: application/json' \
+  -d "{\"username\":\"admin\",\"password\":\"$PASSWORT\"}" "$BASIS/api/auth/login" | feld token)"
+pruefe "Anmeldung mit dem Startpasswort" "$(ja [ -n "$TOK" ])"
+[ -n "$TOK" ] || ende
+status_ok
+
+# --- 4. App und Flow --------------------------------------------------------------------
+abschnitt "4. App einspielen, Flow gegen eine feste OpenAI-Antwort"
+cp -R "$PROBE_APP" "$ARBEIT/paket"
+node scripts/test/nachweis-stempeln.mjs "$ARBEIT/paket"
+tar czf "$ARBEIT/paket.tgz" -C "$ARBEIT/paket" .
+ruf POST /api/v1/external/api-keys '{"name":"Abnahme ohne KI","allowed_endpoints":["app:deploy","flow:run"]}'
+SCHLUESSEL="$(rumpf | feld api_key)"
+CODE="$(curl -sk -o "$ARBEIT/rumpf" -w '%{http_code}' --max-time 600 -H "x-api-key: $SCHLUESSEL" \
+  -F "paket=@$ARBEIT/paket.tgz" "$BASIS/api/v1/external/apps")"
+pruefe "App in den Teststand" "$(ja [ "$CODE" = 201 ])" "HTTP $CODE"
+[ "$CODE" = 201 ] || rumpf
+CODE="$(curl -sk -o "$ARBEIT/rumpf" -w '%{http_code}' --max-time 300 -X POST -H "x-api-key: $SCHLUESSEL" \
+  -H 'content-type: application/json' -d '{"ziel":"live"}' "$BASIS/api/v1/external/apps/$APP/schalten")"
+pruefe "App live geschaltet" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"
+ruf GET /api/benutzer
+ich="$(rumpf | feld data.0.id)"
+ruf POST /api/freigaben "{\"app_id\":\"$APP\",\"benutzer_id\":${ich:-0}}"
+pruefe "App freigegeben" "$(ja grep -q '^20[01]$' <<<"$CODE")" "HTTP $CODE"
+# Ein Flow, der eine Freigabe verlangen KANN, startet nur, wenn sie jemand
+# anderes entscheiden koennte. Dafuer eine zweite Person.
+ruf POST /api/benutzer '{"vorname":"Mia","nachname":"Muster","email":"mia.muster@example.org"}'
+zweite="$(rumpf | feld data.id)"
+ruf POST /api/freigaben "{\"app_id\":\"$APP\",\"benutzer_id\":${zweite:-0}}"
+pruefe "eine zweite Person angelegt und freigegeben" "$(ja grep -q '^20[01]$' <<<"$CODE")" "HTTP $CODE"
+
+app_antwortet() {
+  local frist=$((SECONDS + 180))
+  while [ "$SECONDS" -lt "$frist" ]; do
+    ruf GET "/apps/$APP/api/gesund"
+    [ "$CODE" = 200 ] && { echo ja; return; }
+    sleep 3
+  done
+  echo nein
+}
+flow_laeuft() { # setzt $STATUS
+  local lauf frist=$((SECONDS + 180))
+  ruf POST "/apps/$APP/api/starten?flow=texte&thema=Wartung"
+  lauf="$(rumpf | feld lauf)"
+  STATUS="kein Lauf, HTTP $CODE $(rumpf | head -c 200)"
+  [ -n "$lauf" ] || return 1
+  while [ "$SECONDS" -lt "$frist" ]; do
+    ruf GET "/apps/$APP/api/lauf?lauf=$lauf"
+    STATUS="$(rumpf | feld status)"
+    case "$STATUS" in fertig) return 0 ;; fehler|abgebrochen|abgelaufen) return 1 ;; esac
+    sleep 2
+  done
+  return 1
+}
+pruefe "die App antwortet" "$(app_antwortet)" "HTTP $CODE"
+ruf PUT "/api/apps/$APP/flows/texte/modell" \
+  "{\"extern\":{\"anbieter\":\"Probe\",\"modell\":\"fest\",\"basis_url\":\"http://arasul-app-$APP-live:8080/v1\"}}"
+pruefe "Flow auf das externe Modell gestellt" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"
+STATUS=''
+flow_laeuft && ok=ja || ok=nein
+pruefe "der Flow laeuft durch, ohne Modell am Geraet" "$ok" "$STATUS"
+
+# --- 5. Sichern ---------------------------------------------------------------------------
+abschnitt "5. Sicherung"
+sicherung="$(docker compose exec -T backup-service /usr/local/bin/backup.sh 2>&1)"
+rc=$?
+pruefe "backup.sh laeuft durch" "$(ja [ "$rc" -eq 0 ])" "Rueckgabe $rc"
+[ "$rc" -eq 0 ] || tail -15 <<<"$sicherung"
+pruefe "der Datenbankabzug kommt aus dem Stand zurueck" \
+  "$(ja docker compose exec -T backup-service sh -c 'staende.sh zurueckholen latest /backups/pruef-ohne-ki --pfad /arasul/datenbank >/dev/null 2>&1 && test -s /backups/pruef-ohne-ki/arasul/datenbank/arasul_db.sql')"
+
+# --- 6. Neustart, wie nach einem Stromausfall --------------------------------------------------
+abschnitt "6. Neustart ueber die systemd-Einheit"
+vor="$(docker inspect --format '{{.Id}}' dashboard-backend)"
+seit="$(sql 'SELECT NOW()')"
+# Der Bootstrap hat den Stapel gestartet, nicht die Einheit: ihr `ExecStop`
+# (`docker compose down`) liefe jetzt nicht. Deshalb hier von Hand dasselbe.
+docker compose down 2>&1 | tail -5
+sudo -n systemctl restart arasul-platform.service
+rc=$?
+pruefe "arasul-platform.service startet den Stapel" "$(ja [ "$rc" -eq 0 ])" "Rueckgabe $rc"
+if [ "$rc" -ne 0 ]; then
+  # Alles Weitere waere nur Folgefehler, und jeder kostet eine Wartefrist.
+  sudo -n journalctl -u arasul-platform.service --no-pager -n 40
+  grep -E '^(User|Group|Protect)' /etc/systemd/system/arasul-platform.service
+  id
+  ende
+fi
+offen="$(gesund 300)" && ok=ja || ok=nein
+pruefe "alle Dienste wieder gesund" "$ok" "$offen"
+nach="$(docker inspect --format '{{.Id}}' dashboard-backend 2>/dev/null)"
+pruefe "es war wirklich ein Neustart" "$([ -n "$nach" ] && [ "$vor" != "$nach" ] && echo ja || echo nein)"
+keine_ki
+status_ok
+pruefe "die App ist noch da" "$(app_antwortet)" "HTTP $CODE"
+flow_laeuft && ok=ja || ok=nein
+pruefe "der Flow laeuft wieder durch" "$ok" "$STATUS"
+
+# --- 7. Die Selbstheilung hatte nichts zu tun ------------------------------------------------------
+abschnitt "7. Selbstheilung"
+# Ihr Takt sind zehn Sekunden: eine Minute sind sechs Durchlaeufe im Ruhezustand.
+sleep 60
+anzahl="$(sql 'SELECT count(*) FROM recovery_actions')"
+pruefe "keine Heilung ausgeloest, seit der Installation" "$(ja [ "$anzahl" = 0 ])" "$anzahl"
+[ "$anzahl" = 0 ] || sql 'SELECT timestamp, action_type, service_name, reason FROM recovery_actions ORDER BY 1'
+nennt="$(sql "SELECT count(*) FROM self_healing_events WHERE description ~* 'llm-service|embedding-service|gpu'")"
+pruefe "kein Ereignis nennt die lokale KI" "$(ja [ "$nennt" = 0 ])" "$nennt"
+echo "Ereignisse seit dem Neustart ($seit):"
+sql "SELECT timestamp, severity, event_type, description FROM self_healing_events WHERE timestamp > '$seit' ORDER BY 1 LIMIT 20"
+docker compose logs --no-color self-healing-agent > "$ARBEIT/agent.log" 2>&1
+pruefe "der Agent laeuft ohne Traceback" "$([ "$(ja grep -q Traceback "$ARBEIT/agent.log")" = nein ] && echo ja || echo nein)"
+geprueft="$(docker compose exec -T self-healing-agent python3 -c \
+  'import post_reboot_validation as p; ok, text = p.validate_post_reboot_state(); print("BESTANDEN" if ok else "DURCHGEFALLEN", text)' 2>&1)"
+pruefe "die Pruefung nach dem Neustart besteht" "$(ja grep -q '^BESTANDEN' <<<"$geprueft")" "$(tail -8 <<<"$geprueft" | tr '\n' ' ')"
+
+# --- 8. Speicher -------------------------------------------------------------------------------------
+abschnitt "8. Speicher je Dienst, im Leerlauf"
+docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}' | sort
+df -h / | tail -1
+
+ende

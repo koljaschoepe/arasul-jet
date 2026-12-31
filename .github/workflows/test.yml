@@ -640,6 +640,9 @@ jobs:
       # in den Abnahmen (Browser und curl), weil ein Shell-Skript kein
       # Node-Modul laden kann. Aendert das Backend eine Zahl, faellt es hier
       # und nicht erst als 429 mitten in einer Abnahme am Geraet.
+      - name: Kein Update nimmt einem Geraet seine KI-Dienste (J66)
+        run: bash scripts/test/lokale-ki-bleibt.sh
+
       - name: Drosselzahlen (Backend und Abnahmen nennen dieselben Drosseln)
         run: python3 scripts/test/drosselzahlen.py --wurzel .
 
@@ -819,7 +822,7 @@ jobs:
       # Wegwerf-Runner und wird von keinem Dienst angenommen.
       - name: install.sh --nur-vorbereiten
         working-directory: ${{ steps.auspacken.outputs.wurzel }}
-        run: ./install.sh --nur-vorbereiten --passwort 'AbnahmeCi2026x'
+        run: ./install.sh --nur-vorbereiten --mit-lokaler-ki --passwort 'AbnahmeCi2026x'
 
       # J41: der Laeuferbenutzer hat UID 1001. Ohne --nur-vorbereiten muss die
       # Installation vor jeder Aenderung mit einem Satz anhalten, nicht erst
@@ -1035,6 +1038,77 @@ jobs:
           done
 
   # ----------------------------------------------------------------------------
+  # Ohne lokale KI (J66, 31.12.2026): Arasul auf einem gewoehnlichen x86-Server.
+  #
+  # `./install.sh --ohne-lokale-ki` bis zum Ende, mit dem echten Schalter und
+  # ohne `ARASUL_TROCKENLAUF`: anmelden, App einspielen, Flow gegen eine feste
+  # OpenAI-Antwort, sichern, Neustart ueber die systemd-Einheit, Status OK, keine
+  # Heilung. Was genau geprueft wird, steht im Kopf von
+  # `scripts/test/ohne-ki-abnahme.sh`. Rot, sobald `llm-service` wieder irgendwo
+  # fest eingetragen ist.
+  #
+  # Laeuft bei denselben Pfaden wie der Spark-Trockenlauf (Ausgabe `spark`).
+  # ----------------------------------------------------------------------------
+  ohne-ki:
+    name: Ohne lokale KI (install.sh, x86, ohne GPU)
+    needs: changes
+    if: needs.changes.outputs.spark == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      # Der Installer verlangt 40 GB frei; hier steht, was der Laeufer mitbringt.
+      - name: Platz und Kerne messen
+        run: |
+          df -h /
+          nproc
+          free -g
+
+      - name: Artefakt bauen
+        run: bash scripts/deploy/artefakt-bauen.sh --ausgabe /tmp/dist
+
+      # Warum UID 1000: siehe Job spark-trockenlauf. Warum /srv und nicht /tmp:
+      # `arasul-platform.service` laeuft mit `PrivateTmp=yes` und saehe es nicht.
+      - name: Benutzer mit UID 1000 und das Artefakt auspacken
+        run: |
+          set -eu
+          name=$(getent passwd 1000 | cut -d: -f1 || true)
+          if [ -z "$name" ]; then
+            name=arasul
+            sudo useradd -m -u 1000 -s /bin/bash "$name"
+          fi
+          sudo usermod -aG docker "$name"
+          echo "$name ALL=(ALL) NOPASSWD:ALL" | sudo tee "/etc/sudoers.d/90-$name" >/dev/null
+          sudo mkdir -p /srv/arasul
+          sudo tar xzf /tmp/dist/arasul-*.tar.gz -C /srv/arasul --strip-components=1
+          cp -R tests/probe-arten /tmp/probe-arten
+          sudo chown -R "$name": /srv/arasul
+          echo "KI_BENUTZER=$name" >> "$GITHUB_ENV"
+
+      - name: Installieren, benutzen, sichern, neu starten
+        working-directory: /srv/arasul
+        timeout-minutes: 50
+        run: sudo -H -u "$KI_BENUTZER" env "PATH=$PATH" PROBE_APP=/tmp/probe-arten bash scripts/test/ohne-ki-abnahme.sh
+
+      - name: Wenn es rot ist, Container und Protokolle
+        if: failure() || cancelled()
+        run: |
+          docker ps -a || true
+          df -h / || true
+          for d in $(docker ps -a --format '{{.Names}}'); do
+            echo "::group::logs $d"
+            docker logs --tail 80 "$d" 2>&1 || true
+            echo "::endgroup::"
+          done
+
+  # ----------------------------------------------------------------------------
   # Toter Code im Frontend (Phase B3 des Ueberordner-Plans vom 26.08.2026).
   # knip findet, was toter-code.sh nicht sieht: einzelne ungenutzte Exporte in
   # einer sonst genutzten Datei, ungenutzte Abhaengigkeiten, doppelte Exporte.
@@ -1090,6 +1164,7 @@ jobs:
         dead-code,
         installation,
         spark-trockenlauf,
+        ohne-ki,
       ]
     if: always()
     steps:
@@ -1115,6 +1190,7 @@ jobs:
             DeadCode=${{ needs.dead-code.result }}
             Installation=${{ needs.installation.result }}
             SparkTrockenlauf=${{ needs.spark-trockenlauf.result }}
+            OhneKI=${{ needs.ohne-ki.result }}
         run: |
           fehler=0
           while IFS='=' read -r name ergebnis; do
@@ -1127,7 +1203,7 @@ jobs:
             # Pfadpruefungszeile setzt fehler=1. Wer hier etwas aendert, darf
             # sich also nicht auf eine Reihenfolge verlassen, die dieser Block
             # gar nicht erzwingt. Aus der Review von #454.
-            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ]; } && [ "$ergebnis" = "skipped" ]; then
+            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ]; } && [ "$ergebnis" = "skipped" ]; then
               printf '%-13s %s (keine betroffenen Pfade)\n' "$name" "$ergebnis"
               continue
             fi

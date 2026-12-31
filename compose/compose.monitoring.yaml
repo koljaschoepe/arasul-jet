@@ -94,6 +94,9 @@ services:
       DISK_REBOOT_PERCENT: ${DISK_REBOOT_PERCENT}
       HEARTBEAT_PORT: ${SELF_HEALING_HEARTBEAT_PORT:-9200}
       EXCLUDED_CONTAINERS: ''
+      # Welche Bausteine dieses Geraet faehrt. Ohne `lokale-ki` darin ist ein
+      # fehlender `llm-service` kein Ausfall (J66, `config.py`).
+      COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
       DOCKER_HOST: tcp://docker-proxy:2375
       # Der Netzname steht im erneuerten Zertifikat. Ohne ihn faellt die
       # Erneuerung auf "arasul" zurueck, und ein Kunde mit eigenem Namen haette

@@ -12,6 +12,7 @@ const { requireAuth, requireRole } = require('../../middleware/auth');
 const { asyncHandler } = require('../../middleware/errorHandler');
 const { ForbiddenError, RateLimitError, ServiceUnavailableError } = require('../../utils/errors');
 const dienste = require('../../services/core/dienstAbfragen');
+const { lokaleKiAn, KI_DIENSTE } = require('../../utils/bausteine');
 
 // Allowed services whitelist - only Arasul services can be restarted
 const ALLOWED_SERVICES = [
@@ -65,6 +66,10 @@ router.post(
     const { serviceName } = req.params;
     const userId = req.user?.id;
     const username = req.user?.username || 'unknown';
+
+    if (KI_DIENSTE.includes(serviceName) && !lokaleKiAn()) {
+      throw new ForbiddenError('Lokale KI ist auf diesem Gerät nicht installiert');
+    }
 
     // Validate service name against whitelist
     if (!ALLOWED_SERVICES.includes(serviceName)) {

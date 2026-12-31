@@ -22,7 +22,7 @@ from config import (
     TEMP_THROTTLE_THRESHOLD, TEMP_RESTART_THRESHOLD, TEMP_SHUTDOWN_THRESHOLD,
     TEMP_THROTTLE_REARM, TEMP_RESTART_REARM, TEMP_SHUTDOWN_REARM,
     TEMP_HISTORY_SIZE, DISK_WARNING, DISK_CLEANUP,
-    DISK_CRITICAL, DISK_REBOOT, logger
+    DISK_CRITICAL, DISK_REBOOT, LOKALE_KI, logger
 )
 
 
@@ -414,6 +414,39 @@ class CategoryHandlersMixin:
     # CATEGORY B: OVERLOAD
     # ========================================================================
 
+    def _ueberlast_ohne_lokale_ki(self, ram: float, temp: float, jetzt: float):
+        """Stufe B auf einem Geraet ohne lokale KI: melden, nicht eingreifen.
+
+        Volle Rechenlast ist auf einem Server ohne Modelle ein Arbeitsstand und
+        keine Meldung wert. Voller Arbeitsspeicher und Hitze sind es, hoechstens
+        alle dreissig Minuten.
+        """
+        self._temp_history.append(temp)
+        if len(self._temp_history) > TEMP_HISTORY_SIZE:
+            self._temp_history.pop(0)
+        mittel = sum(self._temp_history) / len(self._temp_history)
+
+        meldungen = []
+        if ram > RAM_OVERLOAD_THRESHOLD:
+            meldungen.append((
+                'ram_overload', 'WARNING', f'Arbeitsspeicher zu {ram} % belegt'
+            ))
+        if len(self._temp_history) >= 3 and mittel > TEMP_SHUTDOWN_THRESHOLD:
+            meldungen.append((
+                'thermal_warning', 'WARNING',
+                f'Gerät im Mittel {komma(mittel)} °C warm (Grenze {TEMP_SHUTDOWN_THRESHOLD} °C)'
+            ))
+        for art, schwere, text in meldungen:
+            if jetzt - self.last_overload_actions.get(art, 0) <= 1800:
+                continue
+            self.log_event(
+                art, schwere, text,
+                'Kein Eingriff: auf diesem Gerät läuft kein Modell, das Platz machen könnte'
+                if art == 'ram_overload' else 'Kein Eingriff, bitte Lüftung und Standort prüfen',
+                'system', False
+            )
+            self.last_overload_actions[art] = jetzt
+
     def handle_category_b_overload(self, metrics: Dict):
         """Category B: System Overload - automated resource management"""
         current_time = time.time()
@@ -422,6 +455,13 @@ class CategoryHandlersMixin:
         ram = metrics.get('ram', 0)
         gpu = metrics.get('gpu', 0)
         temp = metrics.get('temperature', 0)
+
+        # Jeder Hebel dieser Stufe greift nach `llm-service`. Ohne lokale KI
+        # gibt es ihn nicht: gemeldet wird dann, was ein Mensch wissen muss,
+        # eingegriffen wird nicht.
+        if not LOKALE_KI:
+            self._ueberlast_ohne_lokale_ki(ram, temp, current_time)
+            return
 
         # CPU Overload
         if cpu > CPU_OVERLOAD_THRESHOLD:
@@ -653,7 +693,7 @@ class CategoryHandlersMixin:
         self.perform_db_vacuum()
 
         # Step 4: GPU reset — only if the issue is GPU-related
-        if 'gpu' in reason.lower() or 'llm' in reason.lower():
+        if LOKALE_KI and ('gpu' in reason.lower() or 'llm' in reason.lower()):
             # Wait for services to stabilize before resetting GPU
             time.sleep(10)
             self.perform_gpu_reset()

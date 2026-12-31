@@ -20,8 +20,7 @@ migrations always backward-compatible, no rewrites — only incremental change.
 
 Dreizehn Container. `document-indexer` ist ein zustandsloser Extraktionsdienst
 (`GET /health`, `POST /extract-text`): PDF/DOCX/OCR-Text auf Anfrage, ohne
-Datenbank, ohne GPU. `embedding-service` läuft ohne Profil, weil die
-OpenAI-kompatible `/v1/embeddings` ihn braucht. Logs kommen aus `docker compose logs`; es gibt
+Datenbank, ohne GPU. Logs kommen aus `docker compose logs`; es gibt
 keine zentrale Log-Aggregation und keinen Objektspeicher.
 
 | #   | Service            | Port         | Technology          | Entry Point           | Purpose                                                               |
@@ -45,6 +44,20 @@ compose-Profil und fahren nur auf einem Gerät hoch, das es in
 `COMPOSE_PROFILES` nennt: der Firmenordner (`docs/features/FIRMENORDNER.md`)
 und das Terminal für die Rolle Entwickler (ttyd 1.7.7 mit ssh als eigener
 Linux-Nutzer, Karte terminal-im-frontend, `docs/features/TERMINAL.md`).
+
+**Läuft NICHT von selbst:** auch die lokale KI ist ein Baustein (J66,
+31.12.2026). `llm-service` und `embedding-service` tragen das Profil `lokale-ki`;
+auf dem Jetson und dem DGX Spark ist es eingeschaltet, auf einem Server ohne
+Grafikkarte installiert `./install.sh --ohne-lokale-ki` ohne sie. Gefahren wird
+nach `COMPOSE_PROFILES`; `ARASUL_LOKALE_KI=ja|nein` hält fest, dass gewählt
+wurde. Ein Gerät ohne diese Zeile ist älter als der Baustein und behält beide
+Dienste: Installer, Deploy, `./arasul start` und der Start nach einem
+Stromausfall tragen das Profil nach, bevor sie Compose rufen, und nehmen nie
+etwas weg. Alle Skripte fragen `scripts/lib/lokale-ki.sh` und führen keine eigene
+Liste (`scripts/test/dienste.py` hält das fest). „Nicht gewählt“ ist kein
+Ausfall: Status, Selbstheilung und die Prüfung nach dem Neustart zählen es als
+gesund. Das Gerät wechselt nie von selbst von einem lokalen auf ein externes
+Modell.
 
 ### Host-Level Services
 
@@ -190,7 +203,7 @@ Critical dependency chain (enforced via Docker Compose `depends_on` with `condit
 
 - **metrics-collector** (9100)
 - **llm-service** (11434) - Requires GPU (NVIDIA runtime)
-- **embedding-service** (11435) - läuft ohne Profil mit
+- **embedding-service** (11435) - GPU, trägt `/v1/embeddings`; beide nur mit dem Profil `lokale-ki`
 - **backup-service** - Sichern (cron), wiederherstellen, Wiederherstellungstest
 
 ### Tier 3: Application Services Layer

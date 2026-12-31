@@ -47,6 +47,8 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$PROJECT_ROOT"
+# shellcheck source=../lib/lokale-ki.sh
+source scripts/lib/lokale-ki.sh
 
 ###############################################################################
 # HELPER FUNCTIONS
@@ -330,13 +332,17 @@ fi
 section "7. AI Models"
 
 # Check if Ollama has models loaded
+if ! lokale_ki_an .env; then
+  check_pass "Lokale KI ist nicht gewaehlt, es braucht kein Modell"
+else
 MODELS=$(curl -s --max-time 10 "http://localhost:11434/api/tags" 2>/dev/null || echo "{}")
 MODEL_COUNT=$(echo "$MODELS" | python3 -c "import sys,json; print(len(json.load(sys.stdin).get('models', [])))" 2>/dev/null || echo "0")
 
 if [ "$MODEL_COUNT" -gt 0 ]; then
   check_pass "Ollama has $MODEL_COUNT model(s) loaded"
 else
-  check_warn "No Ollama models loaded - run: docker exec llm-service ollama pull llama3.1:8b"
+  check_warn "No Ollama models loaded - run: ./arasul modell"
+fi
 fi
 
 ###############################################################################

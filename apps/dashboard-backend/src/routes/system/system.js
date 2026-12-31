@@ -13,6 +13,7 @@ const { asyncHandler } = require('../../middleware/errorHandler');
 const { requireAuth, requireRole } = require('../../middleware/auth');
 const geraet = require('../../services/core/geraeteInfo');
 const { detectDevice, getGpuInfo, getLlmRamGB } = require('../../utils/hardware');
+const { lokaleKiAn } = require('../../utils/bausteine');
 
 // GET /api/system/heartbeat
 // Public endpoint (no auth) for remote monitoring and health checks
@@ -95,9 +96,11 @@ router.get(
       status = 'WARNING';
     }
 
-    // GPU availability check
+    // GPU availability check. Ohne lokale KI rechnet hier kein Modell, eine
+    // fehlende Grafikkarte ist dann kein Mangel.
+    const lokaleKi = lokaleKiAn();
     const gpu = await getGpuInfo();
-    if (!gpu.available) {
+    if (lokaleKi && !gpu.available) {
       warnings.push('GPU not available - LLM inference will be slow (CPU only)');
     }
 
@@ -110,8 +113,9 @@ router.get(
 
     res.json({
       status,
-      llm: services.llm?.status || 'unknown',
-      embeddings: services.embedding?.status || 'unknown',
+      lokale_ki: lokaleKi,
+      llm: lokaleKi ? services.llm?.status || 'unknown' : 'nicht_gewaehlt',
+      embeddings: lokaleKi ? services.embeddings?.status || 'unknown' : 'nicht_gewaehlt',
       postgres: services.postgres?.status || 'unknown',
       self_healing_active: services.self_healing?.status === 'healthy',
       gpu_available: gpu.available,

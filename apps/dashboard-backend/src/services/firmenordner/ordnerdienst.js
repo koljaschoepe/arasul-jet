@@ -33,6 +33,7 @@
 
 const logger = require('../../utils/logger');
 const { UpstreamError } = require('../../utils/errors');
+const { profilAn } = require('../../utils/bausteine');
 
 /**
  * Ein Fehler des Dienstes, wie ihn jeder Weg hier wirft.
@@ -218,11 +219,7 @@ function adressenFuer(host) {
  * Fehlers -- kein Aufruf, kein Zeitablauf, kein Vermerk.
  */
 function istAn() {
-  const profile = (process.env.COMPOSE_PROFILES || '')
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean);
-  return profile.includes('firmenordner') && Boolean(basisIntern());
+  return profilAn('firmenordner') && Boolean(basisIntern());
 }
 
 /**

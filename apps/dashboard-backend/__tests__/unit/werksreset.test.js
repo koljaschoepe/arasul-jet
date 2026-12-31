@@ -321,6 +321,26 @@ describe('ausfuehren, ganzer Durchlauf', () => {
     expect(bericht.ordner.map(o => o.pfad)).not.toContain('/arasul/flows');
   });
 
+  test('ohne lokale KI gibt es keine Modelle zu löschen, und das ist kein Fehler (J66)', async () => {
+    const vorher = process.env.COMPOSE_PROFILES;
+    process.env.COMPOSE_PROFILES = 'firmenordner';
+    axios.get.mockRejectedValue(new Error('getaddrinfo ENOTFOUND llm-service'));
+    try {
+      const bericht = await werksreset.ausfuehren({
+        stufe: 'auslieferung',
+        modelleLoeschen: true,
+        bestaetigung: 'orin-vorfuehrer',
+      });
+      expect(bericht.modelle).toMatchObject({ ok: true, entfernt: 0 });
+    } finally {
+      if (vorher === undefined) {
+        delete process.env.COMPOSE_PROFILES;
+      } else {
+        process.env.COMPOSE_PROFILES = vorher;
+      }
+    }
+  });
+
   test('ein nicht erreichbarer Nachbardienst nimmt den Reset nicht zurück', async () => {
     // Der Fall hing bis zum 24.08.2026 an Qdrant, bis zum 26.08.2026 an
     // MinIO und n8n. Alle drei sind ausgebaut, die Frage bleibt dieselbe: die

@@ -65,12 +65,27 @@ MAX_CRITICAL_EVENTS = 3
 MAX_REBOOTS_PER_HOUR = int(os.getenv('MAX_REBOOTS_PER_HOUR', '1'))
 REBOOT_COOLDOWN_MINUTES = int(os.getenv('REBOOT_COOLDOWN_MINUTES', '30'))
 
+# Lokale KI ist ein Baustein (J66, 31.12.2026): ohne `lokale-ki` in
+# `COMPOSE_PROFILES` gibt es auf diesem Geraet keinen `llm-service` und keinen
+# `embedding-service`. Das ist eine Wahl und kein Ausfall. Compose reicht die
+# Variable immer durch, auch leer; fehlt sie ganz, laeuft der Agent ausserhalb
+# von Compose, und es gilt der volle Umfang.
+def lokale_ki_an(profile=None):
+    """Faehrt dieses Geraet lokale KI? `profile` ist die Kommaliste."""
+    if profile is None:
+        profile = os.getenv('COMPOSE_PROFILES')
+    if profile is None:
+        return True
+    namen = {p.strip() for p in profile.split(',')}
+    return 'lokale-ki' in namen or '*' in namen
+
+
+LOKALE_KI = lokale_ki_an()
+
 # Application services (excluding system services).
-# Plan 021 (Schritt 8): embedding-service ins Profil "classic-rag" (standardmäßig
-# aus) — NICHT mehr überwachen, sonst würde die Selbstheilung ein bewusst
-# abgeschaltetes embedding als „down" behandeln und neu starten.
-APPLICATION_SERVICES = [
-    'llm-service',
+# `embedding-service` steht mit Absicht nicht hier: der harte Neustart der
+# Stufe C betrifft die Dienste, die ein Mensch unmittelbar braucht.
+APPLICATION_SERVICES = (['llm-service'] if LOKALE_KI else []) + [
     'dashboard-backend',
     'dashboard-frontend'
 ]

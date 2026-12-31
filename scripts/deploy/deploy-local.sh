@@ -67,6 +67,11 @@ if ! source "$INSTALL_LIB"; then
   echo "ABBRUCH: ${INSTALL_LIB} nicht ladbar." >&2
   exit 1
 fi
+KI_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/lokale-ki.sh"
+if ! source "$KI_LIB"; then
+  echo "ABBRUCH: ${KI_LIB} nicht ladbar. Ohne sie verloere ein Geraet seine KI-Dienste." >&2
+  exit 1
+fi
 DEPLOY_DIR="${DEPLOY_DIR:-$(installation_finden)}"
 if [ -z "$DEPLOY_DIR" ] || [ ! -d "$DEPLOY_DIR" ]; then
   err "Auf diesem Geraet ist keine Installation zu finden."
@@ -266,6 +271,21 @@ if [ "$OHNE_HISTORIE" -eq 0 ]; then
   GERAET_SHA="$(git rev-parse HEAD)"
 fi
 
+# --- 1.0 Lokale KI bleibt, wo sie laeuft (J66, 31.12.2026) ------------------
+# `llm-service` und `embedding-service` tragen das Profil `lokale-ki`. Ein
+# Geraet von frueher nennt es in seiner `.env` nicht; das `up -d
+# --remove-orphans` weiter unten fuehre die beiden Dienste dann nicht mehr.
+# VOR dem `git reset` und damit vor jedem Compose-Aufruf mit den neuen Dateien,
+# und an vorhandene Profile ANGEHAENGT (`firmenordner,terminal`). Geht es nicht,
+# wird nicht deployt.
+if ! KI_SATZ="$(lokale_ki_nachtragen "$DEPLOY_DIR/.env")"; then
+  err "$DEPLOY_DIR/.env ist nicht zu schreiben: das Profil ${KI_PROFIL} fehlt dort."
+  err "  Ohne es verloere das Geraet seine KI-Dienste. Es wurde nichts angefasst."
+  summary "❌ **Deploy rot**: \`.env\` nicht schreibbar, Profil \`${KI_PROFIL}\` fehlt."
+  exit 1
+fi
+[ -z "$KI_SATZ" ] || ok "$KI_SATZ"
+
 if ! git fetch --quiet "$SRC" "$NEW_SHA"; then
   err "git fetch aus _work-Checkout fehlgeschlagen"; exit 1
 fi
@@ -432,7 +452,10 @@ fassung_anwenden() {
     warn "dashboard-backend nicht neu gestartet — /api/health nennt weiter die alte Fassung"
 }
 
-SERVICES=("${!SVC_SET[@]}")
+# Was dieses Geraet nicht gewaehlt hat, wird nicht gebaut und nicht gestartet:
+# ein bei `up` GENANNTER Dienst faehrt auch ohne sein Profil hoch.
+# shellcheck disable=SC2207
+SERVICES=($(ohne_abgewaehlte "$DEPLOY_DIR/.env" "${!SVC_SET[@]}"))
 if [ "${#SERVICES[@]}" -eq 0 ] && [ "$INFRA_CHANGE" -eq 0 ]; then
   ok "Nur nicht-deploybare Dateien (docs/.claude/.github/tests) geaendert — kein Rebuild."
   fassung_anwenden
@@ -530,6 +553,15 @@ if [ "$INFRA_CHANGE" -eq 1 ]; then
   # und `docker ps` haette die Phase nicht bestanden. Betrifft nur Container
   # dieses Compose-Projekts, nicht jetcam oder den Pruefstand.
   "${COMPOSE[@]}" up -d --no-build --remove-orphans || rollback
+fi
+# Die Gegenprobe zu 1.0: nach dem `up` ueber den ganzen Stapel laufen die
+# KI-Dienste, oder der Deploy geht zurueck.
+if [ "$INFRA_CHANGE" -eq 1 ]; then
+  # shellcheck disable=SC2046
+  for s in $(ki_dienste "$DEPLOY_DIR/.env"); do
+    laeuft="$(docker inspect --format '{{.State.Status}}' "$s" 2>/dev/null || echo missing)"
+    [ "$laeuft" = running ] || { err "$s laeuft nach dem Deploy nicht (${laeuft})"; rollback; }
+  done
 fi
 # `up -d` ALLEIN STARTET TRAEFIK NICHT NEU (J33, 28.09.2026). Die statische
 # Konfiguration liegt als Bind-Mount im Container, und Compose vergleicht die

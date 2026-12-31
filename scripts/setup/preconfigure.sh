@@ -44,6 +44,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # eine `.env` in scripts/.env, ein Zertifikat in scripts/config/, und beides
 # sah das laufende System nie.
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../lib/lokale-ki.sh
+source "${SCRIPT_DIR}/../lib/lokale-ki.sh"
 
 # CLI flags
 SKIP_PULL=false
@@ -259,6 +261,11 @@ DATABASE_URL=postgresql://arasul:${POSTGRES_PASSWORD}@postgres-db:5432/arasul_db
 
 # Project
 COMPOSE_PROJECT_DIR=${PROJECT_ROOT}
+
+# Lokale KI (scripts/lib/lokale-ki.sh): die Vorkonfiguration richtet ein Geraet
+# mit Grafikkarte ein; ohne sie ist der Weg ./install.sh --ohne-lokale-ki.
+ARASUL_LOKALE_KI=ja
+COMPOSE_PROFILES=lokale-ki
 
 # LLM
 LLM_HOST=llm-service
@@ -505,6 +512,8 @@ log_step 9 "KI-Modell vorladen"
 
 if [ "$SKIP_MODEL" = true ]; then
   log_skip "Modell-Download übersprungen (--skip-model)"
+elif ! lokale_ki_an "$ENV_FILE"; then
+  log_skip "Modell-Download übersprungen (ohne lokale KI)"
 else
   # Load .env to get model name
   if [ -f "$ENV_FILE" ]; then

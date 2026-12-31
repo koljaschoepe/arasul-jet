@@ -93,8 +93,19 @@ echo ""
 # laeuft nur mit dem Profil `tunnel` und fehlt auf einem Geraet ohne
 # Fernzugriff zu Recht. `scripts/test/dienste.py` haelt die Liste an das
 # Compose.
-SOLL_DIENSTE="postgres-db docker-proxy reverse-proxy llm-service embedding-service document-indexer dashboard-backend dashboard-frontend egress-proxy metrics-collector self-healing-agent backup-service"
+SOLL_DIENSTE="postgres-db docker-proxy reverse-proxy document-indexer dashboard-backend dashboard-frontend egress-proxy metrics-collector self-healing-agent backup-service"
 SOLL_MIT_PROFIL="cloudflared"
+# Die KI-Dienste sind Soll, wenn das GERAET sie gewaehlt hat. Gefragt wird das
+# laufende Backend, denn dieses Skript laeuft am Mac und sieht keine .env.
+# shellcheck source=../lib/lokale-ki.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/lokale-ki.sh"
+PROFILE_AM_GERAET=$(ssh -n "$HOST" "docker exec dashboard-backend printenv COMPOSE_PROFILES" 2>/dev/null | tr -d '\r')
+KI_AM_GERAET="$(COMPOSE_PROFILES="$PROFILE_AM_GERAET" ki_dienste)"
+SOLL_DIENSTE="${SOLL_DIENSTE}${KI_AM_GERAET:+ $KI_AM_GERAET}"
+if [ -z "$KI_AM_GERAET" ]; then
+  echo "Lokale KI: an diesem Geraet nicht gewaehlt (COMPOSE_PROFILES=${PROFILE_AM_GERAET:-leer})"
+  echo ""
+fi
 
 # --- 0. Die eigentliche A7-Zahl ---------------------------------------------
 # WIE LANGE LAEUFT ARASUL -- nicht wie lange laeuft der Rechner.

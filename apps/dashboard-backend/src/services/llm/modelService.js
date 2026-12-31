@@ -11,6 +11,7 @@
  *   const testService = createModelService({ database: mockDb, logger: mockLogger });
  */
 
+const { lokaleKiAn } = require('../../utils/bausteine');
 const services = require('../../config/services');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
@@ -354,6 +355,9 @@ function createModelService(deps = {}) {
      * Get currently loaded model from Ollama
      */
     async getLoadedModel() {
+      if (!lokaleKiAn()) {
+        return null;
+      }
       try {
         const response = await axios.get(`${LLM_SERVICE_URL}/api/ps`, { timeout: 5000 });
         const models = response.data.models || [];

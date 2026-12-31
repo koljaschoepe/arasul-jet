@@ -27,6 +27,10 @@
 #   ./install.sh                              Startpasswort wird erzeugt und gezeigt
 #   ./install.sh --passwort 'Geheim123'       Passwort vorgeben
 #   ./install.sh --name werkstatt             anderer Netzname als `arasul`
+#   ./install.sh --ohne-lokale-ki             ohne Sprachmodelle am Geraet: laeuft auf
+#                                             jedem Linux-Server ohne Grafikkarte
+#   ./install.sh --mit-lokaler-ki             mit Sprachmodellen (NVIDIA-Grafikkarte);
+#                                             ohne beide Schalter fragt der Installer
 #   ./install.sh --nur-vorbereiten            .env schreiben, Bootstrap NICHT starten
 #   ./install.sh --uebernehmen /pfad/alt      vorhandene Installation von Hand nennen
 #   ./install.sh --ssh-behalten               SSH, ufw und fail2ban nicht haerten
@@ -65,6 +69,8 @@ cd "$WURZEL"
 source "${WURZEL}/scripts/lib/fassung.sh"
 # shellcheck source=scripts/lib/installation.sh
 source "${WURZEL}/scripts/lib/installation.sh"
+# shellcheck source=scripts/lib/lokale-ki.sh
+source "${WURZEL}/scripts/lib/lokale-ki.sh"
 
 ROT='\033[0;31m'; GRUEN='\033[0;32m'; GELB='\033[1;33m'; BLAU='\033[0;34m'; FETT='\033[1m'; AUS='\033[0m'
 sagen()   { echo -e "${BLAU}[INSTALL]${AUS} $*"; }
@@ -77,6 +83,7 @@ NETZNAME="${ARASUL_NETZNAME:-arasul}"
 NUR_VORBEREITEN=false
 UEBERNEHMEN="${ARASUL_UEBERNEHMEN:-}"
 AKTUALISIERUNG=false
+LOKALE_KI="${ARASUL_LOKALE_KI:-}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -86,10 +93,12 @@ while [ $# -gt 0 ]; do
     --uebernehmen) UEBERNEHMEN="$2"; shift 2 ;;
     --ssh-behalten|--keep-ssh)
       export ENABLE_SSH_HARDENING=false ENABLE_FIREWALL=false; shift ;;
+    --ohne-lokale-ki) LOKALE_KI=nein; shift ;;
+    --mit-lokaler-ki) LOKALE_KI=ja; shift ;;
     --haerten) export ARASUL_HAERTEN=ja; shift ;;
     --wiederherstellungscode) export ARASUL_WIEDERHERSTELLUNGSCODE="$2"; shift 2 ;;
     --hilfe|-h)
-      sed -n '2,56p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,60p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) fehler "Unbekannte Option: $1"; exit 2 ;;
@@ -273,8 +282,20 @@ fi
 # `.env` hier, und sie ist die alte. Sie bleibt es auch.
 if [ "$GERAET_HIER" = true ]; then
   AKTUALISIERUNG=true
-  sagen ".env ist schon da, sie bleibt unveraendert (bis auf Fassung und Netzname)"
+  sagen ".env ist schon da, sie bleibt unveraendert (bis auf Fassung, Netzname und lokale KI)"
+  # Lokale KI (J66): ein Geraet von frueher hat nie gewaehlt und faehrt sie --
+  # es behaelt sie. Ein Schalter bei der Aktualisierung aendert die Wahl.
+  # BEVOR der Bootstrap Compose ruft; geht es nicht, geht hier nichts weiter.
+  case "$LOKALE_KI" in
+    ja|nein) lokale_ki_setzen "${WURZEL}/.env" "$LOKALE_KI" || { fehler ".env ist nicht zu schreiben."; exit 1; } ;;
+    *)
+      KI_SATZ="$(lokale_ki_nachtragen "${WURZEL}/.env")" || { fehler ".env ist nicht zu schreiben."; exit 1; }
+      [ -z "$KI_SATZ" ] || sagen "$KI_SATZ"
+      ;;
+  esac
 else
+  # Lokale KI: Schalter, Frage oder Abbruch -- vor der ersten Datei.
+  LOKALE_KI="$(lokale_ki_entscheiden "$LOKALE_KI")" || exit 1
   if [ -z "$PASSWORT" ]; then
     # 19 Zeichen aus dem Zufallsgenerator des Systems, mit garantiert einem
     # Grossbuchstaben, einem Kleinbuchstaben und einer Ziffer -- sonst weist
@@ -290,6 +311,7 @@ else
   sagen "Schreibe .env"
   ADMIN_PASSWORD="$PASSWORT" \
   ARASUL_NETZNAME="$NETZNAME" \
+  ARASUL_LOKALE_KI="$LOKALE_KI" \
     bash "${WURZEL}/scripts/interactive_setup.sh" --non-interactive
 fi
 
@@ -297,6 +319,13 @@ env_setzen "${WURZEL}/.env" SYSTEM_VERSION "$FASSUNG"
 env_setzen "${WURZEL}/.env" BUILD_HASH "${HASH:-unbekannt}"
 env_setzen "${WURZEL}/.env" MDNS_NAME "$NETZNAME"
 gut "Fassung ${FASSUNG} steht in der .env"
+if lokale_ki_an "${WURZEL}/.env"; then
+  sagen "Lokale KI: ja, die Sprachmodelle laufen auf diesem Geraet"
+else
+  sagen "Lokale KI: nein, auf diesem Geraet laufen keine Sprachmodelle"
+fi
+# Ab hier spricht die .env; der Bootstrap soll keine zweite Meinung erben.
+unset ARASUL_LOKALE_KI
 
 # Der Zeiger auf dieses Verzeichnis. Er ist die zweite Quelle fuer die Frage
 # "wo steht dieses Geraet" -- die erste ist Docker, und die schweigt, solange
