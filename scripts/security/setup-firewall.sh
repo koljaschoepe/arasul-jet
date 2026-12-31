@@ -51,6 +51,10 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
+PATH="$PATH:/usr/sbin:/sbin"
+# shellcheck source=ssh-umzug.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ssh-umzug.sh"
+
 echo "=================================================="
 echo "  ARASUL Firewall Setup (UFW)"
 echo "=================================================="
@@ -67,7 +71,9 @@ echo ""
 # 1. Install UFW if needed
 if ! command -v ufw &> /dev/null; then
     echo "[1/6] Installing UFW..."
-    apt-get update -qq && apt-get install -y -qq ufw
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get -o DPkg::Lock::Timeout=300 update -qq || true
+    apt-get -o DPkg::Lock::Timeout=300 install -y -qq ufw
 else
     echo "[1/6] UFW already installed"
 fi
@@ -87,6 +93,14 @@ echo "[4/6] Configuring allowed ports..."
 # SSH (with rate limiting)
 echo "  Allowing SSH on port $SSH_PORT (rate-limited)..."
 ufw limit "$SSH_PORT/tcp" comment "SSH (rate-limited)"
+# Und jeder Port, auf dem SSH in diesem Moment WIRKLICH hoert (J72). Bis 0.12.0
+# galt nur die Angabe von oben: hoerte SSH noch auf dem alten, war der Server zu.
+# Den alten Port nimmt ssh-umzug.sh wieder heraus, wenn er schliesst.
+for port in $(ssh_hoert); do
+    [ "$port" != "$SSH_PORT" ] || continue
+    echo "  SSH hoert auch auf $port, bleibt offen..."
+    ufw limit "$port/tcp" comment "SSH (rate-limited)"
+done
 
 if [ -n "$PRIVAT" ]; then
 # Das private Netz: seine Schnittstellen ganz, und der Port von WireGuard, sonst

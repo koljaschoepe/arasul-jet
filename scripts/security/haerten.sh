@@ -22,6 +22,9 @@
 #      als Zeile `ARASUL_SSH_PORT=<port>` fuer eine Maschine. Dazu schreibt
 #      das Skript den Port nach `config/ssh-port` -- die Erstausgabe nennt ihn
 #      von dort.
+#   4. Der alte SSH-Port bleibt offen, bis sich jemand von einem anderen Rechner
+#      ueber den neuen angemeldet hat (scripts/security/ssh-umzug.sh, J72). Bis
+#      0.12.0 konnte die Haertung einen Server mit `ssh.socket` aussperren.
 #
 # Schalter (Umgebung vor `.env`): ENABLE_SSH_HARDENING, ENABLE_FIREWALL
 # (Vorgabe true), SSH_PORT (Vorgabe 2222), NODE_ENV (nur `production` haertet).
@@ -96,9 +99,20 @@ sshd_wert() {
         "${ALS_ROOT[@]}" "$SSHD_BEFEHL" -T 2>/dev/null | awk -v k="$1" '$1 == k { print $2; exit }'
     fi
 }
+# Die Einstellung kann etwas anderes sagen als der Dienst: bis 0.12.0 blieb SSH
+# mit `ssh.socket` auf dem alten Port, waehrend in der Datei schon der neue stand.
+# Es zaehlt, worauf SSH hoert.
+ssh_umzug() {
+    [ ${#ALS_ROOT[@]} -gt 0 ] && [ -f scripts/security/ssh-umzug.sh ] || return 0
+    "${ALS_ROOT[@]}" bash scripts/security/ssh-umzug.sh "$1" 2>/dev/null || true
+}
 ssh_port_jetzt() {
-    local port
+    local port hoert
     port="$(sshd_wert port)"
+    hoert="$(ssh_umzug hoert)"
+    if [ -n "$hoert" ] && ! grep -qx "${port:-keiner}" <<<"$hoert"; then
+        port="$(sed -n 1p <<<"$hoert")"
+    fi
     if [ -z "$port" ]; then
         port="$(cat /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null \
             | awk 'tolower($1) == "port" { print $2; exit }')"
@@ -164,10 +178,19 @@ PORT_VORHER="$(ssh_port_jetzt)"
 PORT_VORHER="${PORT_VORHER:-22}"
 PORT_FUER_FIREWALL="$PORT_VORHER"
 
+SSH_GEHAERTET=false
+FAIL2BAN=", fail2ban"
 if [ "$SSH_HAERTEN" = "true" ]; then
     info "SSH-Haertung (Port ${SSH_PORT_SOLL}, nur Schluessel, fail2ban)..."
-    if ausfuehren scripts/security/harden-ssh.sh --port "$SSH_PORT_SOLL" --non-interactive; then
+    ausfuehren scripts/security/harden-ssh.sh --port "$SSH_PORT_SOLL" --non-interactive
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+        SSH_GEHAERTET=true
         gut "SSH gehaertet"
+    elif [ "$rc" -eq 3 ]; then
+        SSH_GEHAERTET=true
+        FAIL2BAN=""
+        warnung "SSH gehaertet, aber ohne fail2ban: ${LETZTE_ZEILE}"
     else
         warnung "SSH-Haertung fehlgeschlagen: ${LETZTE_ZEILE:-ohne Ausgabe}"
         warnung "  Nachholen: sudo bash ${WURZEL}/scripts/security/harden-ssh.sh --port ${SSH_PORT_SOLL}"
@@ -179,13 +202,19 @@ fi
 PORT_NACHHER="$(ssh_port_jetzt)"
 PORT_NACHHER="${PORT_NACHHER:-$PORT_VORHER}"
 PORT_FUER_FIREWALL="$PORT_NACHHER"
+NOCH_OFFEN="$(ssh_umzug offen)"
 
 if [ "$PORT_NACHHER" != "$PORT_VORHER" ]; then
-    warnung "SSH-Port geaendert: ${PORT_VORHER} -> ${PORT_NACHHER}. Das Ara-Kit erreicht dieses Geraet ab jetzt nur noch mit --port ${PORT_NACHHER}."
+    warnung "SSH-Port geaendert: ${PORT_VORHER} -> ${PORT_NACHHER}. Das Ara-Kit erreicht dieses Geraet ab jetzt mit --port ${PORT_NACHHER}."
     warnung "  Von Hand: ssh -p ${PORT_NACHHER} $(id -un)@<geraet>. Die laufende Sitzung bleibt bestehen."
+fi
+if [ -n "$NOCH_OFFEN" ]; then
+    warnung "Port ${NOCH_OFFEN} bleibt offen, bis Sie sich einmal ueber ${PORT_NACHHER} angemeldet haben, und schliesst dann von selbst."
+    warnung "  Kommen Sie dort nicht an, sperrt ihn eine Firewall davor (etwa beim Anbieter): dort ${PORT_NACHHER}/tcp freigeben."
 fi
 port_merken "$PORT_NACHHER"
 
+mit_firewall=""
 if [ "$FIREWALL" = "true" ]; then
     # Im privaten Netz (J69) bleiben 80 und 443 fuer das Internet zu.
     nur_privat=()
@@ -197,6 +226,7 @@ if [ "$FIREWALL" = "true" ]; then
     info "Firewall (ufw: SSH ${PORT_FUER_FIREWALL}, ${was_offen})..."
     if ausfuehren scripts/security/setup-firewall.sh --ssh-port "$PORT_FUER_FIREWALL" --non-interactive "${nur_privat[@]+"${nur_privat[@]}"}"; then
         gut "Firewall aktiv"
+        mit_firewall=" und Firewall (ufw)"
     else
         warnung "Firewall-Setup fehlgeschlagen: ${LETZTE_ZEILE:-ohne Ausgabe}"
         warnung "  Nachholen: sudo bash ${WURZEL}/scripts/security/setup-firewall.sh --ssh-port ${PORT_FUER_FIREWALL}"
@@ -205,11 +235,13 @@ else
     info "Firewall-Setup uebersprungen (ENABLE_FIREWALL=${FIREWALL})"
 fi
 
-mit_firewall=""
-[ "$FIREWALL" = "true" ] && mit_firewall=" und Firewall (ufw)"
-if [ "$SSH_HAERTEN" = "true" ]; then
-    satz "SSH gehaertet: Port ${PORT_VORHER} -> ${PORT_NACHHER}, Anmeldung nur mit Schluessel, fail2ban${mit_firewall} (abwaehlbar mit ./install.sh --ssh-behalten)."
+noch=""
+[ -z "$NOCH_OFFEN" ] || noch=" Port ${NOCH_OFFEN} schliesst nach der ersten Anmeldung ueber ${PORT_NACHHER}."
+if [ "$SSH_GEHAERTET" = "true" ]; then
+    satz "SSH gehaertet: Port ${PORT_VORHER} -> ${PORT_NACHHER}, Anmeldung nur mit Schluessel${FAIL2BAN}${mit_firewall} (abwaehlbar mit ./install.sh --ssh-behalten).${noch}"
+elif [ "$SSH_HAERTEN" = "true" ]; then
+    satz "SSH bleibt, wie es ist (Port ${PORT_NACHHER}): die Haertung ging nicht durch, Grund und Nachholen stehen weiter oben${mit_firewall:+, eingerichtet wurde nur die Firewall}."
 else
-    satz "SSH bleibt auf Port ${PORT_NACHHER}, eingerichtet wurde nur die Firewall (ufw)."
+    satz "SSH bleibt auf Port ${PORT_NACHHER}${mit_firewall:+, eingerichtet wurde nur die Firewall (ufw)}."
 fi
 exit 0
