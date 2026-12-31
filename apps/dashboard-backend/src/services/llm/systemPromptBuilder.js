@@ -54,15 +54,24 @@ const PRODUKT_BESCHREIBUNG =
 
 // Layer 1: built-in global base. Operators can override it via
 // system_settings.llm_base_system_prompt (096) without a redeploy.
-const GLOBAL_BASE_PROMPT =
+const GRUNDREGELN =
   'Du bist ein hilfreicher KI-Assistent. Antworte präzise und strukturiert auf Deutsch, es sei denn der Benutzer schreibt in einer anderen Sprache. ' +
-  'Verwende keine Emojis, es sei denn der Benutzer bittet ausdrücklich darum. ' +
-  PRODUKT_BESCHREIBUNG;
+  'Verwende keine Emojis, es sei denn der Benutzer bittet ausdrücklich darum.';
+const GLOBAL_BASE_PROMPT = `${GRUNDREGELN} ${PRODUKT_BESCHREIBUNG}`;
 
 /** Layer-1 prompt: DB override if set and non-empty, else the built-in default. */
-function getBasePrompt() {
+function getBasePrompt(vorgabe = GLOBAL_BASE_PROMPT) {
   const dbPrompt = systemSettings.get('llm_base_system_prompt', null);
-  return typeof dbPrompt === 'string' && dbPrompt.trim() ? dbPrompt.trim() : GLOBAL_BASE_PROMPT;
+  return typeof dbPrompt === 'string' && dbPrompt.trim() ? dbPrompt.trim() : vorgabe;
+}
+
+/**
+ * Der Systemprompt fuer ein externes Modell (J67): ohne die
+ * Produktbeschreibung, denn „deine Antworten entstehen auf diesem Geraet"
+ * waere dort falsch. Der Text des Betreibers gilt auch hier.
+ */
+function buildSystemPromptExtern() {
+  return getBasePrompt(GRUNDREGELN);
 }
 
 /**
@@ -81,6 +90,7 @@ async function buildSystemPrompt() {
 
 module.exports = {
   buildSystemPrompt,
+  buildSystemPromptExtern,
   GLOBAL_BASE_PROMPT,
   PRODUKT_BESCHREIBUNG,
   getBasePrompt,

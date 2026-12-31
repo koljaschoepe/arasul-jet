@@ -25,9 +25,38 @@ const BaseTool = require('../../tools/baseTool');
 const logger = require('../../utils/logger');
 const { enforceContract } = require('./resultContract');
 const { kannDenken, thinkingGewuenscht } = require('../llm/agentConfig');
+const modellWeg = require('../llm/modellWeg');
 
 /** Werkzeuge, deren erfolgreicher Aufruf als „hat wirklich geschrieben" zählt. */
 const SCHREIB_WERKZEUGE = new Set(['dateien_schreiben', 'dateien_bearbeiten', 'dateien_anhaengen']);
+
+/**
+ * Eine gescheiterte Rolle als Hinweis in den Lauf schreiben (J67).
+ *
+ * Dass der Lauf danach weitergeht, ist Absicht: der Orchestrator bekommt den
+ * Fehler als Text und darf einen anderen Weg nehmen. Endet er aber auf
+ * „fertig", stand das Scheitern nur am Schritt der Rolle, und niemand sah es.
+ * SOFORT geschrieben und nicht am Ende: ein Lauf, der auf eine Freigabe wartet,
+ * ueberlebt so einen Neustart mit seinem Hinweis. Einmal je Rolle und Lauf.
+ */
+async function rolleGescheitert({ context, rolleName, grund }) {
+  const { stepRecorder, gemeldeteRollen } = context;
+  if (!stepRecorder || gemeldeteRollen?.has(rolleName)) {
+    return;
+  }
+  gemeldeteRollen?.add(rolleName);
+  const text = `Die Rolle „${rolleName}" ist gescheitert: ${String(grund).slice(0, 500)} Das Ergebnis des Laufs entstand ohne ihren Beitrag.`;
+  try {
+    const step = await stepRecorder.beginnen({
+      kind: 'hinweis',
+      name: 'rolle_gescheitert',
+      input: { text, rolle: rolleName },
+    });
+    await stepRecorder.abschliessen({ stepId: step.id, output: text });
+  } catch (err) {
+    logger.warn(`Subagent "${rolleName}": Hinweis nicht gespeichert: ${err.message}`);
+  }
+}
 
 class SubagentTool extends BaseTool {
   get name() {
@@ -123,7 +152,19 @@ class SubagentTool extends BaseTool {
     const roleTools = makeTools(rolle.werkzeuge);
     // Ein Modell, das der Schritt vorgibt (M5, Modell je Schritt), sticht das der
     // Rolle: der Admin hat den Schritt umgestellt.
-    const rollenModell = context.modellErzwungen ? defaultModel : rolle.modell || defaultModel;
+    //
+    // Draussen oder hier: `modellWeg.fuerRolle`. Draussen gilt das Modell des
+    // Zugangs, und genau das soll am Schritt stehen.
+    let extern = modellWeg.fuerRolle({
+      rolle,
+      extern: context.extern || null,
+      modellErzwungen: context.modellErzwungen === true,
+    });
+    if (extern && context.bilder?.length > 0) {
+      extern = modellWeg.fuerBilder(extern);
+    }
+    const rollenModell =
+      extern?.modell || (context.modellErzwungen ? defaultModel : rolle.modell || defaultModel);
 
     // Den Subagent-Schritt VOR der Ausführung anlegen — so zeigt die Lauf-Ansicht
     // den arbeitenden Agenten live, nicht erst nach seinem Abschluss. Alles, was
@@ -161,6 +202,8 @@ class SubagentTool extends BaseTool {
       parentStepId: eigenerSchritt ? eigenerSchritt.id : parentStepId,
       makeTools,
       runLoop,
+      // Auch die naechste Ebene rechnet dort, wo der Lauf rechnet.
+      extern: context.extern || null,
       // Abbruch-Signal weiterreichen, damit auch Ebene 2 es prüft.
       signal: context.signal,
     };
@@ -280,10 +323,7 @@ class SubagentTool extends BaseTool {
     try {
       ergebnis = await runLoop({
         model: rollenModell,
-        // Der Zugang des Laufs, aber NUR wenn die Rolle kein eigenes Modell
-        // nennt: `rolle.modell` ist ein Name aus dem Paket und meint eines
-        // vom Geraet (Phase D4).
-        extern: rolle.modell && !context.modellErzwungen ? null : context.extern || null,
+        extern,
         systemPrompt: rolle.prompt + vertragsHinweis,
         userInput: auftrag,
         tools: roleTools,
@@ -311,7 +351,7 @@ class SubagentTool extends BaseTool {
       if (schreibRolle && !hatGeschrieben && !(context.signal && context.signal.aborted)) {
         const nachfass = await runLoop({
           model: rollenModell,
-          extern: rolle.modell && !context.modellErzwungen ? null : context.extern || null,
+          extern,
           systemPrompt: rolle.prompt + vertragsHinweis,
           userInput:
             `${auftrag}\n\nDu hast beim ersten Versuch KEINE Datei geschrieben, dein ` +
@@ -358,6 +398,7 @@ class SubagentTool extends BaseTool {
           logger.warn(`Subagent "${rolleName}": Fehler-Schritt nicht gespeichert: ${e.message}`);
         }
       }
+      await rolleGescheitert({ context, rolleName, grund: err.message });
       return gekappt;
     }
 
@@ -398,6 +439,7 @@ class SubagentTool extends BaseTool {
           logger.warn(`Subagent "${rolleName}": Schritt nicht gespeichert: ${err.message}`);
         }
       }
+      await rolleGescheitert({ context, rolleName, grund: ergebnis.error });
       return gekappt;
     }
 

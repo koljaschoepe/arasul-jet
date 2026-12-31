@@ -28,6 +28,7 @@ const kiProtokoll = require('../../services/app/kiProtokoll');
 const { asyncHandler } = require('../../middleware/errorHandler');
 const { ServiceUnavailableError } = require('../../utils/errors');
 const openaiAuftrag = require('../../services/llm/openaiAuftrag');
+const { lokaleKiAn } = require('../../utils/bausteine');
 const { validateBody } = require('../../middleware/validate');
 const { initSSE, trackConnection } = require('../../utils/sseHelper');
 const { ChatCompletionsBody, EmbeddingsBody } = require('../../schemas/openaiCompat');
@@ -131,7 +132,9 @@ router.post(
 
     // Phase 4.1: fail fast when Ollama is dead so clients get a clean
     // 503 instead of waiting for the queue's model-load timeout.
-    const health = await ollamaReadiness.quickCheck(2000);
+    // Ohne lokale KI entscheidet `modellWeg` beim Einreihen (J67).
+    const lokal = lokaleKiAn();
+    const health = lokal ? await ollamaReadiness.quickCheck(2000) : { ready: true };
     if (!health.ready) {
       throw new ServiceUnavailableError('LLM service is not reachable', {
         code: 'OLLAMA_UNAVAILABLE',
@@ -140,7 +143,7 @@ router.post(
       });
     }
 
-    const resolvedModel = await resolveModelOrThrow(requestedModel);
+    const erbeten = lokal ? await resolveModelOrThrow(requestedModel) : requestedModel || null;
 
     // Normalize messages: OpenAI allows null content for tool calls; we
     // coerce to string so downstream code can treat content uniformly.
@@ -170,7 +173,7 @@ router.post(
       apiKey: req.apiKey,
       endpunkt: 'v1/chat/completions',
       einreicher: kiProtokoll.einreicherAus(req, 'user'),
-      modell: resolvedModel,
+      modell: erbeten,
     };
 
     // 400 bleibt 400; was die Warteschlange sagt, heisst 503 (`openaiAuftrag`).
@@ -179,11 +182,13 @@ router.post(
         req.apiKey.userId,
         'chat',
         { messages: normalizedMessages, temperature, max_tokens, thinking: false },
-        { model: resolvedModel, priority: 0 }
+        { model: erbeten, priority: 0 }
       )
     );
 
     const { jobId } = jobInfo;
+    // Extern nennt die Warteschlange das Modell, das wirklich rechnet.
+    const resolvedModel = lokal ? erbeten : jobInfo.model;
     const completionId = newCompletionId();
     const created = Math.floor(startedAt / 1000);
 
@@ -269,10 +274,12 @@ router.post(
       }
     });
 
-    unsubscribe = llmQueueService.subscribeToJob(jobId, event => {
-      if (!connection.isConnected()) {
+    let beendet = false;
+    const beiEreignis = event => {
+      if (beendet || !connection.isConnected()) {
         return;
       }
+      beendet = Boolean(event.done);
 
       // First-token delta carries the role per OpenAI convention
       if (event.type === 'response' && event.token) {
@@ -338,7 +345,19 @@ router.post(
         }
         finishStream('stop');
       }
-    });
+    };
+    unsubscribe = llmQueueService.subscribeToJob(jobId, beiEreignis);
+
+    // Ein externes Modell kann fertig sein, bevor hier jemand zuhoert: der
+    // Auftrag rechnet ab dem Einreihen. Dann steht das Ergebnis im Auftrag.
+    if (!lokal) {
+      const stand = await llmJobService.getJob(jobId);
+      if (stand?.status === 'completed') {
+        beiEreignis({ done: true, content: stand.content || '' });
+      } else if (stand?.status === 'error' || stand?.status === 'cancelled') {
+        beiEreignis({ type: 'error', done: true, error: stand.error_message || 'Abgebrochen.' });
+      }
+    }
   })
 );
 

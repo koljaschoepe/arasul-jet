@@ -1079,6 +1079,7 @@ router.post(
       ausgang_begruendung: run.ausgang_begruendung ?? null,
       steps_used: run.steps_used ?? null,
       schritte: schritteFuerApp(run),
+      hinweise: hinweiseFuerApp(run),
       // Wer entscheidet und wo (J35) -- siehe GET /flows/runs/:id. Aus den
       // Werten des Starts und nicht aus `run`: laeuft das Warten ab, weil der
       // Lauf auf eine Freigabe wartet, ist `run` nur ein Platzhalter -- und
@@ -1196,6 +1197,7 @@ router.get(
       // Die Kette selbst (Phase H7): `steps_used` ist ihre Laenge, `schritte`
       // ist sie. Der Kontrakt verspricht sie seit C5.
       schritte: schritteFuerApp(run),
+      hinweise: hinweiseFuerApp(run),
       // Wer eingereicht hat, wer entscheidet und wo (J35, 26.09.2026). Ein
       // Lauf auf `wartend` war bis dahin fuer die App eine Sackgasse: sie
       // konnte ihrem Menschen sagen, DASS er wartet, nicht auf wen.
@@ -1286,6 +1288,17 @@ function schritteFuerApp(run) {
     begonnen_am: s.created_at ?? null,
     beendet_am: s.finished_at ?? null,
   }));
+}
+
+/**
+ * Die Hinweise eines Laufs als Saetze (J67): eine Rolle scheiterte, ein Schritt
+ * rechnete mit einem anderen Modell. Ein Lauf darf `fertig` sein und trotzdem
+ * etwas zu sagen haben; ohne dieses Feld muesste die App die Kette absuchen.
+ */
+function hinweiseFuerApp(run) {
+  return (run.steps || [])
+    .filter(s => s.kind === 'hinweis' && s.name !== 'pruefung' && s.output)
+    .map(s => s.output);
 }
 
 /**

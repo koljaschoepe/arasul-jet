@@ -41,6 +41,7 @@ const abschlussService = require('./abschluss');
 const schrittModelle = require('./schrittModelle');
 const { RunLimits } = require('./limits');
 const modelService = require('../llm/modelService');
+const modellWeg = require('../llm/modellWeg');
 const logger = require('../../utils/logger');
 const { ValidationError } = require('../../utils/errors');
 
@@ -152,6 +153,7 @@ async function runFlow(
     runLoop = runFlowLoop,
     tracker = changeTracker,
     resolveModel = () => modelService.getDefaultModel(),
+    waehleWeg = modellWeg.waehle,
     pruefe = pruefungService.pruefeUndKorrigiere,
     felderNachFreigabe = freigabeAnfragen.felderNachFreigabe,
     uebergebe = abschlussService.uebergebe,
@@ -193,13 +195,13 @@ async function runFlow(
   const filledPrompt = fillPlaceholders(flow.systemPrompt, werte);
   const userInput = buildUserInput(flow.argumente, werte);
 
-  // 2. Modell. Entweder eines vom Gerät — oder, seit Phase D4, das externe,
-  //    das der Administrator für diesen Flow hinterlegt hat (`flow_settings`,
-  //    aufgelöst in `appFlows.lade`). `extern` reicht bis in `callOllama`
-  //    durch und entscheidet dort, wohin der Aufruf geht; `model` bleibt
-  //    daneben stehen, weil jeder Schritt seinen Modellnamen protokolliert.
-  const extern = flow.extern || null;
-  const model = flow.modell || (await resolveModel());
+  // 2. Modell. Wohin die Aufrufe dieses Laufs gehen, entscheidet `modellWeg`:
+  //    der Anbieter, den der Administrator für diesen Flow hinterlegt hat (D4),
+  //    sonst das Gerät selbst, sonst sein externer Zugang (J67). `extern` reicht
+  //    bis in `callOllama` durch; `model` bleibt daneben stehen, weil jeder
+  //    Schritt seinen Modellnamen protokolliert.
+  const extern = await waehleWeg({ flowExtern: flow.extern || null });
+  const model = extern?.modell || flow.modell || (await resolveModel());
   if (!model) {
     throw new ValidationError('Kein Modell verfügbar, bitte im Model Store eines laden.');
   }
@@ -233,6 +235,9 @@ async function runFlow(
     // Die Routen, die `route_aufrufen` rufen darf (Kontrakt 13). In der BASIS,
     // damit eine Rolle mit dem Werkzeug dieselbe Liste sieht und keine weitere.
     routen: flow.routen || null,
+    // Welche gescheiterten Rollen schon als Hinweis im Lauf stehen (J67): eine
+    // je Lauf, geteilt über alle Ebenen.
+    gemeldeteRollen: new Set(),
   };
 
   // 5. Lauf anlegen — ODER einen bereits angelegten weiterverwenden. Der
@@ -369,7 +374,7 @@ async function runFlow(
     model,
     // Die Rollen erben den Zugang: ein Flow, der draußen rechnet, rechnet
     // auch in seinen Delegationen draußen. Eine Rolle mit EIGENEM Modell
-    // (`rolle.modell`) fällt davon aus — sie nennt ein Modell dieses Geräts.
+    // (`rolle.modell`) nennt eines dieses Geräts: `modellWeg.fuerRolle`.
     extern,
     werkzeugRunden: flow.grenzen.werkzeug_runden,
     roleContextBase,
