@@ -158,6 +158,7 @@ pruefe "der Timer hat sich weggeraeumt" "$(ja [ "$(grep -c 'arasul-ssh-umzug' <<
 abschnitt "5. Nach einem Neustart"
 neu 'sudo -n systemctl reboot' || true
 VM_SSH_PORT=2222 vm_warten kunde "$kennung" || ende
+sleep 35 # das Warten hat angeklopft, und ufw weist nach sechs Verbindungen in 30 s ab
 pruefe "arasul kommt ueber 2222 herein" "$(ja neu true)"
 pruefe "22 ist zu" "$(nicht "$(ja offen 22)")"
 pruefe "die Firewall ist an" "$(ja neu 'grep -q "Status: active" <<<"$(sudo -n ufw status)"')"
