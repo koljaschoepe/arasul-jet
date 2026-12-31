@@ -33,7 +33,7 @@ LimitNPROC=4096
 PrivateTmp=yes
 NoNewPrivileges=false
 ProtectSystem=strict
-ProtectHome=yes
+ProtectHome=read-only
 ReadWritePaths=/opt/arasul
 
 # Logging

@@ -13,7 +13,8 @@
 #      ein ausfuehrbares Skript in diesem Baum;
 #   3. unter /home steht ProtectHome=read-only, sonst sieht der Dienst sein
 #      eigenes Skript nicht (gemessen an einem Wegwerfbaum unter $HOME, wenn
-#      $HOME unter /home liegt -- auf dem CI-Laeufer ist das so);
+#      $HOME unter /home liegt -- auf dem CI-Laeufer ist das so), und liegt es
+#      woanders, findet die Docker-CLI ohne ~/.docker ihr Compose nicht (J66);
 #   4. install.sh, ./arasul und der Deploy rufen genau dieses Skript;
 #   5. die Skripte hinter den Einheiten nennen keinen ausgedachten
 #      Containernamen und keinen Port, den der Host nicht hat;
@@ -66,6 +67,8 @@ pruefe "die Plattform laeuft im Fassungsordner" \
   "$(ja grep -qx "WorkingDirectory=$WURZEL" "$AUS/alle/arasul-platform.service")"
 
 # 3.
+pruefe "ProtectHome=read-only, wo auch immer das Geraet liegt (sonst fehlt docker compose)" \
+  "$(ja grep -qx 'ProtectHome=read-only' "$AUS/alle/arasul-platform.service")"
 case "$HOME/" in
   /home/*)
     BAUM="$(mktemp -d "$HOME/arasul-einheiten-XXXX")"

@@ -64,15 +64,13 @@ fi
 BENUTZER="$(stat -c '%U' "$WURZEL" 2>/dev/null || id -un)"
 GRUPPE="$(stat -c '%G' "$WURZEL" 2>/dev/null || id -gn)"
 
-# `ProtectHome=yes` macht /home fuer den Dienst unsichtbar. Liegt das Geraet
-# darunter -- und das tut es, seit C10 nach `~/arasul-<fassung>` installiert
-# wird --, ist `read-only` die Stufe, die noch geht: gelesen wird dort
-# (`.env`, `~/.docker`), geschrieben nur in `ReadWritePaths`, dem
-# Fassungsordner. Am Orin gegengeprueft: `docker compose up` laeuft so.
-case "$WURZEL/" in
-  /home/* | /root/*) SCHUTZ_HOME="read-only" ;;
-  *) SCHUTZ_HOME="yes" ;;
-esac
+# `ProtectHome=read-only` in jedem Fall, auch wenn das Geraet nicht unter /home
+# liegt (J66). `yes` macht /home fuer den Dienst unlesbar, und dann scheitert
+# zweierlei: ein Skript unter ~/arasul-<fassung> (J35, 203/EXEC), und bei einer
+# Installation unter /srv oder /opt die Docker-CLI -- sie darf `~/.docker` nicht
+# lesen, bricht ihre Suche nach Plugins ab und kennt `docker compose` nicht mehr.
+# Geschrieben wird weiter nur in `ReadWritePaths`, dem Fassungsordner.
+SCHUTZ_HOME="read-only"
 
 erzeuge() {
   local name="$1"

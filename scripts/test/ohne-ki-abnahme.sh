@@ -177,6 +177,12 @@ ruf GET /api/benutzer
 ich="$(rumpf | feld data.0.id)"
 ruf POST /api/freigaben "{\"app_id\":\"$APP\",\"benutzer_id\":${ich:-0}}"
 pruefe "App freigegeben" "$(ja grep -q '^20[01]$' <<<"$CODE")" "HTTP $CODE"
+# Ein Flow, der eine Freigabe verlangen KANN, startet nur, wenn sie jemand
+# anderes entscheiden koennte. Dafuer eine zweite Person.
+ruf POST /api/benutzer '{"vorname":"Mia","nachname":"Muster","email":"mia.muster@example.org"}'
+zweite="$(rumpf | feld data.id)"
+ruf POST /api/freigaben "{\"app_id\":\"$APP\",\"benutzer_id\":${zweite:-0}}"
+pruefe "eine zweite Person angelegt und freigegeben" "$(ja grep -q '^20[01]$' <<<"$CODE")" "HTTP $CODE"
 
 app_antwortet() {
   local frist=$((SECONDS + 180))
@@ -231,7 +237,8 @@ pruefe "arasul-platform.service startet den Stapel" "$(ja [ "$rc" -eq 0 ])" "Rue
 [ "$rc" -eq 0 ] || sudo -n journalctl -u arasul-platform.service --no-pager -n 40
 offen="$(gesund 300)" && ok=ja || ok=nein
 pruefe "alle Dienste wieder gesund" "$ok" "$offen"
-pruefe "es war wirklich ein Neustart" "$(ja [ "$vor" != "$(docker inspect --format '{{.Id}}' dashboard-backend)" ])"
+nach="$(docker inspect --format '{{.Id}}' dashboard-backend 2>/dev/null)"
+pruefe "es war wirklich ein Neustart" "$([ -n "$nach" ] && [ "$vor" != "$nach" ] && echo ja || echo nein)"
 keine_ki
 status_ok
 pruefe "die App ist noch da" "$(app_antwortet)" "HTTP $CODE"
