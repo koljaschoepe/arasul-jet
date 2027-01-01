@@ -64,6 +64,7 @@ docs/
 | Document                                                           | Topic                                                                               |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | [`ops/AUSLIEFERUNG.md`](ops/AUSLIEFERUNG.md)                       | Das Artefakt, seine Adresse, `install.sh`, woher die Fassung kommt                  |
+| [`DRITTLIZENZEN.md`](DRITTLIZENZEN.md)                             | Alle Bestandteile Dritter mit Lizenz, je Abbild; erzeugt, von der CI gemessen       |
 | [`releases/`](releases/0.15.1.md)                                  | Notizen je Fassung, der Text des Releases                                           |
 | [`ops/LIZENZ_SCHLUESSEL.md`](ops/LIZENZ_SCHLUESSEL.md)             | Lizenzschlüssel erzeugen (Bitwarden), Abo-Datei ausstellen und verlängern           |
 | [`ops/SCHLEIFE_ABNAHME.md`](ops/SCHLEIFE_ABNAHME.md)               | Die Schleife am Orin abnehmen: Meldung, Werkstatt, Kit, Test, Live, mit Prüfskript  |

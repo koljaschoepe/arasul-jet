@@ -249,6 +249,20 @@ run_kurzliste_check() {
   fi
 }
 
+# Funktion: Lizenzliste (J82)
+# Laeuft immer mit, ohne Docker: kein AGPL, kein SSPL, nichts Unbekanntes in der
+# Liste, und jedes Abbild und Paket des Repos steht darin. Die gebauten Abbilder
+# selbst misst die CI (scripts/test/lizenzen-abbild.sh).
+run_lizenzen_check() {
+  echo ""
+  echo "-> Pruefe die Lizenzliste..."
+  if python3 "${PROJECT_ROOT}/scripts/test/lizenzen.py" --wurzel "${PROJECT_ROOT}"; then
+    :
+  else
+    EXIT_CODE=1
+  fi
+}
+
 # Funktion: Einheiten (Plan 023 D4)
 # Laeuft immer mit. Im Produkt standen fuenf Rechnungen fuer Bytegroessen, und
 # eine Kachel zeigte dadurch "261 MB" in der Kopfzeile und "~274 MB" im Text
@@ -701,6 +715,7 @@ run_bausteine_check
 run_marken_check
 run_modellnamen_check
 run_kurzliste_check
+run_lizenzen_check
 run_einheiten_check
 run_durchreichung_check
 run_datenordner_check

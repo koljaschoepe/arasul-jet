@@ -328,9 +328,9 @@ jobs:
           target: ${{ matrix.image.target }}
           push: false
           platforms: ${{ matrix.image.platform || 'linux/amd64' }}
-          # Nur wo eine Startprobe folgt, muss das Image auch im lokalen Daemon
-          # landen. `load` kostet Zeit, deshalb nicht fuer alle.
-          load: ${{ matrix.image.smoke != '' || matrix.image.smoke_sh != '' }}
+          # Startprobe und Lizenzpruefung brauchen das Image im lokalen Daemon.
+          # `load` kostet Zeit; das Test-Image braucht keine von beiden.
+          load: ${{ matrix.image.target != 'test' }}
           tags: ${{ matrix.image.name }}:ci
           cache-from: type=gha,scope=${{ matrix.image.name }}
           cache-to: type=gha,scope=${{ matrix.image.name }},mode=max
@@ -353,6 +353,54 @@ jobs:
           BILD: ${{ matrix.image.name }}:ci
           SMOKE: ${{ matrix.image.smoke_sh }}
         run: docker run --rm --network none --entrypoint sh "$BILD" -c "$SMOKE"
+
+      # Jedes Paket im Image steht in config/lizenzen/ und hat eine erlaubte
+      # Lizenz (J82). Faellt das durch, liegt die Paketliste als Artefakt am Lauf:
+      # mit ihr schreibt `lizenzen.py --erheben` die Liste neu.
+      - name: Lizenzen
+        if: matrix.image.target != 'test'
+        run: bash scripts/test/lizenzen-abbild.sh "${{ matrix.image.name }}" "${{ matrix.image.name }}:ci"
+
+      - name: Paketliste anhaengen
+        if: ${{ !cancelled() && matrix.image.target != 'test' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: paketliste-${{ matrix.image.name }}
+          path: lizenzen/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ----------------------------------------------------------------------------
+  # Die fremden Images aus Compose (J82): dieselbe Pruefung wie nach jedem
+  # eigenen Bau. Namen und Quellen stehen in config/lizenzen/zuordnung.json.
+  # ----------------------------------------------------------------------------
+  fremde-images:
+    name: Lizenzen der fremden Images
+    needs: changes
+    if: needs.changes.outputs.spark == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Holen und pruefen
+        run: |
+          jq -r '.abbilder | to_entries[] | select(.value | endswith("Dockerfile") or contains("Dockerfile.") | not) | "\(.key) \(.value)"' \
+            config/lizenzen/zuordnung.json > fremde.txt
+          [ -s fremde.txt ] || { echo "Keine fremden Images gefunden" >&2; exit 1; }
+          fehler=0
+          while read -r name bild; do
+            docker pull -q "$bild"
+            bash scripts/test/lizenzen-abbild.sh "$name" "$bild" || fehler=1
+          done < fremde.txt
+          exit "$fehler"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: paketliste-fremde
+          path: lizenzen/
+          retention-days: 14
+          if-no-files-found: ignore
 
   # ----------------------------------------------------------------------------
   # Lockfile drift guard (Master-Plan P9-4 / AC2): the repo keeps a single
@@ -568,6 +616,11 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends bats >/dev/null
           bats scripts/test/setup/detect-platform.test.sh
+
+      # Ohne Docker: die Liste selbst, das Lockfile und die Frage, ob jedes Image
+      # erhoben ist. Die Images misst der Job docker-build.
+      - name: Lizenzliste (kein AGPL, kein SSPL, nichts Unbekanntes, J82)
+        run: python3 scripts/test/lizenzen.py --wurzel .
 
       - name: Einheiten (Plan 023 D4)
         run: python3 scripts/test/einheiten.py --pfad .
@@ -1495,6 +1548,7 @@ jobs:
         backend,
         frontend,
         docker-build,
+        fremde-images,
         migrationen,
         terminal-trennung,
         python-services,
@@ -1526,6 +1580,7 @@ jobs:
             Backend=${{ needs.backend.result }}
             Frontend=${{ needs.frontend.result }}
             Docker=${{ needs.docker-build.result }}
+            FremdeImages=${{ needs.fremde-images.result }}
             Migrationen=${{ needs.migrationen.result }}
             Terminal=${{ needs.terminal-trennung.result }}
             Python=${{ needs.python-services.result }}
@@ -1552,7 +1607,7 @@ jobs:
             # Pfadpruefungszeile setzt fehler=1. Wer hier etwas aendert, darf
             # sich also nicht auf eine Reihenfolge verlassen, die dieser Block
             # gar nicht erzwingt. Aus der Review von #454.
-            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "ImagesBauen" ] || [ "$name" = "FertigeImages" ] || [ "$name" = "AusserHaus" ] || [ "$name" = "Mietserver" ] || [ "$name" = "Haertung" ]; } && [ "$ergebnis" = "skipped" ]; then
+            if { [ "$name" = "Docker" ] || [ "$name" = "FremdeImages" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "ImagesBauen" ] || [ "$name" = "FertigeImages" ] || [ "$name" = "AusserHaus" ] || [ "$name" = "Mietserver" ] || [ "$name" = "Haertung" ]; } && [ "$ergebnis" = "skipped" ]; then
               printf '%-13s %s (keine betroffenen Pfade)\n' "$name" "$ergebnis"
               continue
             fi

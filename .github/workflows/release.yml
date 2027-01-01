@@ -89,6 +89,16 @@ jobs:
           FASSUNG: ${{ steps.fassung.outputs.fassung }}
         run: bash scripts/deploy/images-bauen.sh --fassung "$FASSUNG" --ausgabe dist/images
 
+      # Was ausgeliefert wird, passt zur Lizenzliste im Artefakt (J82).
+      - name: Lizenzen der Images pruefen
+        env:
+          FASSUNG: ${{ steps.fassung.outputs.fassung }}
+        run: |
+          source scripts/lib/fertige-images.sh
+          for dienst in $EIGENE_DIENSTE; do
+            bash scripts/test/lizenzen-abbild.sh "$dienst" "arasul-platform-$dienst:$FASSUNG"
+          done
+
       - name: Artefakt bauen
         env:
           FASSUNG: ${{ steps.fassung.outputs.fassung }}

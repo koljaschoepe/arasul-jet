@@ -1567,6 +1567,53 @@ sed 's/^PHASE1_SERVICES=.*/PHASE1_SERVICES="postgres-db llm-service"/' \
 pruefe "Dienste: llm-service fest im Start nach dem Neustart ist rot" 1 python3 "$WURZEL/scripts/test/dienste.py" --wurzel "$DI"
 rm -rf "$DI"
 
+# --- lizenzen.py: kein AGPL, kein SSPL, nichts Unbekanntes (J82) --------------
+LI="$TMP/li"
+mkdir -p "$LI"
+(cd "$WURZEL" && git ls-files -co --exclude-standard docker-compose.yml compose services 'apps/*/Dockerfile*' \
+  config/lizenzen package-lock.json docs/DRITTLIZENZEN.md | tar cf - -T - 2>/dev/null) | tar xf - -C "$LI"
+LIZENZEN="$WURZEL/scripts/test/lizenzen.py"
+pruefe "Lizenzen: der Stand, wie er ist, ist gruen" 0 python3 "$LIZENZEN" --wurzel "$LI"
+
+# Ein Abbild mit einem bekannten Paket und einem, das $1 heisst und unter $2 steht.
+abbild_mit() {
+  python3 - "$1" "$2" > "$LI/abbild.json" <<'BEISPIEL'
+import json, sys
+def paket(name, lizenz):
+    return {'type': 'python', 'name': name, 'version': '1', 'metadata': {},
+            'licenses': [{'value': lizenz, 'spdxExpression': ''}] if lizenz else []}
+print(json.dumps({'artifacts': [paket('pdfplumber', 'MIT'), paket(sys.argv[1], sys.argv[2])]}))
+BEISPIEL
+}
+abbild_mit flask BSD-3-Clause
+pruefe "Lizenzen: ein Abbild mit bekannten Paketen ist gruen" 0 \
+  python3 "$LIZENZEN" --wurzel "$LI" --abbild document-indexer "$LI/abbild.json"
+for lizenz in 'AGPL-3.0-or-later' 'Dual Licensed - GNU AFFERO GPL 3.0 or Artifex Commercial License' 'SSPL-1.0' 'Hauslizenz' ''; do
+  abbild_mit flask "$lizenz"
+  # Ohne eigene Angabe gilt die aus der Liste, also dafuer ein fremder Name.
+  [ -n "$lizenz" ] || abbild_mit fremdes-paket ''
+  pruefe "Lizenzen: '${lizenz:-keine Angabe}' im Abbild ist rot" 1 \
+    python3 "$LIZENZEN" --wurzel "$LI" --abbild document-indexer "$LI/abbild.json"
+done
+abbild_mit fremdes-paket MIT
+pruefe "Lizenzen: ein Paket, das in der Liste fehlt, ist rot" 1 \
+  python3 "$LIZENZEN" --wurzel "$LI" --abbild document-indexer "$LI/abbild.json"
+echo '{"artifacts": []}' > "$LI/abbild.json"
+pruefe "Lizenzen: eine leere Erhebung ist rot" 1 \
+  python3 "$LIZENZEN" --wurzel "$LI" --abbild document-indexer "$LI/abbild.json"
+
+sed -i.alt 's#image: traefik:v2.11#image: minio/minio:latest#' "$LI/compose/compose.core.yaml"
+pruefe "Lizenzen: ein fremdes Abbild, das niemand erhoben hat, ist rot" 1 python3 "$LIZENZEN" --wurzel "$LI"
+mv "$LI/compose/compose.core.yaml.alt" "$LI/compose/compose.core.yaml"
+python3 - "$LI" <<'BEISPIEL'
+import json, sys
+p = sys.argv[1] + '/config/lizenzen/zuordnung.json'
+d = json.load(open(p)); d['befunde'] = []
+json.dump(d, open(p, 'w'))
+BEISPIEL
+pruefe "Lizenzen: AGPL ohne offenen Befund ist rot" 1 python3 "$LIZENZEN" --wurzel "$LI"
+rm -rf "$LI"
+
 if [ "$FEHLER" = "0" ]; then
   echo "   Selbsttest der Waechter: bestanden"
 else

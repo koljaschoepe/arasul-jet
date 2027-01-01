@@ -276,6 +276,38 @@ Eine App am Gerät **sagt selbst**, auf welcher Fassung sie steht
 (`app.json`, Feld `marken`), und die App-Verwaltung meldet eine, die älter ist
 als die Shell — siehe [APPS.md](../features/APPS.md).
 
+### Die Lizenzliste (J82)
+
+Im Artefakt liegt `docs/DRITTLIZENZEN.md`: jedes Paket jedes Abbilds mit seiner
+Lizenz. Die Anlage „Drittlizenzen“ auf der Website ist die Kurzform davon.
+
+| Datei                                | Was darin steht                                                                                        |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `config/lizenzen/drittlizenzen.json` | Die Erhebung: je Abbild jedes Paket mit Fassung und Lizenz. Erzeugt.                                   |
+| `docs/DRITTLIZENZEN.md`              | Dieselbe Liste zum Lesen. Erzeugt.                                                                     |
+| `config/lizenzen/zuordnung.json`     | Von Hand: Lizenzen, die ein Paket nicht lesbar nennt, mit Beleg; Programme ohne Paket; offene Befunde. |
+
+Die CI misst jedes gebaute und jedes fremde Abbild mit
+`scripts/test/lizenzen-abbild.sh` und wird rot bei AGPL, SSPL und verwandten
+Lizenzen, bei einer unbekannten Lizenz und bei einem Paket, das in der Liste
+fehlt. Der Release-Lauf prüft die Abbilder ein zweites Mal, bevor er sie anhängt.
+
+**Rot, und jetzt?**
+
+- **„fehlt in …“**: Ein Paket ist dazugekommen. Die Paketliste hängt als
+  `paketliste-<abbild>` am CI-Lauf. Herunterladen und aufnehmen:
+  `python3 scripts/test/lizenzen.py --erheben <abbild> <abbild>.json`. Läuft ein
+  Abbild auf zwei Architekturen, beide Dateien in einem Aufruf nennen.
+- **„unbekannt“**: Die Lizenz an der Quelle nachsehen und mit Beleg in
+  `zuordnung.json` eintragen, dann neu erheben.
+- **„abgelehnt“**: Das Bauteil ersetzen. Ein Eintrag unter `befunde` ist eine
+  Entscheidung des Inhabers; jeder CI-Lauf nennt ihn als Warnung, und er steht
+  oben in der Liste.
+
+Das Jetson-Abbild des Einbettungsdienstes (20 GB) und das des llm-service baut die
+CI nicht. Sie werden am Gerät erhoben, mit demselben Skript; ändert sich ihre
+Basis im Dockerfile, wird der Wächter rot, bis das geschehen ist.
+
 ## Die Fassung kommt aus dem Bau
 
 Bis zum 27.08.2026 stand sie in einer Datei `VERSION`, und dort stand
