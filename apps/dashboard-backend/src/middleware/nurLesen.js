@@ -23,8 +23,9 @@
  * Sicherung ziehen (`/backup/sicherung`, das ist der Export des ganzen
  * Geraets) und den Schluessel dazu zeigen lassen (`/backup/ziel/schluessel`,
  * ohne ihn oeffnet sie niemand), der Ausweis fuer den Rechner eines Menschen (`/ausweise`, damit
- * liest das CLI den Firmenordner) und die eigene Darstellung (Hell oder
- * Dunkel aendert keine Daten).
+ * liest das CLI den Firmenordner), die eigene Darstellung (Hell oder
+ * Dunkel aendert keine Daten) und das Loeschen vor der Weitergabe (J81): wer
+ * nicht verlaengert, gibt das Geraet zurueck, und gerade dann muss es leer sein.
  */
 
 const licenseService = require('../services/app/licenseService');
@@ -40,6 +41,7 @@ const AUSNAHMEN = [
   /^\/backup\/ziel\/schluessel(\/bestaetigt)?\/?$/,
   /^\/ausweise(\/|$)/,
   /^\/darstellung(\/|$)/,
+  /^\/werksreset\/weitergabe(\/|$)/,
 ];
 
 // Ohne Methode ist es die Anfrage an die Forward-Auth selbst, und die ist GET.

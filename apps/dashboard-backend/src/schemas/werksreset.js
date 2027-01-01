@@ -34,4 +34,39 @@ const WerksresetVorschauQuery = z
   })
   .strict();
 
-module.exports = { WerksresetBody, WerksresetVorschauQuery, STUFEN };
+/** GET /api/werksreset/weitergabe */
+const WeitergabeVorschauQuery = z
+  .object({ modelle: z.enum(['true', 'false']).optional() })
+  .strict();
+
+/**
+ * POST /api/werksreset/weitergabe (J81). Strenger als die beiden Stufen: zum
+ * Geraetenamen das Passwort, und die ausdrueckliche Antwort auf die Frage, die
+ * das Skript von Hand mit dem Wiederherstellungscode stellt. Mit dem Geraet geht
+ * der Schluessel aller Kopien ausserhalb.
+ */
+const WeitergabeBody = z
+  .object({
+    bestaetigung: WerksresetBody.shape.bestaetigung,
+    passwort: z.string({ error: 'Passwort fehlt' }).min(1, 'Passwort fehlt').max(1024),
+    kopienVerstanden: z.literal(true, {
+      error:
+        'Bitte bestätigen: Ohne den Wiederherstellungscode sind alle Kopien außerhalb des Geräts danach unlesbar.',
+    }),
+    modelleLoeschen: z.boolean().optional().default(false),
+  })
+  .strict();
+
+/** POST /api/werksreset/weitergabe/stand und /abgeholt */
+const WeitergabeKennungBody = z
+  .object({ kennung: z.string().regex(/^[0-9a-f]{64}$/, 'Keine gültige Kennung') })
+  .strict();
+
+module.exports = {
+  WeitergabeVorschauQuery,
+  WeitergabeBody,
+  WeitergabeKennungBody,
+  WerksresetBody,
+  WerksresetVorschauQuery,
+  STUFEN,
+};

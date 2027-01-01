@@ -8,6 +8,85 @@
  * „braucht nichts" auseinanderzuhalten sind.
  */
 export const WOERTER_SHELL: Record<string, string> = {
+  // Löschen vor der Weitergabe (J81); die Listen kommen aus umfang.js und factory-reset.sh
+  'Für ein Gerät, das im Haus bleibt: nur die Inhalte oder bis zum Auslieferungszustand. Es gibt kein Rückgängig.':
+    'For a device that stays in house: contents only, or back to factory state. This cannot be undone.',
+  'Vor Rückgabe oder Verkauf alles löschen': 'Delete everything before return or sale',
+  'Löscht auch Firmenordner, Sicherungen, Zertifikate und alle Zugänge. Nur nach diesem Weg ist das Gerät leer.':
+    'Also deletes the company folder, backups, certificates and all access data. Only this way leaves the device empty.',
+  'Zeigen, was gelöscht wird': 'Show what will be deleted',
+  'Wird gelöscht': 'Will be deleted',
+  Bleibt: 'Stays',
+  'Gelöscht heißt nicht überschrieben. Auf einer SSD lassen sich Reste mit Spezialwerkzeug teils noch lesen, wenn sie nicht verschlüsselt war. Wer das ausschließen muss, löscht die SSD mit dem Werkzeug des Herstellers oder baut sie aus.':
+    'Deleted does not mean overwritten. On an SSD that was not encrypted, some remnants can still be read with special tools. If you must rule that out, erase the SSD with the manufacturer’s tool or remove it.',
+  'Danach ist das Gerät aus dem Netz verschwunden, bis es jemand neu installiert. Diese Seite zeigt vorher, was wirklich gelöscht ist.':
+    'Afterwards the device is gone from the network until someone reinstalls it. Before that, this page shows what has really been deleted.',
+  'Auch die KI-Modelle löschen. Sie enthalten keine Ihrer Daten.':
+    'Also delete the AI models. They contain none of your data.',
+  'Ich habe den Wiederherstellungscode oder brauche die Kopien außerhalb des Geräts nicht mehr. Ohne ihn sind sie danach unlesbar.':
+    'I have the recovery code or no longer need the copies outside the device. Without it they will be unreadable.',
+  'Alles endgültig löschen': 'Delete everything permanently',
+  'Das Gerät wird gelöscht': 'The device is being erased',
+  'Das Gerät ist leer': 'The device is empty',
+  'Nicht alles ist gelöscht': 'Not everything has been deleted',
+  'Das Löschen beginnt': 'Deletion is starting',
+  'Lassen Sie das Gerät eingeschaltet und diese Seite offen. Hier steht gleich, was wirklich gelöscht ist.':
+    'Keep the device switched on and this page open. It will soon show what has really been deleted.',
+  'Das Gerät antwortet nicht mehr. Ob alles gelöscht ist, kann diese Seite nicht sagen. Der Bericht steht am Gerät im Ordner der Installation, in der Datei WEITERGABE-BERICHT.txt.':
+    'The device no longer responds. This page cannot tell whether everything has been deleted. The report is on the device in the installation folder, in the file WEITERGABE-BERICHT.txt.',
+  'Geben Sie das Gerät so nicht weiter. Was noch da ist, steht unten. Am Gerät wiederholt „sudo bash scripts/setup/factory-reset.sh“ das Löschen.':
+    'Do not hand the device over like this. What is still there is listed below. On the device, “sudo bash scripts/setup/factory-reset.sh” repeats the deletion.',
+  Gelöscht: 'Deleted',
+  'Noch da': 'Still there',
+  'Kopien auf Datenträgern, am Ziel außer Haus und auf verbundenen Rechnern gibt es weiter. Auf einer SSD lassen sich gelöschte Daten mit Spezialwerkzeug teils noch lesen, wenn sie nicht verschlüsselt war.':
+    'Copies on drives, at the offsite target and on connected computers still exist. On an SSD that was not encrypted, some deleted data can still be read with special tools.',
+  'Das Gerät schaltet jetzt die letzten Dienste ab und ist danach nicht mehr erreichbar. Den vollständigen Bericht finden Sie dort in der Datei WEITERGABE-BERICHT.txt.':
+    'The device now shuts down its last services and can no longer be reached afterwards. The full report is on the device in the file WEITERGABE-BERICHT.txt.',
+  'Personen, Zugänge, Apps und Einstellungen': 'People, access data, apps and settings',
+  'Firmenordner mit allen Dateien': 'Company folder with all files',
+  'Sicherungen auf diesem Gerät, auch mit dem, was hier gelöscht wird':
+    'Backups on this device, including what is deleted here',
+  'Änderungsprotokolle der Datenbank (WAL), in ihnen stehen gelöschte Zeilen noch einige Zeit':
+    'Database change logs (WAL), which still hold deleted rows for some time',
+  'Zugang zum Ziel außer Haus, die Übertragung läuft weiter':
+    'Access to the offsite target, the transfer keeps running',
+  'Zertifikate, Geheimnisse und Sicherungsschlüssel': 'Certificates, secrets and backup key',
+  'Lizenz dieses Geräts': 'License of this device',
+  'Protokolldateien der Dienste und geladene Aktualisierungen':
+    'Service log files and downloaded updates',
+  'Terminal-Nutzer mit ihren Ordnern': 'Terminal users with their folders',
+  'Anmeldung am Fernzugriff (Tailscale)': 'Remote access sign-in (Tailscale)',
+  'Heruntergeladene KI-Modelle': 'Downloaded AI models',
+  'Kopien auf Datenträgern und am Ziel außer Haus': 'Copies on drives and at the offsite target',
+  'Kopien des Firmenordners auf verbundenen Rechnern':
+    'Copies of the company folder on connected computers',
+  'Betriebssystem mit Benutzerkonten, SSH-Zugängen und Systemprotokoll':
+    'Operating system with user accounts, SSH access and system log',
+  'Von hier aus geht das auf diesem Gerät nicht. Am Gerät selbst löscht „sudo bash scripts/setup/factory-reset.sh“ dasselbe.':
+    'This cannot be done from here on this device. On the device itself, “sudo bash scripts/setup/factory-reset.sh” deletes the same.',
+  'Das Löschen läuft schon.': 'Deletion is already running.',
+  'Gerade wird eine neue Fassung eingespielt. Warten Sie, bis das fertig ist.':
+    'A new version is being installed. Wait until it has finished.',
+  'Zu dieser Kennung läuft nichts.': 'Nothing is running for this identifier.',
+  'Das Gerät wird angehalten': 'The device is being stopped',
+  'Container und Apps werden entfernt': 'Containers and apps are being removed',
+  'Datenbank und Änderungsprotokolle werden gelöscht':
+    'The database and its change logs are being deleted',
+  'Terminal-Nutzer werden entfernt': 'Terminal users are being removed',
+  'Firmenordner, Sicherungen und Zugänge werden gelöscht':
+    'Company folder, backups and access data are being deleted',
+  'Das Gerät misst nach': 'The device is checking the result',
+  'Dienste und Apps': 'Services and apps',
+  'Gebaute App-Programme': 'Built app programs',
+  'Datenbank samt Änderungsprotokollen (WAL)': 'Database including change logs (WAL)',
+  'Sicherungen auf diesem Gerät': 'Backups on this device',
+  'Zugang zum Ziel außer Haus': 'Access to the offsite target',
+  'Zertifikate und ihre Schlüssel': 'Certificates and their keys',
+  'Einstellungen, Geheimnisse und Sicherungsschlüssel': 'Settings, secrets and backup key',
+  'Apps, Flows, Lizenz und übrige Dateien': 'Apps, flows, license and other files',
+  'Protokolle der Dienste': 'Service logs',
+  'war nichts da': 'nothing was there',
+
   // Das Ziel außer Haus (J76)
   'Ziel außer Haus einrichten': 'Set up offsite target',
   Eintragen: 'Save',
@@ -225,8 +304,8 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Alle Apps Ihres Geräts, nach Abteilung.': 'All apps on your device, by department.',
   'Alle Daten dieses Geräts werden durch den Stand von':
     'All data on this device will be replaced by the snapshot from',
-  'Alle Flow-Läufe mit ihren Schritten, offene Freigaben und die Aufträge an die Sprachmodelle sind danach weg. Apps, Personen, Einstellungen, Firmenordner und Modelle bleiben.':
-    'All flow runs with their steps, open approvals and the jobs for the language models are gone afterwards. Apps, people, settings, company folder and models are kept.',
+  'Alle Flow-Läufe mit ihren Schritten, offene Freigaben und die Aufträge an die Sprachmodelle sind danach weg. Apps, Personen, Einstellungen, Firmenordner, Sicherungen und Modelle bleiben.':
+    'All flow runs with their steps, open approvals and the jobs for the language models are gone afterwards. Apps, people, settings, company folder, backups and models are kept.',
   'Alle Sitzungen auf allen Geräten werden beendet, auch diese.':
     'All sessions on all devices will be ended, including this one.',
   'Alle anzeigen': 'Show all',
@@ -1115,8 +1194,6 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Selbstheilungs-Ereignisse konnten nicht geladen werden':
     'Self-healing events could not be loaded',
   'Server-Teil': 'Server part',
-  'Setzt das Gerät zurück, entweder nur die Inhalte oder bis zum Auslieferungszustand. Es gibt kein Rückgängig.':
-    'Resets the device, either just the contents or back to the delivery state. There is no undo.',
   'Sichert den jetzigen Stand und holt dann zurück. Das dauert einige Minuten.':
     'Backs up the current state, then restores. This takes a few minutes.',
   'Sichert …': 'Backing up …',
@@ -1354,8 +1431,8 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Zurückholen bestätigen': 'Confirm restore',
   'Zurückholen …': 'Restore …',
   Zustand: 'State',
-  'Zusätzlich die gesamte Einrichtung: Personen und Zugangsdaten, Apps mit ihren Datenbanken, Freigaben, Schlüssel, Protokolle und Messwerte. Die Dateien im Firmenordner bleiben liegen. Danach läuft wieder die Ersteinrichtung.':
-    'In addition the whole setup: people and credentials, apps with their databases, approvals, keys, logs and measurements. The files in the company folder stay. Afterwards the initial setup runs again.',
+  'Zusätzlich die gesamte Einrichtung: Personen und Zugangsdaten, Apps mit ihren Datenbanken, Freigaben, Schlüssel, Protokolle und Messwerte. Leer ist das Gerät danach nicht: Firmenordner, Sicherungen und Zertifikate bleiben. Danach läuft wieder die Ersteinrichtung.':
+    'In addition the whole setup: people and credentials, apps with their databases, approvals, keys, logs and measurements. The device is not empty afterwards: company folder, backups and certificates stay. Afterwards the initial setup runs again.',
   'ab.': '.',
   'abbrechen?': '?',
   abmelden: 'sign out',

@@ -42,6 +42,7 @@ const VORSCHAU = {
   ],
   zeilenGesamt: 412,
   ordner: [],
+  bleibt: ['Firmenordner mit allen Dateien', 'Zertifikate'],
   unbekannteTabellen: [],
   durchfuehrbar: true,
 };
@@ -52,7 +53,13 @@ beforeEach(() => {
   post.mockReset();
   logout.mockReset();
   get.mockResolvedValue(VORSCHAU);
-  post.mockResolvedValue({ stufe: 'inhalte', zeilenGesamt: 412, dauerMs: 900, tabellen: { a: 1 } });
+  post.mockResolvedValue({
+    stufe: 'inhalte',
+    zeilenGesamt: 412,
+    dauerMs: 900,
+    tabellen: { a: 1 },
+    bleibt: ['Firmenordner mit allen Dateien'],
+  });
 });
 
 test('ohne Vorschau gibt es keinen Auslöser', () => {
@@ -91,6 +98,19 @@ test('zeigt vorher, was verschwindet, und zählt leere Bereiche nicht mit', asyn
   expect(await screen.findByText(/412 Zeilen in 1 Tabellen/)).toBeInTheDocument();
   expect(screen.getByText('Aufträge an die Sprachmodelle')).toBeInTheDocument();
   expect(screen.queryByText('Dokumente')).not.toBeInTheDocument();
+});
+
+test('nennt vorher und nachher, was auf dem Gerät liegen bleibt (J81)', async () => {
+  const nutzer = userEvent.setup();
+  render(<Werksreset />);
+  await nutzer.click(screen.getByRole('button', { name: /Vorschau anzeigen/i }));
+  expect(await screen.findByText('Firmenordner mit allen Dateien')).toBeInTheDocument();
+  expect(screen.getByText('Zertifikate')).toBeInTheDocument();
+
+  await nutzer.type(screen.getByLabelText(/Gerätenamen eintippen/i), 'orin-vorfuehrer');
+  await nutzer.click(screen.getByRole('button', { name: /jetzt ausführen/i }));
+  await waitFor(() => expect(screen.queryByText('Zertifikate')).not.toBeInTheDocument());
+  expect(screen.getByText('Firmenordner mit allen Dateien')).toBeInTheDocument();
 });
 
 test('bei nicht eingeordneten Tabellen gibt es keinen Auslöser, sondern eine Begründung', async () => {
@@ -132,6 +152,7 @@ test('meldet gescheiterte Teilschritte, statt Erfolg zu behaupten', async () => 
     zeilenGesamt: 90,
     dauerMs: 1200,
     tabellen: { a: 1 },
+    bleibt: [],
     modelle: { ok: false, fehler: 'Ollama antwortet nicht' },
   });
   const nutzer = userEvent.setup();
@@ -171,6 +192,7 @@ test('meldet nach dem Auslieferungszustand ab, nach Inhalten nicht', async () =>
     zeilenGesamt: 90,
     dauerMs: 1200,
     tabellen: { a: 1 },
+    bleibt: [],
   });
   get.mockResolvedValue({ ...VORSCHAU, stufe: 'auslieferung' });
 
@@ -182,7 +204,7 @@ test('meldet nach dem Auslieferungszustand ab, nach Inhalten nicht', async () =>
 
   await waitFor(() => expect(post).toHaveBeenCalled());
   expect(logout).not.toHaveBeenCalled();
-  vi.advanceTimersByTime(7000);
+  vi.advanceTimersByTime(21_000);
   expect(logout).toHaveBeenCalled();
   vi.useRealTimers();
 });

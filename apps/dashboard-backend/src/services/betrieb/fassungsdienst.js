@@ -39,6 +39,7 @@ const axios = require('axios');
 const logger = require('../../utils/logger');
 const dockerService = require('../core/docker');
 const sicherungsdienst = require('./sicherungsdienst');
+const amHost = require('./amHost');
 const { versionFuerVergleich, versionBekannt, istReleaseNummer } = require('../../utils/version');
 const {
   ConflictError,
@@ -56,7 +57,7 @@ const LOG_DATEI = path.join(STATUS_ORDNER, 'lauf.log');
 
 /** Das Repo, in dem die Releases liegen (`arasul-release.json`, Feld `repo`). */
 const REPO = process.env.UPDATE_REPO || 'koljaschoepe/arasul-jet';
-const PRAEFIX = process.env.CONTAINER_PREFIX || '';
+const { PRAEFIX, SICHERER_PFAD } = amHost;
 const HILFSCONTAINER = `${PRAEFIX}arasul-aktualisierung`;
 
 /** Weniger freier Platz als das, und es wird nicht angefangen: drei Images bauen sich nicht in 2 GB. */
@@ -65,8 +66,6 @@ const MAX_ARTEFAKT_BYTES = 500 * 1024 ** 2;
 const LOG_ZEILEN = 40;
 
 const FASSUNG = /^\d+\.\d+\.\d+$/;
-/** Pfade, die in eine Befehlszeile am Host wandern: nur das hier, nichts sonst. */
-const SICHERER_PFAD = /^\/[A-Za-z0-9_./-]+$/;
 
 /** Was im Backend-Prozess selbst laeuft, bevor der Hilfscontainer uebernimmt. */
 let imProzess = null;
@@ -148,17 +147,11 @@ async function hilfeLaeuft() {
 // Wo steht das Geraet?
 // ---------------------------------------------------------------------------
 
-/**
- * Das Verzeichnis am HOST, aus dem dieser Stapel laeuft, und der Ort der
- * Update-Ablage am Host -- beides aus Dockers eigenen Angaben ueber den
- * eigenen Container, nicht aus einer Annahme (dieselbe Regel wie
- * `scripts/lib/installation.sh`).
- */
+/** Der Host und die Update-Ablage dort, aus den Mounts des eigenen Containers. */
 async function ermittleHost() {
-  const info = await dockerService.docker.getContainer(`${PRAEFIX}dashboard-backend`).inspect();
-  const wurzel = info.Config?.Labels?.['com.docker.compose.project.working_dir'];
-  const mount = (info.Mounts || []).find(m => m.Destination === UPDATES_ORDNER);
-  return { wurzel, ablage: mount?.Source ? path.join(mount.Source, 'fassungen') : null, info };
+  const host = await amHost.ermittleHost();
+  const mount = (host.info.Mounts || []).find(m => m.Destination === UPDATES_ORDNER);
+  return { ...host, ablage: mount?.Source ? path.join(mount.Source, 'fassungen') : null };
 }
 
 /**
@@ -304,55 +297,16 @@ async function holeArtefakt(fassung) {
   return { name, pfad: ziel };
 }
 
-// ---------------------------------------------------------------------------
-// Der Hilfscontainer
-// ---------------------------------------------------------------------------
-
-/**
- * Das Skript am Host starten, losgeloest von diesem Backend.
- *
- * Alles, was in die Befehlszeile kommt, ist vorher gegen enge Muster geprueft
- * (Fassung, Lauf, Pfade): hier steht ein Befehl, der als root am Host laeuft.
- */
-async function starteAmHost(host, argumente) {
-  const skript = `${host.wurzel}/scripts/deploy/fassung-einspielen.sh`;
-  for (const teil of [skript, ...argumente]) {
-    if (!/^[A-Za-z0-9_./-]+$/.test(teil)) {
-      throw new ValidationError('Ein Wert für die Aktualisierung enthält unerlaubte Zeichen.');
-    }
-  }
-  const befehl = `bash ${skript} ${argumente.join(' ')}`;
+/** `fassung-einspielen.sh` am Host starten, losgeloest von diesem Backend. */
+function starteAmHost(host, argumente) {
   // Als der Benutzer, dem das Verzeichnis gehoert: dort liegt der Zustand, und
   // `install.sh` laeuft ohne root (`sudo -n` fuer das, was es braucht).
-  const huelle = `u=$(stat -c %U ${host.wurzel}); exec su -l "$u" -c '${befehl}'`;
-
-  const docker = dockerService.docker;
-  try {
-    await docker.getContainer(HILFSCONTAINER).remove({ force: true });
-  } catch {
-    // war keiner da
-  }
-  const eigenes = host.info.Image;
-  const container = await docker.createContainer({
+  return amHost.starteAmHost(host, {
     name: HILFSCONTAINER,
-    Image: eigenes,
-    User: 'root',
-    Cmd: ['nsenter', '-t', '1', '-m', '-u', '-i', '-n', '-p', '--', 'bash', '-c', huelle],
-    Labels: { 'arasul.aktualisierung': '1' },
-    // Das Image des Backends bringt dessen Healthcheck mit; im Hilfscontainer
-    // wird er nie gruen und liesse ihn „unhealthy" melden (J39, Orin 02.10.2026).
-    Healthcheck: { Test: ['NONE'] },
-    HostConfig: {
-      Privileged: true,
-      PidMode: 'host',
-      RestartPolicy: { Name: 'no' },
-      // Nach dem Lauf weg: ein stehengebliebener Container ist ein Ziel fuer den
-      // Selbstheilungsdienst, und das Ergebnis steht in `status.json`.
-      AutoRemove: true,
-    },
+    etikett: 'arasul.aktualisierung',
+    skript: 'scripts/deploy/fassung-einspielen.sh',
+    argumente,
   });
-  await container.start();
-  logger.info(`Aktualisierung: Hilfscontainer ${HILFSCONTAINER} gestartet`);
 }
 
 // ---------------------------------------------------------------------------

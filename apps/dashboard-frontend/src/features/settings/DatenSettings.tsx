@@ -3,20 +3,22 @@
  * Daten des Geräts geschieht, an einer Stelle. Von oben nach unten die
  * Sicherung (SSD, letzte Sicherung, jetzt sichern, Stände, zurückholen), die
  * Auskunft und der Export nach DSGVO je Person, und abgesetzt darunter
- * Person löschen und Werksreset — als einzige Stelle rot, beides bestätigt
- * durch Eintippen (der Name der Person, der Gerätename).
+ * Person löschen, Werksreset und das Löschen vor der Weitergabe (J81) — als
+ * einzige Stelle rot, alles bestätigt durch Eintippen (der Name der Person, der
+ * Gerätename, bei der Weitergabe dazu das Passwort).
  *
  * Sicherung (bis dahin unter System), Datenschutz und Werksreset waren drei
  * Bereiche an drei Stellen; ihre Adressen leiten hierher (`sections.tsx`).
  * Rot ist im Ruhezustand NUR der abgesetzte Teil; eine Warnung der Sicherung
  * erscheint nur, wenn etwas nicht stimmt.
  */
-import { RotateCcw, ShieldAlert } from '@marken/symbole';
+import { RotateCcw, ShieldAlert, Trash2 } from '@marken/symbole';
 import { Feldgruppe, Formularseite, Kopf } from '@marken';
 import { ComponentErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { Sicherung } from '../system/sicherung/Sicherung';
 import { Auskunft } from './daten/Auskunft';
 import { PersonLoeschen } from './daten/PersonLoeschen';
+import { Weitergabe } from './daten/Weitergabe';
 import { Werksreset } from './daten/Werksreset';
 
 export function DatenSettings() {
@@ -62,10 +64,19 @@ export function DatenSettings() {
           <Feldgruppe
             titel="Werksreset"
             symbol={<RotateCcw className="text-destructive" />}
-            beschreibung="Setzt das Gerät zurück, entweder nur die Inhalte oder bis zum Auslieferungszustand. Es gibt kein Rückgängig."
+            beschreibung="Für ein Gerät, das im Haus bleibt: nur die Inhalte oder bis zum Auslieferungszustand. Es gibt kein Rückgängig."
           >
             <ComponentErrorBoundary componentName="Werksreset">
               <Werksreset />
+            </ComponentErrorBoundary>
+          </Feldgruppe>
+          <Feldgruppe
+            titel="Vor Rückgabe oder Verkauf alles löschen"
+            symbol={<Trash2 className="text-destructive" />}
+            beschreibung="Löscht auch Firmenordner, Sicherungen, Zertifikate und alle Zugänge. Nur nach diesem Weg ist das Gerät leer."
+          >
+            <ComponentErrorBoundary componentName="Weitergabe">
+              <Weitergabe />
             </ComponentErrorBoundary>
           </Feldgruppe>
         </Formularseite>

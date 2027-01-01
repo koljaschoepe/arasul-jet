@@ -498,8 +498,9 @@ Gerät einen Abzug des jetzigen Standes unter
 
 | Typ         | Aufbewahrung |
 | ----------- | ------------ |
-| Täglich     | 30 Tage      |
+| Täglich     | 7 Tage       |
 | Wöchentlich | 12 Wochen    |
+| Monatlich   | 60 Monate    |
 
 ---
 
@@ -528,13 +529,23 @@ eingespielt (das Kit eines Partners), braucht das Kit danach einen neuen.
 (dort ist als einzige Stelle der Oberfläche etwas rot). Bestätigt wird durch
 Eintippen des Gerätenamens.
 
-Zwei Stufen. Beide sind endgültig, es gibt kein Rückgängig. Was hier
-verschwindet, steht danach nur noch in einer Sicherung (Abschnitt 5).
+**Gibt jemand das Gerät zurück oder verkauft es, reicht keine der beiden Stufen
+hier.** Dafür gibt es den eigenen Weg
+[Vor Rückgabe oder Verkauf alles löschen](#vor-rückgabe-oder-verkauf-alles-löschen).
 
-| Stufe                | Weg                                                   | Bleibt                                        |
-| -------------------- | ----------------------------------------------------- | --------------------------------------------- |
-| Inhalte zurücksetzen | Modell-Aufträge, Flow-Läufe                           | Zugang, Flows, Einstellungen, Modelle         |
-| Auslieferungszustand | zusätzlich Zugangsdaten, Flows, Protokolle, Messwerte | nur der Werkskatalog (Modelle, Warnschwellen) |
+Zwei Stufen für ein Gerät, das im Haus bleibt. Beide sind endgültig, es gibt kein
+Rückgängig. Was hier verschwindet, steht danach nur noch in einer Sicherung
+(Abschnitt 5).
+
+| Stufe                | Weg                                                                   | Bleibt                                    |
+| -------------------- | --------------------------------------------------------------------- | ----------------------------------------- |
+| Inhalte zurücksetzen | Modell-Aufträge, Flow-Läufe                                           | Personen, Zugänge, Apps, Einstellungen    |
+| Auslieferungszustand | zusätzlich Personen, Zugangsdaten, Apps, Flows, Protokolle, Messwerte | der Werkskatalog (Modelle, Warnschwellen) |
+
+**Nach beiden Stufen liegen noch auf dem Gerät:** der Firmenordner, die
+Sicherungen (auch mit dem, was gerade gelöscht wurde), die Änderungsprotokolle der
+Datenbank, der Zugang zum Ziel außer Haus, Zertifikate und Geheimnisse, die Lizenz,
+Protokolldateien und Terminal-Nutzer. Vorschau und Bericht nennen es einzeln.
 
 Optional lässt sich zusätzlich ankreuzen, dass auch die heruntergeladenen
 Modelle gelöscht werden. Ohne Modell kann das Gerät bis zum nächsten Download
@@ -558,6 +569,45 @@ nicht einordnen kann, und verweigert die Ausführung. Das ist Absicht. Ein
 Werksreset, der etwas stehen lässt, wäre schlimmer als keiner, weil er
 Vollständigkeit behauptet. In dem Fall gehört die neue Tabelle in
 `src/services/werksreset/tabellen.js` eingeordnet.
+
+### Vor Rückgabe oder Verkauf alles löschen
+
+**Verwaltung → Daten**, ganz unten, eine eigene Gruppe. Dieser Weg löscht zusätzlich
+alles, was der Werksreset liegen lässt: Firmenordner, Sicherungen,
+Änderungsprotokolle der Datenbank, den Zugang zum Ziel außer Haus, Zertifikate,
+Geheimnisse und den Sicherungsschlüssel, Lizenz, Apps samt Programmen,
+Protokolldateien, Terminal-Nutzer und die Anmeldung am Fernzugriff.
+
+**Ablauf**
+
+1. Was Sie behalten wollen, vorher sichern (Abschnitt 5) und den
+   **Wiederherstellungscode** notieren. Ohne ihn sind auch die Kopien außerhalb
+   des Geräts danach unlesbar.
+2. **Zeigen, was gelöscht wird.** Die Übersicht nennt, was geht und was bleibt.
+3. Gerätenamen und Ihr Passwort eintippen, den Haken zum Wiederherstellungscode
+   setzen, **Alles endgültig löschen**.
+4. Gerät eingeschaltet und die Seite offen lassen. Nach wenigen Minuten steht dort
+   der Bericht: für jeden Punkt, was das Gerät **nachgemessen** hat, nicht, was es
+   versucht hat. Steht dort „Nicht alles ist gelöscht“, geben Sie das Gerät nicht
+   weiter.
+
+Danach ist das Gerät im Netz nicht mehr erreichbar. Derselbe Bericht liegt am Gerät
+im Ordner der Installation (`WEITERGABE-BERICHT.txt`). Wer es neu nutzt, startet
+dort `./install.sh`.
+
+**Was bleibt, mit Absicht:** Kopien auf Datenträgern und am Ziel außer Haus (löschen
+Sie dort selbst), Kopien des Firmenordners auf verbundenen Rechnern, die KI-Modelle
+(auf Wunsch gehen sie mit) und das Betriebssystem mit seinen Benutzerkonten,
+SSH-Zugängen und dem Systemprotokoll.
+
+**Gelöscht heißt nicht überschrieben.** Auf einer SSD lassen sich gelöschte Daten mit
+Spezialwerkzeug teils noch lesen, wenn sie nicht verschlüsselt war. Wer das
+ausschließen muss, löscht die SSD mit dem Werkzeug des Herstellers (Secure Erase)
+oder baut sie aus.
+
+Kommt die Oberfläche nicht mehr hoch, geht es am Gerät:
+`sudo bash scripts/setup/factory-reset.sh`. Es fragt nach und löscht dasselbe; nur
+die Anmeldung an Tailscale bleibt dort bestehen (`sudo tailscale logout`).
 
 ---
 

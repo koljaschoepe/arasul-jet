@@ -931,7 +931,10 @@ Port steht weiter als `ARASUL_SSH_PORT=` in der Ausgabe und in
 ## Was der Werksreset tut, und was er ausdrücklich nicht tut
 
 `scripts/setup/factory-reset.sh` macht aus einem benutzten Gerät ein leeres.
-Zwei Regeln, beide aus der Messung vom 28.08.2026:
+Seit J81 (01.01.2027) hat es zwei Wege hinein: von Hand mit `sudo`, und als Knopf
+**Verwaltung → Daten → Vor Rückgabe oder Verkauf alles löschen**
+(`--weitergabe`, gestartet vom Backend über einen Hilfscontainer am Host wie eine
+Aktualisierung). Zwei Regeln, beide aus der Messung vom 28.08.2026:
 
 **Er installiert nichts.** Bis dahin rief er zum Schluss `preconfigure.sh`;
 das schrieb eine eigene `.env` und zog daraus ein Modell — dreißig Minuten
@@ -949,8 +952,25 @@ die nächste Installation, und zehn `arasul-sandbox-*` samt einem
 `arasul-skills-sandbox` liefen nach dem Reset weiter, weil der Filter bis zum
 28.08.2026 nur `arasul-app-*` traf. Was weder das eine noch das andere Merkmal
 hat, bleibt stehen: ein Werksreset räumt sein eigenes Gerät auf, nicht den
-Rechner eines Fremden. Erhalten bleiben nur die KI-Modelle; sie werden gesichert
-und zurückgelegt.
+Rechner eines Fremden. Erhalten bleiben nur die KI-Modelle, ihre Volumes fasst
+das Skript nicht an (`--mit-modellen` löscht auch sie).
+
+**Er misst nach.** Kein Fehler hält den Löschteil an; am Ende sieht das Skript an
+jeder Stelle nach, ob sie leer ist, schreibt `WEITERGABE-BERICHT.txt` in den
+Installationsordner und endet mit `1`, wenn etwas blieb. Beim Knopf bleiben
+`dashboard-backend` und `reverse-proxy` bis zuletzt stehen, damit dieser Bericht im
+Browser ankommt; hat der Browser ihn, oder nach zehn Minuten, gehen auch sie. Der
+Prüfstand (`CONTAINER_PREFIX`) bietet den Knopf nicht an, das Skript träfe das echte
+Gerät daneben.
+
+**Er überschreibt nicht.** Gelöscht ist auf einer SSD ohne Verschlüsselung nicht
+unlesbar; das Skript ruft `fstrim`, verspricht damit aber nichts. Kopien auf
+Datenträgern und am Ziel außer Haus bleiben.
+
+Belegt in der CI, Job `Weitergabe` (`scripts/test/weitergabe-abnahme.sh`): dieselbe
+Suche findet Marker und echte Geheimnisse vorher an jeder Stelle und nachher nirgends,
+und die beiden kleineren Stufen der Oberfläche fassen nichts davon an. **Nie am
+Arbeitsgerät auslösen, auch nicht zur Probe.**
 
 Lief der Reset mit `sudo`, gibt er das Verzeichnis am Ende an den aufrufenden
 Benutzer zurück.

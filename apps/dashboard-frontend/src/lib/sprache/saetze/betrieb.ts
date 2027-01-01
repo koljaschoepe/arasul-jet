@@ -5,6 +5,17 @@
  * Zurückholen = restore, Datenträger = drive.
  */
 export const SAETZE_BETRIEB: Record<string, string> = {
+  // Löschen vor der Weitergabe (J81), gemessen von factory-reset.sh
+  'Container entfernt: {}': 'Containers removed: {}',
+  'Container noch da: {}': 'Containers still there: {}',
+  'Images entfernt: {}': 'Images removed: {}',
+  'Images noch da: {}': 'Images still there: {}',
+  'Volumes geleert: {}': 'Volumes emptied: {}',
+  'Dateien gelöscht: {}': 'Files deleted: {}',
+  'Nutzer entfernt: {}': 'Users removed: {}',
+  'Nutzer noch da: {}': 'Users still there: {}',
+  'noch da: {}': 'still there: {}',
+
   // Daten
   'Auskunft über {} heruntergeladen': 'Data access report on {} downloaded',
   'Auskunft liegt auf „{}“: {} ({})': 'Report saved to “{1}”: {2} ({3})',

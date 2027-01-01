@@ -18,14 +18,20 @@ const EXCLUDED_ENDPOINTS = [
  * Dasselbe wie EXCLUDED_ENDPOINTS, nur fuer Wege, deren veraenderlicher Teil in
  * der MITTE steht -- daran kommt ein `startsWith` nicht heran.
  *
- * Bisher genau einer: `GET /api/apps/<id>/zugang` ist die Forward-Auth vor dem
+ * Der erste: `GET /api/apps/<id>/zugang` ist die Forward-Auth vor dem
  * Backend jeder App (Phase C4). Traefik ruft sie bei JEDER Anfrage an
  * `/apps/<id>/api/` auf; eine Zeile je Aufruf im Pruefprotokoll waere kein
  * Protokoll mehr, sondern ein Zugriffslog, und der Aufruf steht ohnehin schon
  * als die Anfrage darin, die ihn ausgeloest hat. Was hier passiert -- eine
  * verweigerte Freigabe -- gehoert ins Sicherheitsprotokoll und nicht hierher.
+ *
+ * Dazu der Stand des Loeschens vor der Weitergabe (J81): alle zwei Sekunden
+ * gefragt, mit einer Kennung im Rumpf, und die Datenbank ist dann schon weg.
  */
-const AUSGENOMMENE_MUSTER = [/^\/api\/apps\/[^/]+\/zugang$/];
+const AUSGENOMMENE_MUSTER = [
+  /^\/api\/apps\/[^/]+\/zugang$/,
+  /^\/api\/werksreset\/weitergabe\/(stand|abgeholt)$/,
+];
 
 // Sensitive fields to mask in request payloads
 const SENSITIVE_FIELDS = [
