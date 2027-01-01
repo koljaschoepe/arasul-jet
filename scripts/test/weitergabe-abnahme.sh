@@ -105,9 +105,11 @@ ordner_von() { docker volume inspect -f '{{.Mountpoint}}' "arasul-platform_$1" 2
 # --- Die Marker -----------------------------------------------------------------------
 MARKE="marke$(openssl rand -hex 10)"
 DATEI=data/firmenordner/ablage/posix/projects/abnahme/vertrag.txt
-finde() { sudo grep -rlaF -f "$T/muster" "$@" 2>/dev/null; } # jeder Marker
-hat_marke() { # <pfad...>: nur das Zufallswort
-  [ -n "$(sudo grep -rlaF -f "$T/marke" "$@" 2>/dev/null | sed -n 1p)" ]
+# Die ganze Platte, aber nur, was seit Beginn dieses Laufs entstand oder sich
+# aenderte: nur dort kann ein Marker stehen, und ctime laesst sich nicht stellen.
+finde_ueberall() {
+  sudo find / -xdev -type f -cnewer "$T/beginn" -print0 2>/dev/null |
+    sudo xargs -0 -r grep -laF -f "$T/muster" 2>/dev/null
 }
 # Postgres legt die WAL gepackt ab (`archive_command`), ein einfaches grep sieht
 # darin nichts. Nennt jede gepackte Datei, in der ein Marker steht.
@@ -240,15 +242,19 @@ pruefe "  und liegt auf dem Datentraeger" \
 
 echo "-- dieselbe Suche, die nachher nichts finden darf, findet vorher jeden Marker"
 WURZEL_DOCKER="$(docker info -f '{{.DockerRootDir}}')"
-pruefe "in der Datenbank" "$(ja hat_marke "$(ordner_von arasul-postgres)")"
+finde_ueberall > "$T/funde"
+gefunden() { # <Beschriftung> <pfad...>: die Suche nennt dort eine Datei
+  local was="$1" ort n=0; shift
+  for ort in "$@"; do n=$((n + $(grep -cF "$ort/" "$T/funde"))); done
+  pruefe "$was" "$(ja [ "$n" -gt 0 ])" "$n Dateien"
+}
+gefunden "in der Datenbank" "$(ordner_von arasul-postgres)"
+gefunden "im Firmenordner" "$GERAET/data/firmenordner"
+gefunden "beim Terminal-Nutzer" /home/ara-7
+gefunden "im Image der App" /var/lib/containerd "$WURZEL_DOCKER/overlay2" "$WURZEL_DOCKER/image"
+gefunden "die Geheimnisse in der Installation" "$GERAET/config/secrets"
+gefunden "die Schluessel der Zertifikate" "$GERAET/config/traefik/certs"
 pruefe "in den Aenderungsprotokollen (WAL)" "$(ja wal_hat_marke)"
-pruefe "im Firmenordner" "$(ja hat_marke "$GERAET/data/firmenordner")"
-pruefe "beim Terminal-Nutzer" "$(ja hat_marke /home/ara-7)"
-pruefe "im Image der App" "$(ja hat_marke --exclude-dir=volumes "$WURZEL_DOCKER" /var/lib/containerd)"
-pruefe "die Geheimnisse in der Installation" "$(ja [ "$(finde "$GERAET/.env" "$GERAET/config" | wc -l)" -ge 3 ])"
-pruefe "die Suche ueber die ganze Platte sieht Marker ausserhalb des Geraeteordners" \
-  "$(ja [ "$(sudo find / -xdev -type f -cnewer "$T/beginn" ! -path "$GERAET/*" -print0 2>/dev/null |
-    sudo xargs -0 -r grep -laF -f "$T/muster" 2>/dev/null | wc -l)" -ge 3 ])"
 pruefe "der Zugang zum Ziel liegt am Geraet" "$(ja sudo test -s "$GERAET/data/backups/ausser-haus/ziel.enc")"
 [ "$rot" -eq 0 ] || ende
 
@@ -344,10 +350,7 @@ nachgesucht() {
   rest="$(cd "$GERAET" && sudo find .env data logs cache updates config/secrets config/traefik/certs \
     config/device config/ssh ! -type d 2>/dev/null | sed -n 1,5p | tr '\n' ' ')"
   pruefe "keine .env, keine Daten, keine Geheimnisse" "$(ja [ -z "$rest" ])" "$rest"
-  # Die ganze Platte, aber nur, was seit Beginn dieses Laufs entstand oder sich
-  # aenderte: nur dort kann ein Marker stehen, und ctime laesst sich nicht stellen.
-  rest="$(sudo find / -xdev -type f -cnewer "$T/beginn" -print0 2>/dev/null |
-    sudo xargs -0 -r grep -laF -f "$T/muster" 2>/dev/null | sed -n 1,5p | tr '\n' ' ')"
+  rest="$(finde_ueberall | sed -n 1,5p | tr '\n' ' ')"
   rest="$rest$(finde_gepackt "$T/muster" "$GERAET" "$WURZEL_DOCKER" /home | sed -n 1,5p | tr '\n' ' ')"
   pruefe "auf der Platte keiner der $(wc -l < "$T/muster") Marker" "$(ja [ -z "$rest" ])" "$rest"
 }
