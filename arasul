@@ -1942,11 +1942,12 @@ cmd_bootstrap() {
 # Mit `immer` auch bei gleicher Adresse: dann hat sich der Eingang oder die Domain
 # geaendert, und Compose sieht selbst, ob etwas zu tun ist (J71).
 zugang_anwenden() { # [immer]
-    local soll ist
+    local soll ist versuch
     soll="$(_ki_env_lesen .env ARASUL_BIND_ADRESSE)"
     ist="$(docker inspect --format '{{.State.Running}} {{(index (index .HostConfig.PortBindings "443/tcp") 0).HostIp}}' \
         "$(env_wert CONTAINER_PREFIX)reverse-proxy" 2>/dev/null || true)"
-    [ -n "$ist" ] || return 0
+    # Nach einem halben Wechsel heisst er `<kennung>_reverse-proxy`; Compose kennt ihn.
+    [ -n "$ist" ] || { [ "${1:-}" = immer ] && [ -n "$(docker compose ps -aq reverse-proxy 2>/dev/null)" ]; } || return 0
     [ "$ist" != "true ${soll}" ] || [ "${1:-}" = immer ] || return 0
     case "$soll" in
         ''|"$ZUGANG_ALLE_V4"|"$ZUGANG_LOKAL") ;;
@@ -1959,8 +1960,14 @@ zugang_anwenden() { # [immer]
             fi
             ;;
     esac
-    ARASUL_BIND_ADRESSE="$soll" ARASUL_EINGANG="$(_ki_env_lesen .env ARASUL_EINGANG)" ARASUL_DOMAIN="$(domain_name .env)" \
-        docker compose up -d --no-deps reverse-proxy
+    # Dreimal: die Selbstheilung haelt den Wechsel fuer einen Ausfall und kommt ihm
+    # manchmal zuvor ("removal of container … is already in progress").
+    for versuch in 1 2 3; do
+        if ARASUL_BIND_ADRESSE="$soll" ARASUL_EINGANG="$(_ki_env_lesen .env ARASUL_EINGANG)" ARASUL_DOMAIN="$(domain_name .env)" \
+            docker compose up -d --no-deps reverse-proxy; then return 0; fi
+        [ "$versuch" = 3 ] || sleep "${ZUGANG_PAUSE:-5}"
+    done
+    return 1
 }
 
 # Vor jedem `docker compose up` der ganzen Plattform. Wer schon oeffentlich war,

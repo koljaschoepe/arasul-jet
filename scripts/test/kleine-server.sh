@@ -53,7 +53,11 @@ case "$1 $2" in
   "inspect --format") cat "$A/proxy" 2>/dev/null || exit 1 ;;
   "version --format") cat "$A/docker-fassung" 2>/dev/null ;;
   "compose exec") case "$*" in *"AS konten"*) cat "$A/konten" 2>/dev/null || echo 1 ;; *zweiter_faktor*) cat "$A/ohne_faktor" 2>/dev/null ;; *) cat "$A/startpasswoerter" ;; esac ;;
-  "compose up") [ ! -e "$A/up-rot" ] || exit 1; echo "true $ARASUL_BIND_ADRESSE" > "$A/proxy" ;;
+  "compose ps") [ ! -e "$A/halb" ] || echo abc ;;
+  "compose up") [ ! -e "$A/up-rot" ] || exit 1
+    # Einmal halb: der alte Container ist weg, der neue steht noch nicht.
+    if [ -e "$A/up-halb" ]; then rm -f "$A/up-halb" "$A/proxy"; : > "$A/halb"; exit 1; fi
+    rm -f "$A/halb"; echo "true $ARASUL_BIND_ADRESSE" > "$A/proxy" ;;
 esac
 exit 0
 SH
@@ -288,6 +292,7 @@ heil
 B="$TMP/betrieb"; mkdir -p "$B/scripts"; cp "$WURZEL/arasul" "$B/"; cp -R "$WURZEL/scripts/lib" "$B/scripts/"
 printf 'eth0 203.0.113.10/32\nenp7s0 10.0.0.2/32\n' > "$A/adressen"
 printf 'ARASUL_ZUGANG=privat\nARASUL_BIND_ADRESSE=127.0.0.1\n' > "$B/.env"; echo 'true 127.0.0.1' > "$A/proxy"
+export ZUGANG_PAUSE=0
 z() { (cd "$B" && bash ./arasul zugang "$@" 2>&1); }
 wert() { _ki_env_lesen "$B/.env" "$1"; }
 echo 1 > "$A/startpasswoerter"
@@ -315,7 +320,8 @@ printf 'eth0 10.0.0.2/32\neth0 2a01:4f8::1/64\n' > "$A/adressen"
 gleich "  auch mit privater IPv4 daneben" 'standard ' "$(eingang)"; cp "$TMP/adr" "$A/adressen"
 z privat >/dev/null; : > "$A/up-rot"
 gleich "Traefik startet so nicht: zurueck auf privat" 'nein privat 127.0.0.1 standard' "$(ja z oeffentlich) $(wert ARASUL_ZUGANG) $(wert ARASUL_BIND_ADRESSE) $(wert ARASUL_EINGANG)"
-rm "$A/up-rot"
+rm "$A/up-rot"; : > "$A/up-halb"
+gleich "die Selbstheilung kommt dazwischen: der zweite Versuch geht" 'ja oeffentlich true 0.0.0.0' "$(ja z oeffentlich) $(wert ARASUL_ZUGANG) $(cat "$A/proxy")"
 printf 'ARASUL_ZUGANG=oeffentlich\nARASUL_BIND_ADRESSE=\n' > "$B/.env"; echo 29.1.4 > "$A/docker-fassung"; zugang_auffrischen "$B/.env" >/dev/null
 gleich "oeffentlich seit vor 0.15.0: der Eingang kommt beim Update dazu" 'ipv6 ' "$(wert ARASUL_EINGANG) $(wert ARASUL_BIND_ADRESSE)"
 echo 2 > "$A/ohne_faktor"
