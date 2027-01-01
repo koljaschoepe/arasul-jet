@@ -1001,6 +1001,12 @@ Schritte ergeben haben, etwa wer wann freigegeben hat.
 Auf einem Gerät **mit** lokaler KI wird der Zugang nie benutzt, auch nicht, wenn
 die lokale KI ausfällt.
 
+**Warten beim Eintragen schon Vorgänge auf eine Freigabe?** Ein neuer Anbieter gilt
+für neue Vorgänge. Was mit der lokalen KI begonnen hat, geht nicht von selbst dorthin:
+Es rechnet am Gerät weiter, oder es hält nach der Freigabe an, wenn es dort keine KI
+mehr gibt. Dann steht am Lauf „Bitte neu einreichen". Dasselbe gilt, wenn Sie einen
+Anbieter an einem einzelnen Flow eintragen oder zu einem anderen wechseln.
+
 ### Firmenordner: Papierkorb und Adresse
 
 Was ein Mitarbeiter im Firmenordner löscht, liegt im **Papierkorb** des

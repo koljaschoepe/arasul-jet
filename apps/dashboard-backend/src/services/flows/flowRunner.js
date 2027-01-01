@@ -176,7 +176,7 @@ async function fortsetzen({ runId }, deps = {}) {
     `UPDATE flow_runs
         SET status = 'laeuft'
       WHERE id = $1 AND status = 'wartend' AND fortsetzung IS NOT NULL
-      RETURNING user_id, flow_name, app_id, stand, arguments, einreicher_id, fortsetzung`,
+      RETURNING user_id, flow_name, app_id, stand, arguments, einreicher_id, fortsetzung, ki_weg`,
     [id]
   );
   if (rows.length === 0) {
@@ -239,6 +239,7 @@ async function fortsetzen({ runId }, deps = {}) {
       fortsetzenAb: {
         schritt: fortsetzung.schritt,
         name: fortsetzung.name,
+        kiWeg: lauf.ki_weg ?? null,
         // Wartete der Lauf auf sein Ergebnis (M5), steht es im Pruefpunkt.
         ...(fortsetzung.ende ? { ende: true, ergebnis: fortsetzung.ergebnis } : {}),
       },

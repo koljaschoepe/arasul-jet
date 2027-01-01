@@ -99,6 +99,7 @@ function lauf({ rollenModell = 'gemma4:e4b', extern = null } = {}) {
   const ende = {};
   let naechste = 0;
   const store = {
+    merkeKiWeg: jest.fn(async () => {}),
     createRun: async () => ({ id: 7 }),
     startStep: async s => {
       const neu = { id: ++naechste, status: 'laeuft', ...s };

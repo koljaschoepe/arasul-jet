@@ -234,6 +234,10 @@ describe('Die Betriebsart der KI im Kontrakt (J68)', () => {
     // Daran erkennt das Kit, dass eine Freigabe auch ohne KI laeuft (J73).
     expect(ki.felder).toHaveProperty('flows_ohne_ki');
     expect(ki.regeln.join(' ')).toMatch(/`flows_ohne_ki`.*typ: subagent.*ausgabe\.format/);
+    // Was eine App nach einem Wechsel des Anbieters zu tun hat (J79).
+    expect(ki.regeln.join(' ')).toMatch(
+      /bleibt bei der KI, mit der er begonnen hat.*neu einreichen/
+    );
     // Den Stand setzt die Route ein; hier waere er im Fingerabdruck.
     expect(ki).not.toHaveProperty('stand');
     // Ein Kit, das bis 17 zaehlt, spielt an einer 18 nichts mehr ein.
@@ -483,7 +487,8 @@ describe('Der Fingerabdruck des Kontraktes', () => {
     // bei 17: ein Kit, das nur bis 17 zaehlt, spielte sonst nichts mehr ein.
     // J73 (31.12.2026): `ki.felder.flows_ohne_ki` und zwei Regeln dazu, additiv.
     // J77 (01.01.2027): dieselbe Regel sagt, dass auch bei `extern` nichts hinausgeht.
-    expect(abdruck).toBe('9c4dc45e52cc2f5677029ea39ec7b6fd71de6ada406fb26816f9a36bed3e57cd');
+    // J79 (01.01.2027): `ki.regeln` sagt, dass ein wartender Lauf bei seiner KI bleibt.
+    expect(abdruck).toBe('40bb982c1ddd697f7baddf9893380a4ead05cfe07dcdd54ad7a5d553c054ad48');
   });
 
   /**

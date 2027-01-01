@@ -28,6 +28,7 @@ function makeDeps(flowDef, { freigabe } = {}) {
     execute: jest.fn(freigabe || (async () => 'Freigabe erteilt.')),
   };
   const store = {
+    merkeKiWeg: jest.fn(async () => {}),
     createRun: jest.fn(async () => ({ id: 7 })),
     startStep: jest.fn(async () => ({ id: 99 })),
     finishStep: jest.fn(async () => ({})),

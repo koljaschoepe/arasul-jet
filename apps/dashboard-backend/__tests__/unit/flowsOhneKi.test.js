@@ -57,6 +57,7 @@ function starte(flow, lauf = {}, bisher = [], deps = {}) {
   const runLoop = jest.fn(async () => ({ result: 'Ein Satz vom Modell.', runden: 1 }));
   const resolveModel = jest.fn(async () => 'lokal-standard');
   const store = {
+    merkeKiWeg: jest.fn(async () => {}),
     createRun: jest.fn(async () => ({ id: 7 })),
     startStep: async s => {
       const neu = { id: schritte.length + 1, status: 'laeuft', ...s };
@@ -310,5 +311,157 @@ describe('mit lokaler KI', () => {
     });
     await expect(l.fertig).rejects.toThrow('Kein Modell verfügbar');
     expect(l.aufrufe).toEqual([]);
+  });
+});
+
+// --- Ein wartender Lauf bleibt bei seiner KI (J79) --------------------------
+// Die echte Schleife, gemessen an dem, was das Geraet abschickt.
+const axios = require('axios');
+const { runFlowLoop } = require('../../src/services/flows/toolLoop');
+
+describe('nach einer Freigabe', () => {
+  beforeEach(() => {
+    const message = { role: 'assistant', content: '{"text": "Fertig."}' };
+    axios.post.mockResolvedValue({ status: 200, data: { message, choices: [{ message }] } });
+  });
+
+  const GEMISCHT = {
+    schritte: [FREIGEBEN, SCHREIBEN],
+    rollen: [{ name: 'schreiber', prompt: 'x', ergebnis: { felder: ['text'] } }],
+  };
+  const BESTAETIGT = [
+    {
+      id: 1,
+      parent_step_id: null,
+      kind: 'werkzeug',
+      name: 'freigabe_anfordern',
+      status: 'fertig',
+      output: ERTEILT,
+    },
+  ];
+  const AM_FLOW = {
+    anbieter: 'Flow-Anbieter',
+    modell: 'flow-1',
+    basisUrl: 'https://flow.example/v1',
+    schluessel: null,
+  };
+  // So kommt der Flow aus `appFlows.lade`, wenn ein Anbieter an ihm steht.
+  const MIT_ANBIETER = { extern: AM_FLOW, modell: 'flow-1', modellHier: 'paket-modell' };
+
+  const weiter = (kiWeg, flow = {}) =>
+    starte(
+      { ...GEMISCHT, ...flow },
+      { existingRunId: 7, fortsetzenAb: { schritt: 0, name: 'freigeben', kiWeg } },
+      BESTAETIGT,
+      { runLoop: runFlowLoop }
+    );
+  // Ein Eintrag je Aufruf: der Server draussen oder `hier`, und das Modell.
+  const gefragt = () =>
+    axios.post.mock.calls.map(([url, leib]) => [
+      /example/.test(url) ? new URL(url).origin : 'hier',
+      leib.model,
+    ]);
+
+  it.each([
+    ['lokal', { ort: 'lokal', modell: 'qwen' }, /mit der KI an diesem Gerät begonnen/],
+    ['ohne KI', { ort: 'ohne' }, /nicht bei einem KI-Anbieter begonnen/],
+    ['vor dieser Fassung', null, /nicht bei einem KI-Anbieter begonnen/],
+    ['bei einem anderen', { ort: 'extern', server: 'https://alt.example' }, /anderen KI-Anbieter/],
+    ['extern ohne lesbaren Server', { ort: 'extern', server: null }, /anderen KI-Anbieter/],
+  ])('%s begonnen: er hält an, statt zum Anbieter zu gehen', async (_was, kiWeg, satz) => {
+    for (const [zugangDa, flow, name] of [
+      [ZUGANG, {}, 'Probe'],
+      [null, MIT_ANBIETER, 'Flow-Anbieter'],
+      [ZUGANG, MIT_ANBIETER, 'Flow-Anbieter'],
+    ]) {
+      zugang = zugangDa;
+      const l = weiter(kiWeg, flow);
+      const fehler = await l.fertig.catch(err => err);
+      expect(fehler.message).toMatch(satz);
+      expect(fehler.message).toContain(
+        `An „${name}“ geht er nicht von selbst. Bitte neu einreichen.`
+      );
+      expect(gefragt()).toEqual([]);
+      expect(l.schritte).toHaveLength(1);
+    }
+  });
+
+  it.each([
+    ['lokal', { ort: 'lokal', modell: 'qwen' }, 'qwen'],
+    ['vor dieser Fassung', null, 'paket-modell'],
+  ])('%s begonnen, lokale KI da: er rechnet hier weiter', async (_was, kiWeg, modell) => {
+    process.env.COMPOSE_PROFILES = 'lokale-ki';
+    zugang = ZUGANG;
+    const l = weiter(kiWeg, MIT_ANBIETER);
+    expect((await l.fertig).status).toBe('fertig');
+    expect(gefragt()).toEqual([
+      ['hier', modell],
+      ['hier', modell],
+    ]);
+  });
+
+  it('beim Zugang des Geräts begonnen: er geht dort weiter, auch mit neuem Modell', async () => {
+    zugang = { ...ZUGANG, modell_text: 'text-2' };
+    const l = weiter({ ort: 'extern', server: 'https://ki.example' });
+    expect((await l.fertig).status).toBe('fertig');
+    expect(gefragt()).toEqual([
+      ['https://ki.example', 'text-2'],
+      ['https://ki.example', 'text-2'],
+    ]);
+  });
+
+  it('und bleibt dort, wenn am Flow ein anderer Anbieter dazukommt', async () => {
+    zugang = ZUGANG;
+    const l = weiter({ ort: 'extern', server: 'https://ki.example' }, MIT_ANBIETER);
+    expect((await l.fertig).status).toBe('fertig');
+    expect(gefragt()).toEqual([
+      ['https://ki.example', 'text-1'],
+      ['https://ki.example', 'text-1'],
+    ]);
+  });
+
+  it('beim Anbieter des Flows begonnen: er geht dort weiter, mit und ohne lokale KI', async () => {
+    for (const profil of ['', 'lokale-ki']) {
+      process.env.COMPOSE_PROFILES = profil;
+      const l = weiter({ ort: 'extern', server: 'https://flow.example' }, MIT_ANBIETER);
+      expect((await l.fertig).status).toBe('fertig');
+      expect(gefragt().every(([server]) => server === 'https://flow.example')).toBe(true);
+      expect(gefragt().length).toBeGreaterThan(0);
+      axios.post.mockClear();
+    }
+  });
+
+  it('ist weder lokale KI noch Anbieter da, sagt er das', async () => {
+    await expect(weiter({ ort: 'lokal', modell: 'qwen' }).fertig).rejects.toThrow(
+      modellWeg.KEIN_MODELL
+    );
+  });
+
+  it.each([
+    ['am Gerät', 'lokale-ki', GEMISCHT, { ort: 'lokal', modell: 'lokal-standard' }],
+    ['beim Zugang', '', GEMISCHT, { ort: 'extern', server: 'https://ki.example' }],
+    [
+      'beim Anbieter des Flows',
+      'lokale-ki',
+      { ...GEMISCHT, ...MIT_ANBIETER },
+      { ort: 'extern', server: 'https://flow.example' },
+    ],
+    ['nirgends, ohne KI-Schritt', '', { schritte: [FREIGEBEN] }, { ort: 'ohne' }],
+  ])('der Start hält fest: %s, vor dem ersten Schritt', async (_was, profil, flow, soll) => {
+    process.env.COMPOSE_PROFILES = profil;
+    zugang = ZUGANG;
+    const l = starte(flow, {}, [], { runLoop: runFlowLoop });
+    l.store.merkeKiWeg.mockImplementation(async () => {
+      expect(l.schritte).toEqual([]);
+    });
+    expect((await l.fertig).status).toBe('fertig');
+    expect(l.store.merkeKiWeg.mock.calls).toEqual([[{ runId: 7, kiWeg: soll }]]);
+  });
+
+  it('die Wiederaufnahme schreibt es nicht um', async () => {
+    zugang = ZUGANG;
+    const l = weiter({ ort: 'extern', server: 'https://ki.example' });
+    await l.fertig;
+    expect(l.store.merkeKiWeg).not.toHaveBeenCalled();
   });
 });

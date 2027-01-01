@@ -440,7 +440,15 @@ async function lade({ appId, stand, name, mitZugang = false }) {
   }
   const { art } = artAngabe(definition, einstellung);
   if (zugang) {
-    return { ...definition, art, modell: zugang.modell, extern: zugang };
+    // `modellHier`: womit der Flow an diesem Geraet rechnete. Ein Lauf, der vor
+    // dem Anbieter begann, rechnet hier weiter (J79).
+    return {
+      ...definition,
+      art,
+      modell: zugang.modell,
+      modellHier: definition.modell ?? null,
+      extern: zugang,
+    };
   }
   return {
     ...definition,

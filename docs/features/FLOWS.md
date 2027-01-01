@@ -265,6 +265,23 @@ Schritts, bei mehreren je Schritt ein Absatz `<name>: <Ausgabe>`; ein `hinweis` 
 dem Namen `ohne_ki` sagt es am Lauf und in `hinweise`. Ein Lauf, der nur noch auf die
 Bestätigung seines Ergebnisses wartete, braucht zum Fortsetzen kein Modell.
 
+**Ein wartender Lauf bleibt bei der KI, mit der er begann (J79).** Beim Start hält
+der Lauf fest, wo er rechnet (`flow_runs.ki_weg`). Trägt ein Administrator einen
+Anbieter ein, während der Lauf auf eine Freigabe wartet, am Gerät oder am Flow, gilt
+das für neue Läufe (`modellWeg.waehleWeiter`):
+
+| Der Lauf begann                             | Nach der Freigabe                                                                      |
+| ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| am Gerät, und die lokale KI ist da          | rechnet am Gerät weiter, mit seinem Modell                                             |
+| am Gerät, und die lokale KI ist weg         | hält an: `fehler` mit „… geht er nicht von selbst. Bitte neu einreichen.“, kein Aufruf |
+| bei einem Anbieter, und der ist noch da     | rechnet dort weiter; erkannt wird er an Protokoll, Name und Port seiner Adresse        |
+| bei einem Anbieter, jetzt steht ein anderer | rechnet am Gerät, wenn es lokale KI hat, sonst hält er an                              |
+| vor 0.16.1, ohne Beleg für einen Anbieter   | wie am Gerät begonnen                                                                  |
+
+Ein Lauf ohne KI-Schritt und einer, der nur noch auf die Bestätigung seines
+Ergebnisses wartet, sind davon nicht berührt. Die App reicht den Vorgang neu ein; der
+neue Lauf rechnet dort, wo das Gerät jetzt rechnet.
+
 **Für das Kit:** `ki.stand.flows_ohne_ki` im Kontrakt (und `ki.flows_ohne_ki` in
 `GET /api/v1/external/models`) ist `true`. Fehlt das Feld, ist das Gerät älter als
 0.12.2 und bricht bei `betriebsart: ohne` jeden Lauf ab; nur dann holt eine App den
@@ -999,7 +1016,9 @@ dieselbe Zuordnung wie bei „Ab Fehler wiederholen"), der Freigabe-Schritt wird
 mit demselben Text geschlossen, den das Werkzeug im Prozess geliefert hätte.
 Lässt sich etwas nicht eindeutig zuordnen (die Flow-Datei wurde während des
 Wartens geändert, eine Ausgabe fehlt), endet der Lauf als `fehler` mit einem
-Satz, der das sagt — nie mit einem geratenen Schritt.
+Satz, der das sagt — nie mit einem geratenen Schritt. Wo der Lauf danach rechnet,
+steht seit seinem Start fest
+([Ohne lokale KI](#ohne-lokale-ki-und-wenn-eine-rolle-scheitert-j67)).
 
 **Grenzen, ehrlich benannt:**
 

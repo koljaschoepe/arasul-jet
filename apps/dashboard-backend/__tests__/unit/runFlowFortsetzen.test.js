@@ -65,6 +65,7 @@ const SCHRITTE_BIS_ZUR_FREIGABE = [
 function makeDeps({ steps = SCHRITTE_BIS_ZUR_FREIGABE, geladen = flow } = {}) {
   const tools = [];
   const store = {
+    merkeKiWeg: jest.fn(async () => {}),
     createRun: jest.fn(),
     startStep: jest.fn(async () => ({ id: 99 })),
     finishStep: jest.fn(async () => ({})),

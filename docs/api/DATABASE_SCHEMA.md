@@ -37,6 +37,8 @@
 > Am 01.01.2027 von Hand ergaenzt (Migration 224, J75): die Tabellen
 > `zweiter_faktor`, `zweiter_faktor_codes` und `anmelde_sperren`, dazu die Spalte
 > `firmenordner_nutzer.passwort_davor_moeglich`.
+> Am 01.01.2027 von Hand ergaenzt (Migration 225, J79): die Spalte
+> `flow_runs.ki_weg`.
 
 ## Übersicht
 
@@ -2285,6 +2287,7 @@ Ollama und keine Selbstheilung.
 | `ereignis`       | text                     | ✅       |                                         |
 | `titel`          | text                     | ✅       |                                         |
 | `ausgang`        | text                     | ✅       |                                         |
+| `ki_weg`         | jsonb                    | ✅       |                                         |
 | `created_at`     | timestamp with time zone | ⛔       | `now()`                                 |
 | `finished_at`    | timestamp with time zone | ✅       |                                         |
 
@@ -2306,6 +2309,13 @@ Ollama und keine Selbstheilung.
 > (`freigabeAnfragen.anfordern`). `NULL` = nicht fortsetzbar (Freigabe aus der
 > Werkzeug-Schleife, aus einer Rolle oder aus einer Wiederholung); ein solcher
 > Lauf endet beim Neustart wie jeder laufende als `fehler`.
+
+> `ki_weg` (Migration 225, J79): wo der Lauf rechnet, festgehalten beim Start
+> (`runStore.merkeKiWeg`): `{ort: "lokal", modell}`, `{ort: "extern", server}`
+> oder `{ort: "ohne"}`. Nach einer Freigabe geht er nur an den Anbieter, bei dem
+> er begann (`modellWeg.waehleWeiter`). `NULL` = nicht festgehalten (ein Lauf von
+> vor 225), dann an keinen; die Migration trägt den Anbieter bei wartenden Läufen
+> nach, wo er belegt ist.
 
 > `ausloeser` (Migrationen 203 und 204, M5): wodurch der Lauf entstand, mit
 > `CHECK` auf drei Werte. `hand`: ein Mensch oder die App stieß ihn an (jeder

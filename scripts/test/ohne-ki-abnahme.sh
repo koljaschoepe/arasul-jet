@@ -20,6 +20,8 @@
 #   9. derselbe Flow mit lokaler KI: mit Modell schreibt es den Satz zum Schluss,
 #      ohne Modell laeuft die Freigabe trotzdem (J77). Die lokale KI ist auch hier
 #      die Probe-App, sie spricht dafuer wie Ollama.
+#  10. ein Lauf, der auf seine Freigabe wartet, bleibt bei der KI, mit der er
+#      begann (J79): lokal, angehalten mit einem Satz, oder beim Anbieter
 #
 # ROT WIRD ER, wenn `llm-service` wieder irgendwo fest eingetragen ist: dann
 # entsteht sein Container (oder der Start scheitert an der NVIDIA-Laufzeit).
@@ -388,8 +390,8 @@ pruefe "der Schluessel steht in keinem Protokoll" "$([ "$(ja grep -q "$GEHEIM" "
 
 # --- 4c. Die Einstellung an einem Flow gilt vor dem Zugang ----------------------------
 abschnitt "4c. Ein Flow mit eigenem externen Modell"
-flow_modell() { # <Server> [Schluesselteil]
-  ruf PUT "/api/apps/$APP/flows/texte/modell" \
+flow_modell() { # <Server> [Schluesselteil] [Flow]
+  ruf PUT "/api/apps/$APP/flows/${3:-texte}/modell" \
     "{\"extern\":{\"anbieter\":\"Probe\",\"modell\":\"fest\",\"basis_url\":\"http://$1:8080/v1\"${2:-}}}"
 }
 flow_modell "arasul-app-$APP-live" ',"schluessel":"sk-probe-flow-1234"'
@@ -483,8 +485,58 @@ flow_laeuft flow=rollenmodell
 pruefe "ein Flow mit KI-Schritt scheitert dabei (Gegenprobe)" "$(ja [ "$STATUS" = fehler ])" "$STATUS"
 nach="$(zaehler)"
 pruefe "der eingetragene Anbieter wurde nie gefragt" "$([ -n "$vor" ] && [ "$vor" = "$nach" ] && echo ja || echo nein)" "$vor, danach $nach"
+
+# --- 10. Ein wartender Lauf bleibt bei seiner KI (J79) -----------------------------------------------
+abschnitt "10. Anbieter eingetragen, waehrend ein Lauf wartet"
+stelle modell=da
+wartet() { # <Beschriftung>: `gemischt` haelt an der Freigabe, sein KI-Schritt kommt danach
+  flow_startet flow=gemischt && lauf_wird wartend && ok=ja || ok=nein
+  pruefe "$1: der Lauf haelt an der Freigabe" "$ok" "$STATUS $(rumpf | feld fehler)"
+}
+geht_weiter() { # <Stand> <Beschriftung> <gefragt: ja|nein>: bestaetigen, und hat der Anbieter etwas gesehen?
+  local davor danach gefragt=nein
+  davor="$(zaehler)"
+  entscheidet "$TOK_ZWEITE"
+  pruefe "  die zweite Person bestaetigt" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE $(rumpf | head -c 200)"
+  lauf_wird "$1" && ok=ja || ok=nein
+  ERGEBNIS="$(rumpf | feld ergebnis | tr '\n' ' ')"; FEHLER_AM_LAUF="$(rumpf | feld fehler)"
+  pruefe "  $2" "$ok" "$STATUS $FEHLER_AM_LAUF"
+  danach="$(zaehler)"
+  [ "${danach:-0}" -gt "${davor:-0}" ] && gefragt=ja
+  pruefe "  der Anbieter wurde gefragt: $3" "$([ -n "$davor" ] && [ -n "$danach" ] && [ "$gefragt" = "$3" ] && echo ja || echo nein)" "$davor, danach $danach"
+}
+backend_wieder_da() { # <Beschriftung>
+  offen="$(gesund 300)" && ok=ja || ok=nein
+  pruefe "$1" "$ok" "$offen"
+  pruefe "  die App antwortet" "$(app_antwortet)" "HTTP $CODE"
+}
+
+wartet "lokal begonnen"
+flow_modell "arasul-app-$APP-live" ',"schluessel":"sk-probe-flow-1234"' gemischt
+pruefe "  danach steht am Flow ein Anbieter" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"
+docker compose restart dashboard-backend >/dev/null 2>&1
+backend_wieder_da "  das Backend ist nach dem Neustart gesund"
+geht_weiter fertig "der Lauf geht bis zum Ende" nein
+pruefe "  und die lokale KI hat ihn geschrieben" "$(ja grep -q '^Satz vom Modell: ' <<<"$ERGEBNIS")" "$ERGEBNIS"
+wartet "neu eingereicht (Gegenprobe)"
+geht_weiter fertig "der neue Lauf geht bis zum Ende" ja
+
+ruf PUT "/api/apps/$APP/flows/gemischt/modell" '{"modell":null}'
+pruefe "der Flow gilt wieder wie im Paket" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"
+wartet "lokal begonnen, danach keine lokale KI mehr"
 docker compose up -d --no-deps --no-build dashboard-backend 2>&1 | tail -3
-offen="$(gesund 300)" && ok=ja || ok=nein
-pruefe "zurueckgestellt, alle Dienste gesund" "$ok" "$offen"
+backend_wieder_da "  das Geraet rechnet jetzt beim Anbieter"
+geht_weiter fehler "der Lauf haelt an" nein
+pruefe "  mit einem Satz, der sagt, was zu tun ist" \
+  "$(ja grep -q 'mit der KI an diesem Gerät begonnen.*geht er nicht von selbst. Bitte neu einreichen' <<<"$FEHLER_AM_LAUF")" "$FEHLER_AM_LAUF"
+wartet "neu eingereicht (Gegenprobe)"
+docker compose restart dashboard-backend >/dev/null 2>&1
+backend_wieder_da "  beim Anbieter begonnen, das Backend startet neu"
+geht_weiter fertig "der Lauf geht dort bis zum Ende" ja
+
+anzahl="$(sql 'SELECT count(*) FROM recovery_actions')"
+pruefe "die Selbstheilung hat keinen der Neustarts fuer einen Ausfall gehalten" "$(ja [ "$anzahl" = 0 ])" "$anzahl"
+[ "$anzahl" = 0 ] || sql 'SELECT timestamp, action_type, service_name, reason FROM recovery_actions ORDER BY 1'
+pruefe "zurueckgestellt, alle Dienste gesund" "$(gesund 300 >/dev/null && echo ja || echo nein)"
 
 ende
