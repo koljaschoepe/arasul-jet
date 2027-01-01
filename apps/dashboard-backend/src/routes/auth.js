@@ -16,6 +16,7 @@ const {
   tokenLebensdauerMs,
 } = require('../utils/jwt');
 const { pruefeAnmeldung } = require('../services/auth/anmeldung');
+const { setzeCookie } = require('../services/auth/bekanntesGeraet');
 const { mussErstWechseln } = require('../services/auth/startpasswort');
 const { changeDashboardPassword } = require('../services/auth/passwordService');
 const firmenordner = require('../services/firmenordner/ordnerVerwaltung');
@@ -105,13 +106,7 @@ router.post(
 
     // Diesen Browser merken: er bekommt seinen eigenen Zaehler fuer Fehlversuche
     // (`services/auth/bekanntesGeraet.js`). Es meldet niemanden an.
-    res.cookie(cookie.name, cookie.wert, {
-      httpOnly: true,
-      secure: isSecure,
-      sameSite: isSecure ? 'strict' : 'lax',
-      maxAge: cookie.dauerMs,
-      path: cookie.pfad,
-    });
+    setzeCookie(res, cookie);
 
     res.json({
       success: true,

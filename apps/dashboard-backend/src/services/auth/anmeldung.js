@@ -23,7 +23,7 @@ const CODE_SAETZE = {
   gebremst: [
     'ZWEITER_FAKTOR_GEBREMST',
     'Für dieses Konto gab es zu viele falsche Codes. Nehmen Sie einen Wiederherstellungscode ' +
-      'oder einen Browser, in dem Sie schon angemeldet waren.',
+      'oder einen Browser, in dem Sie sich schon mit Code angemeldet haben.',
   ],
 };
 
@@ -45,7 +45,9 @@ async function pruefeAnmeldung({ username, password, einmalcode, ipAddress, user
   // bekommt beides und soll sich nicht merken muessen, was das Merkmal ist.
   const { rows } = await db.query(
     `SELECT id, username, password_hash, email, role, is_active, passwort_vom_admin, theme,
-            transparenz_reduziert, sprache, ${PROFIL_SPALTEN}
+            transparenz_reduziert, sprache, ${PROFIL_SPALTEN},
+            (SELECT z.aktiv_seit FROM public.zweiter_faktor z WHERE z.user_id = admin_users.id)
+              AS faktor_seit
        FROM admin_users WHERE username = $1 OR email = $1`,
     [username]
   );

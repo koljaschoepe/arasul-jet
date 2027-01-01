@@ -259,7 +259,7 @@ Fehlversuche zählen je Konto **und** Herkunft: fünf in 15 Minuten, dann 403
 `ACCOUNT_LOCKED` nur für diese Herkunft. Herkunft ist die Adresse (IPv6 je
 /64) oder ein Browser, in dem sich diese Person schon angemeldet hat; ihn
 erkennt das `httpOnly`-Cookie `arasul_geraet_<id>` (180 Tage, endet mit einem
-neuen Passwort, meldet niemanden an). Falsche Codes unbekannter Herkünfte
+neuen Passwort und mit dem Einschalten des zweiten Faktors, meldet niemanden an). Falsche Codes unbekannter Herkünfte
 zählen zusätzlich zusammen, zehn je Stunde und Konto, dann 401
 `ZWEITER_FAKTOR_GEBREMST`; ein bekannter Browser und ein
 Wiederherstellungscode gehen daran vorbei.

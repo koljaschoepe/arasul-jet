@@ -14,6 +14,7 @@ const { asyncHandler } = require('../middleware/errorHandler');
 const { validateBody } = require('../middleware/validate');
 const { EinrichtenBody, AktivierenBody, BestaetigenBody } = require('../schemas/zweiterFaktor');
 const zweiterFaktor = require('../services/auth/zweiterFaktor');
+const { setzeCookie } = require('../services/auth/bekanntesGeraet');
 const { bestaetigeMitProtokoll } = require('../services/auth/passwortBestaetigung');
 const firmenordner = require('../services/firmenordner/ordnerVerwaltung');
 const { logSecurityEvent } = require('../utils/auditLog');
@@ -77,11 +78,13 @@ router.post(
   bremse,
   validateBody(AktivierenBody),
   asyncHandler(async (req, res) => {
-    const codes = await zweiterFaktor.aktiviere({
+    const { codes, cookie } = await zweiterFaktor.aktiviere({
       userId: req.user.id,
       code: req.body.einmalcode,
       sitzung: req.tokenData.jti,
     });
+    // Dieser Browser hat eben einen Code gezeigt und bleibt deshalb bekannt.
+    setzeCookie(res, cookie);
     merke(req, 'zweiter_faktor_an');
     antworte(res, { codes });
   })

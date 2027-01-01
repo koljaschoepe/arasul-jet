@@ -8,8 +8,10 @@
  * auch nicht hinter derselben Adresse.
  *
  * Der Wert ist signiert und steht in keiner Tabelle: `<konto>.<kennung>.
- * <ablauf>.<passwortmarke>.<signatur>`. Die Marke haengt am Passwort-Hash; nach
- * einem Passwortwechsel ist jeder Browser wieder unbekannt.
+ * <ablauf>.<marke>.<signatur>`. Die Marke haengt am Passwort-Hash und am
+ * zweiten Faktor: nach einem Passwortwechsel und nach dem Einschalten ist jeder
+ * Browser wieder unbekannt, mit zweitem Faktor kennt das Geraet also nur
+ * Browser, die schon einen Code gezeigt haben.
  */
 
 const crypto = require('crypto');
@@ -28,7 +30,9 @@ function signiere(text) {
   return crypto.createHmac('sha256', schluessel).update(text).digest('hex').slice(0, 32);
 }
 
-const passwortmarke = hash => signiere(`passwort:${hash}`).slice(0, 16);
+/** `faktor_seit`: `zweiter_faktor.aktiv_seit`, leer ohne zweiten Faktor. */
+const markeVon = ({ password_hash: hash, faktor_seit: seit }) =>
+  signiere(`passwort:${hash}:${seit ? new Date(seit).toISOString() : ''}`).slice(0, 16);
 
 function zerlege(wert) {
   const teile = typeof wert === 'string' ? wert.split('.') : [];
@@ -45,41 +49,54 @@ function zerlege(wert) {
 }
 
 /** Die Kennung dieses Browsers fuer diesen Menschen, oder `null`. */
-function kennungFuer(cookies, { id, password_hash: hash }) {
-  const teile = zerlege(cookies?.[`${NAME}${id}`]);
-  return teile && teile.konto === String(id) && teile.marke === passwortmarke(hash)
+function kennungFuer(cookies, user) {
+  const teile = zerlege(cookies?.[`${NAME}${user.id}`]);
+  return teile && teile.konto === String(user.id) && teile.marke === markeVon(user)
     ? teile.kennung
     : null;
 }
 
 /**
- * Irgendeine gueltig signierte Kennung, ohne Datenbank: fuer die Drossel, die
- * vor der Anmeldung steht und den Menschen noch nicht kennt.
+ * Das Konto eines gueltig signierten Cookies, ohne Datenbank: fuer die Drossel,
+ * die vor der Anmeldung steht. Das Konto und nicht die Kennung, denn davon gibt
+ * jede Anmeldung eine neue, und jede waere ein eigener Zaehler.
  */
-function irgendeineKennung(cookies) {
+function kontoAusCookie(cookies) {
   for (const [name, wert] of Object.entries(cookies || {})) {
     const teile = name.startsWith(NAME) ? zerlege(wert) : null;
     if (teile) {
-      return teile.kennung;
+      return teile.konto;
     }
   }
   return null;
 }
 
 /** Name, Wert und Dauer des Cookies nach einer gelungenen Anmeldung. */
-function cookieFuer({ id, password_hash: hash }, kennung = null) {
+function cookieFuer(user, kennung = null) {
   const inhalt = [
-    id,
+    user.id,
     kennung || crypto.randomBytes(12).toString('hex'),
     Date.now() + DAUER_MS,
-    passwortmarke(hash),
+    markeVon(user),
   ].join('.');
   return {
-    name: `${NAME}${id}`,
+    name: `${NAME}${user.id}`,
     wert: `${inhalt}.${signiere(inhalt)}`,
     pfad: PFAD,
     dauerMs: DAUER_MS,
   };
 }
 
-module.exports = { kennungFuer, irgendeineKennung, cookieFuer };
+function setzeCookie(res, { name, wert, pfad, dauerMs }) {
+  const sicher =
+    process.env.NODE_ENV === 'production' || process.env.FORCE_SECURE_COOKIES === 'true';
+  res.cookie(name, wert, {
+    httpOnly: true,
+    secure: sicher,
+    sameSite: sicher ? 'strict' : 'lax',
+    maxAge: dauerMs,
+    path: pfad,
+  });
+}
+
+module.exports = { kennungFuer, kontoAusCookie, cookieFuer, setzeCookie };

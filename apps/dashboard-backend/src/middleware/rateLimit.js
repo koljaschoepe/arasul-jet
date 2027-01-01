@@ -5,7 +5,7 @@
 
 const rateLimit = require('express-rate-limit');
 const logger = require('../utils/logger');
-const { irgendeineKennung } = require('../services/auth/bekanntesGeraet');
+const { kontoAusCookie } = require('../services/auth/bekanntesGeraet');
 const { herkunftVonAdresse } = require('../services/auth/anmeldeSchutz');
 
 /**
@@ -70,9 +70,9 @@ function createLimiter(name, windowMs, max, errorMessage, extraOptions = {}) {
  * auffiele. Dreissig Fehlschlaege je Viertelstunde und IP sind dafuer eng --
  * es sind sechs gesperrte Konten in der Zeit, in der eines gesperrt bleibt.
  *
- * Ein Browser, in dem sich schon jemand angemeldet hat, zaehlt fuer sich
- * (`bekanntesGeraet.js`): das Raten eines anderen hinter derselben Adresse
- * trifft ihn nicht. Und die Rueckfrage nach dem Code des zweiten Faktors ist
+ * Browser, in denen sich schon jemand angemeldet hat, zaehlen je Adresse und
+ * Konto fuer sich (`bekanntesGeraet.js`): das Raten eines anderen hinter
+ * derselben Adresse trifft sie nicht. Und die Rueckfrage nach dem Code des zweiten Faktors ist
  * ein 401, aber kein Fehlversuch -- das Passwort war richtig.
  */
 const loginLimiter = createLimiter(
@@ -85,8 +85,9 @@ const loginLimiter = createLimiter(
     requestWasSuccessful: (req, res) =>
       res.statusCode < 400 || res.locals.fehlerCode === 'ZWEITER_FAKTOR_NOETIG',
     keyGenerator: req => {
-      const kennung = irgendeineKennung(req.cookies);
-      return kennung ? `browser:${kennung}` : herkunftVonAdresse(req.ip);
+      const konto = kontoAusCookie(req.cookies);
+      const herkunft = herkunftVonAdresse(req.ip);
+      return konto ? `${herkunft}|konto:${konto}` : herkunft;
     },
   }
 );

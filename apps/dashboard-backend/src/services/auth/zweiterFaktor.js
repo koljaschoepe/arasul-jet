@@ -24,6 +24,7 @@ const { encryptToken, decryptToken } = require('../../utils/tokenCrypto');
 const { blacklistAllUserTokens } = require('../../utils/jwt');
 const { ConflictError, ForbiddenError, NotFoundError } = require('../../utils/errors');
 const firmenordner = require('../firmenordner/ordnerVerwaltung');
+const bekanntesGeraet = require('./bekanntesGeraet');
 const schutz = require('./anmeldeSchutz');
 
 const AUSSTELLER = 'Arasul';
@@ -177,7 +178,8 @@ async function schreibeCodes(client, userId) {
 
 /**
  * Schritt zwei: der erste Code aus der App schaltet ein. Andere Sitzungen enden,
- * die eigene bleibt. Gibt die Wiederherstellungscodes zurueck, dieses eine Mal.
+ * die eigene bleibt, und nur dieser Browser bleibt bekannt (`cookie`). Gibt die
+ * Wiederherstellungscodes zurueck, dieses eine Mal.
  */
 async function aktiviere({ userId, code, sitzung }) {
   const zeile = await zeileVon(userId);
@@ -194,20 +196,25 @@ async function aktiviere({ userId, code, sitzung }) {
       'ZWEITER_FAKTOR_FALSCH'
     );
   }
-  const codes = await db.transaction(async client => {
-    const { rowCount } = await client.query(
-      `UPDATE public.zweiter_faktor SET aktiv_seit = NOW()
-        WHERE user_id = $1 AND aktiv_seit IS NULL`,
+  const { codes, cookie } = await db.transaction(async client => {
+    const { rows } = await client.query(
+      `UPDATE public.zweiter_faktor z SET aktiv_seit = NOW()
+         FROM public.admin_users u
+        WHERE z.user_id = $1 AND z.aktiv_seit IS NULL AND u.id = z.user_id
+        RETURNING u.id, u.password_hash, z.aktiv_seit AS faktor_seit`,
       [userId]
     );
-    if (rowCount === 0) {
+    if (rows.length === 0) {
       throw new ConflictError('Der zweite Faktor ist schon eingeschaltet.');
     }
-    return schreibeCodes(client, userId);
+    return {
+      codes: await schreibeCodes(client, userId),
+      cookie: bekanntesGeraet.cookieFuer(rows[0]),
+    };
   });
   await blacklistAllUserTokens(userId, { ausser: sitzung });
   await firmenordner.trennePasswort(userId);
-  return codes;
+  return { codes, cookie };
 }
 
 async function neueCodes(userId) {

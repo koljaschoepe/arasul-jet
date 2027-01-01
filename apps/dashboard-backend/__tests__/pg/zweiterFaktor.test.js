@@ -25,6 +25,7 @@ beschreibe('Zweiter Faktor und Anmeldeschutz gegen echtes Postgres', () => {
   let geheimnis;
   let codes;
   let browser; // das Cookie des bekannten Browsers
+  let alterBrowser; // dasselbe von vor dem Einschalten
 
   const anmelden = (rumpf, { ip = BUERO, cookie } = {}) => {
     const anfrage = request(app).post('/api/auth/login').set('X-Forwarded-For', ip);
@@ -175,6 +176,8 @@ beschreibe('Zweiter Faktor und Anmeldeschutz gegen echtes Postgres', () => {
     });
     expect(res.status).toBe(200);
     codes = res.body.data.codes;
+    alterBrowser = browser;
+    browser = geraeteCookie(res);
     expect(new Set(codes).size).toBe(10);
 
     expect((await mit(request(app).get('/api/auth/me'), andere)).status).toBe(401);
@@ -230,6 +233,13 @@ beschreibe('Zweiter Faktor und Anmeldeschutz gegen echtes Postgres', () => {
       expect((await rate(i)).body.error.code).toBe('ZWEITER_FAKTOR_FALSCH');
     }
     expect((await rate(11)).body.error.code).toBe('ZWEITER_FAKTOR_GEBREMST');
+
+    // Ein Cookie von vor dem Einschalten hat nie einen Code gezeigt.
+    const alt = await anmelden(
+      { username: 'chefin', password: PASSWORT, einmalcode: await frischerCode() },
+      { cookie: alterBrowser }
+    );
+    expect(alt.body.error.code).toBe('ZWEITER_FAKTOR_GEBREMST');
 
     const bekannt = await anmelden(
       { username: 'chefin', password: PASSWORT, einmalcode: await frischerCode() },

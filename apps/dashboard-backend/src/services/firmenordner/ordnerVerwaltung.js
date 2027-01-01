@@ -630,30 +630,33 @@ async function eigenesPasswortGrund(benutzerId) {
   return mussErstWechseln(rows[0]) ? 'startpasswort' : null;
 }
 
-/** Das Ergebnis eines Setzens festhalten; `offen` ist der Satz aus `mitDienst`. */
+/**
+ * Das Ergebnis eines Setzens festhalten; `offen` ist der Satz aus `mitDienst`.
+ * Ging es nicht, gilt im Dienst womoeglich noch das Passwort davor.
+ */
 async function merkePasswortstand(benutzerId, gespiegelt, offen) {
   await db.query(
     `UPDATE public.firmenordner_nutzer
-        SET passwort_gespiegelt = $2, abgleich_offen = $3, abgeglichen_am = NOW()
+        SET passwort_gespiegelt = $2, abgleich_offen = $3, passwort_davor_moeglich = $4,
+            abgeglichen_am = NOW()
       WHERE user_id = $1`,
-    [benutzerId, gespiegelt, offen]
+    [benutzerId, gespiegelt, offen, offen !== null]
   );
 }
 
 /**
  * Das Passwort der Anmeldung im Dienst durch eines ersetzen, das niemand kennt.
- * Ging es nicht, bleibt `passwort_gespiegelt` stehen, und `trenneUebrige` versucht es
- * beim naechsten Lauf wieder. App-Token verbundener Rechner gelten weiter.
+ * Ging es nicht, versucht `trenneUebrige` es beim naechsten Lauf wieder. App-Token verbundener Rechner gelten weiter.
  */
 async function trennePasswort(benutzerId) {
   const spiegel = dienst.istAn() ? await spiegelZeile(benutzerId) : null;
-  if (!spiegel?.passwort_gespiegelt) {
+  if (!spiegel?.passwort_gespiegelt && !spiegel?.passwort_davor_moeglich) {
     return;
   }
   const offen = await mitDienst(`Passwort von ${spiegel.dienst_name} trennen`, () =>
     dienst.setzePasswort(spiegel.dienst_id, platzhalterPasswort())
   );
-  await merkePasswortstand(benutzerId, offen !== null, offen);
+  await merkePasswortstand(benutzerId, false, offen);
 }
 
 /**
@@ -669,7 +672,7 @@ async function trenneUebrige() {
     const { rows } = await db.query(
       `SELECT f.user_id FROM public.firmenordner_nutzer f
          JOIN public.admin_users u ON u.id = f.user_id
-        WHERE f.passwort_gespiegelt
+        WHERE (f.passwort_gespiegelt OR f.passwort_davor_moeglich)
           AND (u.passwort_vom_admin
                OR EXISTS (SELECT 1 FROM public.zweiter_faktor z
                            WHERE z.user_id = u.id AND z.aktiv_seit IS NOT NULL))

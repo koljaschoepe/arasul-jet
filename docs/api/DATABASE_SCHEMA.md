@@ -35,12 +35,13 @@
 > Am 22.11.2026 von Hand ergaenzt (Migration 218, J52 M7): der Index
 > `idx_rueckmeldungen_person_zeit` und die Sicht nach Recht.
 > Am 01.01.2027 von Hand ergaenzt (Migration 224, J75): die Tabellen
-> `zweiter_faktor`, `zweiter_faktor_codes` und `anmelde_sperren`.
+> `zweiter_faktor`, `zweiter_faktor_codes` und `anmelde_sperren`, dazu die Spalte
+> `firmenordner_nutzer.passwort_davor_moeglich`.
 
 ## Übersicht
 
 - Tabellen: **67**
-- Spalten gesamt: **817**
+- Spalten gesamt: **818**
 - Foreign Keys: **52**
 - Indexes: **311**
 
@@ -1562,15 +1563,16 @@ was gilt, steht hier.
 > Die Spiegelung eines Menschen aus `admin_users` in den Dateidienst
 > (Migration 183, J33 vom 22.09.2026). **Kein Passwort.**
 
-| Column                | Type                     | Nullable | Default |
-| --------------------- | ------------------------ | -------- | ------- |
-| `user_id`             | bigint                   | ⛔       |         |
-| `dienst_id`           | text                     | ⛔       |         |
-| `dienst_name`         | text                     | ⛔       |         |
-| `passwort_gespiegelt` | boolean                  | ⛔       | `false` |
-| `abgleich_offen`      | text                     | ✅       |         |
-| `angelegt_am`         | timestamp with time zone | ⛔       | `now()` |
-| `abgeglichen_am`      | timestamp with time zone | ✅       |         |
+| Column                    | Type                     | Nullable | Default |
+| ------------------------- | ------------------------ | -------- | ------- |
+| `user_id`                 | bigint                   | ⛔       |         |
+| `dienst_id`               | text                     | ⛔       |         |
+| `dienst_name`             | text                     | ⛔       |         |
+| `passwort_gespiegelt`     | boolean                  | ⛔       | `false` |
+| `abgleich_offen`          | text                     | ✅       |         |
+| `angelegt_am`             | timestamp with time zone | ⛔       | `now()` |
+| `abgeglichen_am`          | timestamp with time zone | ✅       |         |
+| `passwort_davor_moeglich` | boolean                  | ⛔       | `false` |
 
 **Primary key:** `user_id`
 **Unique:** `dienst_id`

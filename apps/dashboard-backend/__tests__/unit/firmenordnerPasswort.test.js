@@ -20,7 +20,7 @@ const MENSCH = { benutzerId: 1, username: 'mia', email: null, passwort: 'das-der
 
 /** Ein Mensch und seine Zeile im Spiegel; `stand` haelt fest, was geschrieben wird. */
 function geraet({ gespiegelt = true, faktor = false, vomAdmin = false } = {}) {
-  const stand = { gespiegelt, offen: null };
+  const stand = { gespiegelt, offen: null, davor: false };
   db.query.mockImplementation(async (sql, params) => {
     if (sql.includes('SELECT * FROM public.firmenordner_nutzer')) {
       return {
@@ -30,6 +30,7 @@ function geraet({ gespiegelt = true, faktor = false, vomAdmin = false } = {}) {
             dienst_id: 'u-1',
             dienst_name: 'mia',
             passwort_gespiegelt: stand.gespiegelt,
+            passwort_davor_moeglich: stand.davor,
           },
         ],
       };
@@ -38,10 +39,12 @@ function geraet({ gespiegelt = true, faktor = false, vomAdmin = false } = {}) {
       return { rows: [{ passwort_vom_admin: vomAdmin, zweiter_faktor: faktor }] };
     }
     if (sql.includes('SELECT f.user_id FROM public.firmenordner_nutzer')) {
-      return { rows: stand.gespiegelt && (faktor || vomAdmin) ? [{ user_id: 1 }] : [] };
+      return {
+        rows: (stand.gespiegelt || stand.davor) && (faktor || vomAdmin) ? [{ user_id: 1 }] : [],
+      };
     }
     if (sql.includes('SET passwort_gespiegelt')) {
-      [, stand.gespiegelt, stand.offen] = params;
+      [, stand.gespiegelt, stand.offen, stand.davor] = params;
     }
     return { rows: [], rowCount: 1 };
   });
@@ -109,16 +112,30 @@ test('stand der Dienst, holt der naechste Lauf es nach', async () => {
   const stand = geraet({ faktor: true });
   global.fetch.mockRejectedValue(new Error('ECONNREFUSED'));
   await verwaltung.trennePasswort(1);
-  expect(stand.gespiegelt).toBe(true);
+  expect(stand).toMatchObject({ gespiegelt: false, davor: true });
   expect(stand.offen).toMatch(/ging nicht/);
 
   global.fetch.mockResolvedValue({ ok: true, status: 204, text: async () => '' });
   await verwaltung.trenneUebrige();
-  expect(stand).toEqual({ gespiegelt: false, offen: null });
+  expect(stand).toEqual({ gespiegelt: false, offen: null, davor: false });
 
   const bis = global.fetch.mock.calls.length;
   await verwaltung.trenneUebrige();
   expect(global.fetch.mock.calls).toHaveLength(bis);
+});
+
+test('ein Passwortwechsel waehrend der Dienst steht laesst das alte nicht stehen', async () => {
+  const stand = geraet({ vomAdmin: true });
+  process.env.ARASUL_ZUGANG = 'oeffentlich';
+  global.fetch.mockRejectedValue(new Error('ECONNREFUSED'));
+  await verwaltung.spiegleNutzer(MENSCH);
+  expect(stand).toMatchObject({ gespiegelt: false, davor: true });
+
+  global.fetch.mockResolvedValue({ ok: true, status: 204, text: async () => '' });
+  const bis = global.fetch.mock.calls.length;
+  await verwaltung.trenneUebrige();
+  expect(global.fetch.mock.calls).toHaveLength(bis + 1);
+  expect(stand).toEqual({ gespiegelt: false, offen: null, davor: false });
 });
 
 test('der Lauf wirft nie', async () => {

@@ -34,7 +34,7 @@ export function anmeldeFehlerText(fehler: AnmeldeFehler, zeitUm = false): string
     case 'ZWEITER_FAKTOR_FALSCH':
       return 'Der Code stimmt nicht oder wurde schon benutzt. Nehmen Sie den nächsten aus der App.';
     case 'ZWEITER_FAKTOR_GEBREMST':
-      return 'Für dieses Konto gab es zu viele falsche Codes. Ein Wiederherstellungscode geht weiterhin, und jeder Browser, in dem Sie schon angemeldet waren.';
+      return 'Für dieses Konto gab es zu viele falsche Codes. Ein Wiederherstellungscode geht weiterhin, und jeder Browser, in dem Sie sich schon mit Code angemeldet haben.';
     case 'ACCOUNT_DISABLED':
       return 'Dieses Konto ist stillgelegt. Bitte den Administrator ansprechen.';
     case 'ORIGIN_NOT_ALLOWED':

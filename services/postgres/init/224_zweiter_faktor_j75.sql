@@ -14,9 +14,15 @@
 -- `login_attempts` und `locked_until` an `admin_users` bleiben stehen: eine
 -- aeltere Fassung, auf die ein Geraet zurueckgeht, rechnet noch mit ihnen.
 --
+-- `firmenordner_nutzer.passwort_davor_moeglich`: das letzte Setzen im Dienst
+-- ging nicht, dort gilt womoeglich noch das Passwort davor. Wird nachgeholt,
+-- wenn das Passwort der Anmeldung dort nicht gelten soll (`trenneUebrige`).
+-- Bestand: wer nicht gespiegelt ist und einen offenen Vermerk traegt.
+--
 -- Idempotent. Rueckweg:
 --   DROP TABLE IF EXISTS public.zweiter_faktor_codes, public.zweiter_faktor,
 --     public.anmelde_sperren;
+--   ALTER TABLE public.firmenordner_nutzer DROP COLUMN IF EXISTS passwort_davor_moeglich;
 
 CREATE TABLE IF NOT EXISTS public.zweiter_faktor (
   user_id          BIGINT       PRIMARY KEY REFERENCES public.admin_users(id) ON DELETE CASCADE,
@@ -42,6 +48,22 @@ CREATE TABLE IF NOT EXISTS public.anmelde_sperren (
 
 CREATE INDEX IF NOT EXISTS idx_anmelde_sperren_zuletzt ON public.anmelde_sperren(zuletzt);
 
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'firmenordner_nutzer'
+       AND column_name = 'passwort_davor_moeglich'
+  ) THEN
+    ALTER TABLE public.firmenordner_nutzer
+      ADD COLUMN passwort_davor_moeglich BOOLEAN NOT NULL DEFAULT false;
+    UPDATE public.firmenordner_nutzer SET passwort_davor_moeglich = true
+     WHERE NOT passwort_gespiegelt AND abgleich_offen IS NOT NULL;
+  END IF;
+END $$;
+
+COMMENT ON COLUMN public.firmenordner_nutzer.passwort_davor_moeglich IS
+  'Das letzte Setzen im Dienst ging nicht; dort gilt womoeglich noch das Passwort davor.';
 COMMENT ON TABLE public.zweiter_faktor IS
   'Der zweite Faktor je Mensch (J75). Aktiv erst, wenn aktiv_seit gesetzt ist.';
 COMMENT ON COLUMN public.zweiter_faktor.geheimnis IS

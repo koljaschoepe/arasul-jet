@@ -42,6 +42,15 @@ test('dreissig Fehlversuche sperren nur diese Adresse, den bekannten Browser nic
 
   const { name, wert } = bekanntesGeraet.cookieFuer({ id: 1, password_hash: 'x' }, null);
   expect(await status('/falsch', '203.0.113.1', `${name}=${wert}`)).toBe(401);
+  // Viele Cookies desselben Kontos geben zusammen nur EINEN weiteren Zaehler.
+  for (let i = 0; i < 29; i += 1) {
+    const neu = bekanntesGeraet.cookieFuer({ id: 1, password_hash: 'x' });
+    expect(await status('/falsch', '203.0.113.1', `${neu.name}=${neu.wert}`)).toBe(401);
+  }
+  const weiteres = bekanntesGeraet.cookieFuer({ id: 1, password_hash: 'x' });
+  expect(await status('/falsch', '203.0.113.1', `${weiteres.name}=${weiteres.wert}`)).toBe(429);
+  // Anderswo trifft das den Inhaber nicht.
+  expect(await status('/falsch', '203.0.113.4', `${name}=${wert}`)).toBe(401);
   // Ein ausgedachtes Cookie ist kein bekannter Browser.
   expect(await status('/falsch', '203.0.113.1', `${name}=ausgedacht`)).toBe(429);
 });

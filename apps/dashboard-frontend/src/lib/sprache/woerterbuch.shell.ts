@@ -1730,8 +1730,8 @@ export const WOERTER_SHELL: Record<string, string> = {
     'Six digits from your authenticator app. Phone not at hand? A recovery code works here too.',
   'Nach zu vielen Fehlversuchen ist dieses Konto von hier aus für 15 Minuten gesperrt. Danach geht es wieder; sofort hilft der Administrator.':
     'After too many failed attempts, this account is locked from here for 15 minutes. After that it works again; the administrator can help right away.',
-  'Für dieses Konto gab es zu viele falsche Codes. Ein Wiederherstellungscode geht weiterhin, und jeder Browser, in dem Sie schon angemeldet waren.':
-    'There were too many wrong codes for this account. A recovery code still works, and so does any browser in which you have signed in before.',
+  'Für dieses Konto gab es zu viele falsche Codes. Ein Wiederherstellungscode geht weiterhin, und jeder Browser, in dem Sie sich schon mit Code angemeldet haben.':
+    'There were too many wrong codes for this account. A recovery code still works, and so does any browser in which you have already signed in with a code.',
   'Der Code stimmt nicht oder wurde schon benutzt. Nehmen Sie den nächsten aus der App.':
     'The code is incorrect or has already been used. Use the next one from the app.',
   'Der Code stimmt nicht oder wurde schon benutzt.':
