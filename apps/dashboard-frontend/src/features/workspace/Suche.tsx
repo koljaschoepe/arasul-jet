@@ -7,7 +7,7 @@ import { istPalettenTaste, useWorkspaceStore, type Ansicht } from '@/stores/work
 import { useMeineApps, zuLeiste, ordneLeiste, useAppReihenfolge } from '@/features/apps/meineApps';
 import { bereicheFuer } from '@/features/settings/sections';
 import { useKiLage } from '@/features/settings/kizugang/useKiZugang';
-import { BEREICHE } from '@/features/einstellungen/bereiche';
+import { bereicheFuerPerson } from '@/features/einstellungen/bereiche';
 import { standFuerKlick } from './standFuerKlick';
 import { suchtext } from '@/lib/sprache/suchtext';
 import { gruppiereInhalte, useInhaltsSuche } from './inhaltsSuche';
@@ -109,7 +109,7 @@ export function Suche({ onLogout }: { onLogout: () => Promise<void> | void }) {
   const apps_ = eintraege.filter(e => trifft(e.name, e.id));
   const befehle = alleBefehle.filter(b => trifft(b.titel));
   const konto = [
-    ...BEREICHE.map(b => ({
+    ...bereicheFuerPerson(user?.role).map(b => ({
       id: `einstellungen-${b.id}`,
       titel: b.name,
       unter: 'Einstellungen',

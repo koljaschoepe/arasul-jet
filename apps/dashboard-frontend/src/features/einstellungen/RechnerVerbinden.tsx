@@ -14,6 +14,7 @@ import { Check, Copy } from '@marken/symbole';
 import { useState } from 'react';
 import { Button } from '@marken';
 import { useAuth } from '@/contexts/AuthContext';
+import { useZweiterFaktor } from './useZweiterFaktor';
 
 /** Der Befehl für diese Person an diesem Gerät. */
 function verbindenBefehl(adresse: string, person: string): string {
@@ -22,6 +23,7 @@ function verbindenBefehl(adresse: string, person: string): string {
 
 export function RechnerVerbinden() {
   const { user } = useAuth();
+  const { data: zweiterFaktor } = useZweiterFaktor();
   const [kopiert, setKopiert] = useState(false);
   const person =
     typeof user?.email === 'string' && user.email ? user.email : (user?.username ?? '');
@@ -44,6 +46,12 @@ export function RechnerVerbinden() {
         einen leeren Ordner, öffnen Sie dort ein Terminal und geben Sie diesen Befehl ein. Ihr
         Passwort fragt er selbst.
       </p>
+      {zweiterFaktor?.aktiv && (
+        <p className="text-foreground" data-testid="rechner-verbinden-zweiter-faktor">
+          Nach dem Code des zweiten Faktors fragt dieser Befehl noch nicht. Schalten Sie ihn zum
+          Verbinden kurz aus. Ist der Rechner verbunden, arbeitet er auch mit zweitem Faktor weiter.
+        </p>
+      )}
       {/* Der Befehl bricht nie mitten in der Adresse um, er rollt in sich;
           am Handy steht „Kopieren“ darunter. */}
       <div className="flex flex-wrap items-center gap-ui-3 rounded-md border border-border p-ui-3">

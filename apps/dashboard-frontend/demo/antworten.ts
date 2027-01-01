@@ -875,6 +875,8 @@ export function antworte(
       case '/api/freigabe-anfragen/eingereicht':
       case '/api/ausweise':
         return [ok([]), z];
+      case '/api/auth/zweiter-faktor':
+        return [ok({ aktiv: false, aktivSeit: null, codesUebrig: 0, firmenordner: true }), z];
       case '/api/terminal':
         return [ok({ an: false, entwickler: rechteVon(z).entwickler, linuxNutzer: null }), z];
       case '/api/profil':

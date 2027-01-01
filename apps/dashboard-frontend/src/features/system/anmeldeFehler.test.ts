@@ -31,6 +31,15 @@ describe('anmeldeFehlerText', () => {
     expect(text).toMatch(kontoOk);
   });
 
+  it('ein falscher Code ist kein falsches Passwort', () => {
+    const falsch = anmeldeFehlerText({ status: 401, code: 'ZWEITER_FAKTOR_FALSCH' });
+    expect(falsch).toMatch(/Code stimmt nicht/);
+    expect(falsch).not.toMatch(/Passwort/);
+    expect(anmeldeFehlerText({ status: 401, code: 'ZWEITER_FAKTOR_GEBREMST' })).toMatch(
+      /Wiederherstellungscode/
+    );
+  });
+
   it('eigene Zeitgrenze der Anmeldeseite', () => {
     expect(anmeldeFehlerText({ name: 'AbortError' }, true)).toMatch(/nicht rechtzeitig/);
   });

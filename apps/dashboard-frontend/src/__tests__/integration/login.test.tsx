@@ -252,6 +252,55 @@ describe('Login integration', () => {
     });
   });
 
+  describe('mit zweitem Faktor (J75)', () => {
+    const fehler = (code: string) => Object.assign(new Error(code), { status: 401, code });
+
+    async function bisZumCode() {
+      const user = userEvent.setup();
+      vi.mocked(mockApi.post).mockRejectedValueOnce(fehler('ZWEITER_FAKTOR_NOETIG'));
+      const gerendert = renderLogin();
+      await user.type(screen.getByLabelText(/benutzername/i), 'chefin');
+      await user.type(screen.getByLabelText(/passwort/i), 'secret');
+      await user.click(screen.getByRole('button', { name: /anmelden/i }));
+      const feld = await screen.findByLabelText('Code');
+      return { user, feld, ...gerendert };
+    }
+
+    it('fragt nach dem Code, ohne einen Fehler zu zeigen, und schickt alles zusammen', async () => {
+      const { user, feld, onLoginSuccess } = await bisZumCode();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(feld).toHaveFocus();
+      expect(feld).toHaveAttribute('autocomplete', 'one-time-code');
+
+      vi.mocked(mockApi.post).mockResolvedValueOnce({ token: 't', user: { id: 1 } });
+      await user.type(feld, ' 123456 ');
+      await user.click(screen.getByRole('button', { name: /anmelden/i }));
+      await waitFor(() => expect(onLoginSuccess).toHaveBeenCalled());
+      expect(mockApi.post).toHaveBeenLastCalledWith(
+        '/auth/login',
+        { username: 'chefin', password: 'secret', einmalcode: '123456' },
+        expect.anything()
+      );
+    });
+
+    it('bleibt nach einem falschen Code stehen und leert nur ihn', async () => {
+      const { user, feld } = await bisZumCode();
+      vi.mocked(mockApi.post).mockRejectedValueOnce(fehler('ZWEITER_FAKTOR_FALSCH'));
+      await user.type(feld, '000000');
+      await user.click(screen.getByRole('button', { name: /anmelden/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Code stimmt nicht/);
+      expect(screen.getByLabelText('Code')).toHaveValue('');
+    });
+
+    it('„Zurück" führt zu Name und Passwort', async () => {
+      const { user } = await bisZumCode();
+      await user.click(screen.getByRole('button', { name: 'Zurück' }));
+      expect(screen.queryByLabelText('Code')).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/benutzername/i)).toHaveValue('chefin');
+      expect(screen.getByLabelText(/passwort/i)).toHaveValue('');
+    });
+  });
+
   it('bricht eine hängende Anmeldung nach der Frist ab und sagt es', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
