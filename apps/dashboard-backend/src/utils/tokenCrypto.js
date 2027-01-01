@@ -11,8 +11,7 @@ const { InternalError } = require('./errors');
  * Derive a consistent encryption key from JWT_SECRET.
  * Throws if JWT_SECRET is not set (startup guard in jwt.js should prevent this).
  */
-function getEncryptionKey() {
-  const secret = process.env.JWT_SECRET;
+function getEncryptionKey(secret = process.env.JWT_SECRET) {
   if (!secret) {
     throw new InternalError('Dem Gerät fehlt der Schlüssel zum Verschlüsseln.', {
       code: 'SCHLUESSEL_FEHLT',
@@ -43,14 +42,15 @@ function encryptToken(token) {
 /**
  * Decrypt a token from database storage
  * @param {Buffer} encryptedBuffer - IV + AuthTag + Encrypted data
+ * @param {string} [secret] another device's secret (after a restore, J76)
  * @returns {string|null} Decrypted token or null
  */
-function decryptToken(encryptedBuffer) {
+function decryptToken(encryptedBuffer, secret) {
   if (!encryptedBuffer) {
     return null;
   }
 
-  const key = getEncryptionKey();
+  const key = getEncryptionKey(secret);
 
   const iv = encryptedBuffer.slice(0, 16);
   const authTag = encryptedBuffer.slice(16, 32);

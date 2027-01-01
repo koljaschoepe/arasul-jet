@@ -30,14 +30,11 @@ const path = require('path');
 
 const db = require('../../database');
 const logger = require('../../utils/logger');
-const { entflechter } = require('../../utils/dockerAusgabe');
-const {
-  ConflictError,
-  NotFoundError,
-  ServiceUnavailableError,
-  ValidationError,
-} = require('../../utils/errors');
+const { ConflictError, NotFoundError, ValidationError } = require('../../utils/errors');
 const dockerService = require('../core/docker');
+const { imContainer } = require('./sicherungsContainer');
+const ausserHaus = require('./ausserHaus');
+const { schluessleUm, unlesbareWerte } = require('./umschluesseln');
 const appStore = require('../app/appStore');
 const appDatenbank = require('../app/appDatenbank');
 const appContainer = require('../app/appContainer');
@@ -75,18 +72,6 @@ const EXTERN_ZUSTAND = process.env.EXTERN_ZUSTAND || '/arasul/extern-zustand/zus
 const TAGESORDNER = /^\d{8}$/;
 
 /**
- * Welcher Sicherungsdienst gemeint ist -- MIT dem Praefix des Stacks.
- *
- * Auf dem Orin laufen zwei Stacks: der Betrieb und der Pruefstand
- * (`compose/pruefstand.vars`, `CONTAINER_PREFIX=pruef-`). Containernamen sind
- * global und nicht je Projekt; ohne das Praefix wuerde das Backend des
- * PRUEFSTANDS den Sicherungsdienst des BETRIEBS ansprechen -- und die
- * Wiederherstellung, die eine Abnahme dort ausloest, traefe die Daten des
- * Kunden. Genau dafuer gibt es den Pruefstand nicht.
- */
-const CONTAINER = `${process.env.CONTAINER_PREFIX || ''}backup-service`;
-
-/**
  * Nur eines zur Zeit. Sichern und Wiederherstellen greifen auf dieselbe
  * Datenbank und dieselben Dateien zu; zwei Laeufe gleichzeitig wuerden sich
  * gegenseitig die Grundlage wegziehen. Ein Merker im Prozess reicht: es gibt
@@ -108,94 +93,6 @@ async function leseBericht(pfad) {
 
 function alterIn(stat) {
   return Math.round((Date.now() - stat.mtimeMs) / 36e5);
-}
-
-/**
- * Ein Skript im Sicherungs-Container laufen lassen.
- *
- * Ueber dockerode und den Proxy, nicht ueber ein `docker`-Programm: im
- * Backend-Image gibt es keines (`apk add git tzdata`), und ein Aufruf davon
- * scheitert mit ENOENT -- genau daran ist der Aktualisierungsweg jahrelang
- * still gescheitert.
- *
- * Die Ausgabe wird eingesammelt und gekuerzt zurueckgegeben: sie ist die
- * einzige Erklaerung, die ein Mensch bekommt, wenn etwas schiefgeht, und sie
- * gehoert deshalb in die Antwort und nicht nur ins Protokoll.
- *
- * `env` bekommt, was nicht in die Befehlszeile gehoert (der
- * Wiederherstellungscode, J37): Befehlszeilen stehen in der Prozessliste, die
- * Umgebung eines `exec` nicht.
- *
- * @param {string[]} befehl
- * @param {number} zeitlimitMs
- * @param {string[]} [env] Eintraege der Form `NAME=wert`
- */
-async function imContainer(befehl, zeitlimitMs, env = []) {
-  const docker = dockerService.docker;
-  const container = docker.getContainer(CONTAINER);
-
-  let laeuft = false;
-  try {
-    const info = await container.inspect();
-    laeuft = info.State?.Running === true;
-  } catch (fehler) {
-    if (fehler.statusCode === 404) {
-      throw new ServiceUnavailableError(
-        `Den Sicherungsdienst (${CONTAINER}) gibt es an diesem Gerät nicht. ` +
-          'Ohne ihn lässt sich weder sichern noch wiederherstellen.'
-      );
-    }
-    throw fehler;
-  }
-  if (!laeuft) {
-    throw new ServiceUnavailableError(
-      `Der Sicherungsdienst (${CONTAINER}) läuft nicht. ` + 'Erst starten, dann noch einmal.'
-    );
-  }
-
-  const exec = await container.exec({
-    Cmd: befehl,
-    ...(env.length > 0 ? { Env: env } : {}),
-    AttachStdout: true,
-    AttachStderr: true,
-    // Ausdruecklich ohne Terminal: mit einem schrieben Werkzeuge Farben und
-    // Fortschrittsbalken, und gelesen wird das in der Oberflaeche.
-    Tty: false,
-  });
-  const strom = await exec.start({ hijack: true, stdin: false });
-
-  // Der Strom traegt je Block acht Byte Vorspann (J35, 25.09.2026): sie
-  // werden entflochten, nicht gefiltert -- siehe `utils/dockerAusgabe.js`.
-  const ausgabeStrom = entflechter();
-  await new Promise((fertig, scheitern) => {
-    const uhr = setTimeout(() => {
-      // Befehl und Pfad nur im Log (J35).
-      logger.warn(`${befehl[0]} hat nach ${Math.round(zeitlimitMs / 1000)}s nicht geantwortet`);
-      scheitern(
-        new ServiceUnavailableError(
-          `Die Sicherung hat nach ${Math.round(zeitlimitMs / 60000).toLocaleString('de-DE')} ` +
-            'Minuten nicht geantwortet. Sehen Sie später unter „Sicherung“ nach, ob sie noch ' +
-            'fertig wurde.'
-        )
-      );
-    }, zeitlimitMs);
-    strom.on('data', stueck => ausgabeStrom.schreibe(stueck));
-    strom.on('end', () => {
-      clearTimeout(uhr);
-      fertig();
-    });
-    strom.on('error', fehler => {
-      clearTimeout(uhr);
-      scheitern(fehler);
-    });
-  });
-
-  const ergebnis = await exec.inspect();
-  const ausgabe = ausgabeStrom.text().trim();
-  return {
-    code: ergebnis.ExitCode ?? -1,
-    ausgabe: ausgabe.length > 4000 ? `…${ausgabe.slice(-4000)}` : ausgabe,
-  };
 }
 
 /**
@@ -534,15 +431,17 @@ function ausserhalbDazu(traeger, bericht, extern) {
  * Antwort leer -- und sagt das, statt zu schweigen.
  */
 async function status() {
-  const [bericht, extern, drill, wieder, traeger, schluesselStand, staende] = await Promise.all([
-    leseBericht(BERICHT),
-    leseBericht(EXTERN_BERICHT),
-    leseBericht(DRILL_BERICHT),
-    leseBericht(WIEDERHER_BERICHT),
-    datentraeger(),
-    schluessel(),
-    leseStaende(),
-  ]);
+  const [bericht, extern, drill, wieder, traeger, schluesselStand, staende, ziel] =
+    await Promise.all([
+      leseBericht(BERICHT),
+      leseBericht(EXTERN_BERICHT),
+      leseBericht(DRILL_BERICHT),
+      leseBericht(WIEDERHER_BERICHT),
+      datentraeger(),
+      schluessel(),
+      leseStaende(),
+      ausserHaus.zustand(),
+    ]);
 
   const veraltet = !bericht || bericht._alterStunden > 48;
 
@@ -617,6 +516,8 @@ async function status() {
           ziel: null,
           letzterVersuch: bericht?.extern_status ?? null,
         },
+    // Das Ziel ueber SFTP oder S3 (J76); `eingerichtet: false`, wenn keines da ist.
+    ziel,
     schluessel: schluesselStand,
     wiederherstellungstest: drill
       ? {
@@ -632,6 +533,11 @@ async function status() {
   };
 }
 
+const ORT = {
+  lokal: 'auf diesem Gerät',
+  extern: 'auf dem Datenträger',
+  ziel: 'am Ziel außer Haus',
+};
 const KEIN_DATENTRAEGER = 'Es ist kein Datenträger angesteckt.';
 
 /**
@@ -653,7 +559,8 @@ const nurText = liste => (Array.isArray(liste) ? liste.filter(x => typeof x === 
 
 /**
  * Die Staende einer Quelle, wie `backup.sh` sie hinterlegt: auf diesem Geraet
- * `staende.json`, auf dem Datentraeger `arasul-sicherung/MANIFEST.json`.
+ * `staende.json`, auf dem Datentraeger `arasul-sicherung/MANIFEST.json`, am
+ * Ziel ausser Haus `ziel_staende.json` (`ausserHaus.js`).
  * Aelteste zuerst, nur Eintraege mit Kennung und Zeit.
  */
 async function rohStaende(quelle) {
@@ -661,6 +568,8 @@ async function rohStaende(quelle) {
   if (quelle === 'extern') {
     const { neueste } = await leseManifeste();
     liste = neueste?.manifest?.staende;
+  } else if (quelle === 'ziel') {
+    liste = await ausserHaus.staende();
   } else {
     liste = (await leseStaende())?.staende;
   }
@@ -783,8 +692,11 @@ async function neuesterStand(quelle) {
   return (await rohStaende(quelle)).at(-1) ?? null;
 }
 
-/** `extern` geht nur mit eingehaengtem Datentraeger. */
+/** `extern` geht nur mit eingehaengtem Datentraeger, `ziel` nur mit eingerichtetem Ziel. */
 async function pruefeQuelle(quelle) {
+  if (quelle === 'ziel' && !(await ausserHaus.zustand()).eingerichtet) {
+    throw new ConflictError('Es ist kein Ziel außer Haus eingerichtet.');
+  }
   if (quelle === 'extern' && !(await istEingehaengt())) {
     throw new ConflictError(KEIN_DATENTRAEGER);
   }
@@ -797,6 +709,11 @@ function pruefeCode(code) {
       'Der Wiederherstellungscode besteht nur aus Buchstaben, Ziffern und Strichen.'
     );
   }
+}
+
+/** Woher das Skript liest; ohne Angabe aus dem Geraet. */
+function quellArgument(quelle) {
+  return quelle === 'lokal' ? [] : ['--quelle', quelle];
 }
 
 function codeEnv(code) {
@@ -906,9 +823,7 @@ async function stelleWiederHer({
     if (stand) {
       befehl.push('--stand', stand);
     }
-    if (quelle === 'extern') {
-      befehl.push('--quelle', 'extern');
-    }
+    befehl.push(...quellArgument(quelle));
     const { code, ausgabe } = await imContainer(
       befehl,
       60 * 60_000,
@@ -921,6 +836,18 @@ async function stelleWiederHer({
       return { erfolg: false, code, ausgabe, bericht, apps: [], vorher };
     }
 
+    await macheWerteLesbar({
+      stand: stand ?? (bericht?.stand || null),
+      quelle,
+      wiederherstellungscode,
+    });
+    if (quelle === 'ziel') {
+      // Zurueckgeholt: dieser Server fuehrt die Reihe am Ziel jetzt weiter.
+      await ausserHaus
+        .setzeFort()
+        .catch(fehler => logger.warn(`Ziel außer Haus: ${fehler.message}`));
+    }
+
     const apps = await baueAppsNeu(durch);
     const gescheitert = apps.filter(a => !a.erfolg);
     logger.info(
@@ -929,6 +856,44 @@ async function stelleWiederHer({
     return { erfolg: gescheitert.length === 0, code, ausgabe, bericht, apps, vorher };
   } finally {
     laeuftGerade = null;
+  }
+}
+
+/**
+ * Nach dem Zurueckholen auf einen ANDEREN Server (J76): einige Werte der
+ * Datenbank sind mit dem `jwt_secret` des alten verschluesselt (zweiter Faktor,
+ * Zugaenge zu Anbietern). Hier waeren sie unlesbar, und wer sich mit Code
+ * anmeldet, kaeme nicht herein. Das alte Geheimnis steht im Stand; es wird
+ * gelesen, benutzt und vergessen. Wirft nicht: die Daten SIND zurueck.
+ */
+async function macheWerteLesbar({ stand, quelle, wiederherstellungscode }) {
+  try {
+    if (!stand || (await unlesbareWerte()) === 0) {
+      return;
+    }
+    const { code, ausgabe } = await imContainer(
+      [
+        '/usr/local/bin/wiederherstellen.sh',
+        '--jwt-geheimnis',
+        '--stand',
+        stand,
+        ...quellArgument(quelle),
+      ],
+      10 * 60_000,
+      codeEnv(wiederherstellungscode),
+      { ungekuerzt: true }
+    );
+    const treffer = /^ERGEBNIS jwt=([A-Za-z0-9+/=]+)$/m.exec(ausgabe);
+    if (code !== 0 || !treffer) {
+      logger.warn('Verschlüsselte Werte aus dem Stand bleiben unlesbar: kein Geheimnis im Stand');
+      return;
+    }
+    const { umgeschluesselt, unlesbar } = await schluessleUm(
+      Buffer.from(treffer[1], 'base64').toString('utf8').trim()
+    );
+    logger.info(`Werte umgeschlüsselt: ${umgeschluesselt}, weiter unlesbar: ${unlesbar}`);
+  } catch (fehler) {
+    logger.warn(`Verschlüsselte Werte ließen sich nicht umschlüsseln: ${fehler.message}`);
   }
 }
 
@@ -1012,7 +977,7 @@ async function stelleAppWiederHer({
   // Tagesordner.
   const imStand = inhalt
     ? nurText(inhalt.app_datenbanken)
-    : quelle === 'extern'
+    : quelle !== 'lokal'
       ? null
       : ((await leseStaende())?.neuester?.app_datenbanken ?? null);
   const vorhanden = [];
@@ -1021,8 +986,9 @@ async function stelleAppWiederHer({
     let da;
     if (Array.isArray(imStand)) {
       da = imStand.includes(name);
-    } else if (quelle === 'extern') {
-      da = imManifest.has(s);
+    } else if (quelle !== 'lokal') {
+      // Am Ziel gibt es kein Verzeichnis daneben: ohne Inhalt des Stands nichts.
+      da = imManifest?.has(s) ?? false;
     } else {
       const zeiger = path.join(SICHERUNGS_ORDNER, 'postgres', 'apps', `${name}_latest.sql.gz`);
       // `stat` folgt dem Zeiger: ein Zeiger auf eine geloeschte Datei ist keine Sicherung.
@@ -1041,13 +1007,13 @@ async function stelleAppWiederHer({
   if (vorhanden.length === 0 && !(paket && paketImStand && inhalt)) {
     throw new NotFoundError(
       `Für die App ${appId}${stand ? ` (${stand})` : ''} liegt ${
-        quelle === 'extern' ? 'auf dem Datenträger' : 'auf diesem Gerät'
+        ORT[quelle]
       } ${gewaehlt && standId ? 'in diesem Stand ' : ''}keine Sicherung vor. ` +
         'Gesichert wird jede Nacht und mit „Jetzt sichern“ unter Verwaltung → System → Sicherung.'
     );
   }
 
-  const quellArg = quelle === 'extern' ? ['--quelle', 'extern'] : [];
+  const quellArg = quellArgument(quelle);
   const standArg = gewaehlt ? ['--stand', gewaehlt.id] : [];
   const env = codeEnv(wiederherstellungscode);
   const bericht = [];
@@ -1252,7 +1218,7 @@ async function stelleBereichWiederHer({
     );
   }
 
-  const quellArg = quelle === 'extern' ? ['--quelle', 'extern'] : [];
+  const quellArg = quellArgument(quelle);
   const bericht = [];
   laeuftGerade = 'wiederherstellung eines bereichs';
   try {
