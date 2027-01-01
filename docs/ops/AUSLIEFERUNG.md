@@ -193,8 +193,10 @@ laden, Digest prüfen, erst dann unter dem Namen ablegen, den Compose startet.
 **Was sich nicht laden lässt, baut es wie bisher**, je Dienst einzeln; nach zwei
 vergeblichen Versuchen hintereinander fragt es nicht weiter. Jedes geladene
 Image behält daneben den Namen seiner Fassung. Der Rückweg findet die Images der
-vorigen Fassung deshalb am Gerät und lädt nichts. Aufgeräumt wird beim
-Einspielen: die neue und die vorige Fassung bleiben.
+vorigen Fassung deshalb am Gerät und lädt nichts; was damals am Gerät gebaut
+wurde, trägt diesen Namen nicht und wird geladen oder gebaut. Nach jeder
+gelungenen Installation räumt der Bootstrap auf: diese und die vorige Fassung
+behalten ihre Images.
 
 **Gebaut wird weiterhin:**
 
@@ -202,7 +204,8 @@ Einspielen: die neue und die vorige Fassung bleiben.
 - die KI-Dienste `llm-service` und `embedding-service`, auf jedem Gerät;
 - das Terminal, wenn es jemand einschaltet;
 - in einem Git-Verzeichnis, dort kann der Quellstand ein anderer sein;
-- mit `ARASUL_SELBST_BAUEN=ja ./install.sh`, etwa nach einer Änderung an den Quellen.
+- mit `ARASUL_SELBST_BAUEN=ja ./install.sh`, etwa nach einer Änderung an den
+  Quellen. Die Wahl gilt für diesen Ordner, `nein` nimmt sie zurück.
 
 **Warum Dateien am Release und keine Registry:** sie liegen dort, wo das
 Artefakt liegt, kosten nichts und brauchen am Gerät keine Anmeldung. Die Adresse

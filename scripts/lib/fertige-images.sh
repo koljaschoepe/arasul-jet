@@ -25,6 +25,7 @@
 # =============================================================================
 
 FERTIGE_IMAGES_LISTE='arasul-images.txt'
+SELBST_BAUEN_VERMERK='.selbst-bauen'
 
 # Jeder Dienst mit `build:` und ohne Profil. `scripts/test/dienste.py` haelt die
 # Liste am Compose; Bootstrap und Release nehmen beide diese.
@@ -33,6 +34,8 @@ EIGENE_DIENSTE='metrics-collector dashboard-backend dashboard-frontend egress-pr
 # Ergebnis von `fertige_images_laden`, je durch Leerzeichen getrennt.
 IMAGES_GELADEN=''
 IMAGES_ZU_BAUEN=''
+# Die Fassung, deren Images bis dahin gestartet wurden; leer, wenn unbekannt.
+IMAGES_VORIGE=''
 
 _images_projekt() { printf '%s\n' "${COMPOSE_PROJECT_NAME:-arasul-platform}"; }
 
@@ -79,8 +82,15 @@ fertige_images_laden() { # <wurzel> <dienst>...
   art="$(images_architektur)"
 
   [ -f "$liste" ] || return 0
-  if [ "${ARASUL_SELBST_BAUEN:-}" = ja ]; then
-    log_info "Fertige Images: abgewaehlt (ARASUL_SELBST_BAUEN=ja)"
+  # Die Wahl gilt fuer diesen Ordner, bis jemand sie mit `nein` zuruecknimmt:
+  # sonst ersetzte das naechste `./arasul update` geaenderte Quellen still durch
+  # das Image des Release. Die naechste Fassung bringt einen neuen Ordner mit.
+  case "${ARASUL_SELBST_BAUEN:-}" in
+    ja) : > "${wurzel}/${SELBST_BAUEN_VERMERK}" ;;
+    nein) rm -f "${wurzel}/${SELBST_BAUEN_VERMERK}" ;;
+  esac
+  if [ -e "${wurzel}/${SELBST_BAUEN_VERMERK}" ]; then
+    log_info "Fertige Images: abgewaehlt (ARASUL_SELBST_BAUEN=ja), dieses Geraet baut selbst"
     return 0
   fi
   if [ -e "${wurzel}/.git" ]; then return 0; fi
@@ -93,6 +103,11 @@ fertige_images_laden() { # <wurzel> <dienst>...
   quelle="${ARASUL_IMAGES_QUELLE:-$(sed -n 's/^quelle //p' "$liste")}"
   case "$quelle" in /*) quelle="file://${quelle}" ;; esac
   quelle="${quelle%/}"
+
+  # Das Etikett setzt `images-bauen.sh`; ein am Geraet gebautes Image hat keines.
+  IMAGES_VORIGE="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' \
+    "$(_images_projekt)-dashboard-backend:latest" 2>/dev/null || true)"
+  if [ "$IMAGES_VORIGE" = "$fassung" ]; then IMAGES_VORIGE=''; fi
 
   # Auf der Platte von Arasul und nicht in /tmp: das ist oft klein und im
   # Arbeitsspeicher. Ein abgebrochener Lauf hat vielleicht etwas liegen lassen.
@@ -139,19 +154,28 @@ fertige_images_laden() { # <wurzel> <dienst>...
   return 0
 }
 
-# Images anderer Fassungen weg. Ohne das behielte ein Geraet die Images jeder
-# Fassung, die es je hatte: sie tragen einen Namen, `docker image prune` laesst
-# sie stehen. Ein Image, das ein Container braucht, gibt Docker nicht her.
-fertige_images_aufraeumen() { # <fassung, die bleibt>...
-  local name dienst marke
-  while read -r name; do
-    marke="${name##*:}"
-    for dienst in $EIGENE_DIENSTE; do
-      [ "${name%:*}" = "arasul-platform-${dienst}" ] || continue
-      case " latest rollback <none> $* " in
-        *" ${marke} "*) ;;
-        *) docker rmi "$name" >/dev/null 2>&1 || true ;;
+# Nach einer gelungenen Installation: diese Fassung und die, die davor lief,
+# behalten ihre Images, alle anderen verlieren sie. Ohne das behielte ein Geraet
+# die Images jeder Fassung, die es je hatte: sie tragen einen Namen, `docker image
+# prune` laesst sie stehen. Ist nicht klar, welche davor lief, bleibt alles.
+fertige_images_aufraeumen() { # <wurzel>
+  local fassung marke dienst
+  [ -f "$1/${FERTIGE_IMAGES_LISTE}" ] && [ -n "$IMAGES_VORIGE" ] || return 0
+  fassung="$(sed -n 's/^fassung //p' "$1/${FERTIGE_IMAGES_LISTE}")"
+  docker image inspect "arasul-platform-dashboard-backend:${IMAGES_VORIGE}" >/dev/null 2>&1 || return 0
+  for dienst in $EIGENE_DIENSTE; do
+    for marke in $(docker images --format '{{.Tag}}' "arasul-platform-${dienst}" 2>/dev/null || true); do
+      case "$marke" in latest|rollback|'<none>'|"$fassung"|"$IMAGES_VORIGE") ;;
+        *) docker rmi "arasul-platform-${dienst}:${marke}" >/dev/null 2>&1 || true ;;
       esac
     done
-  done <<<"$(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null || true)"
+  done
+}
+
+# Die Images einer Fassung, die sich nicht einspielen liess.
+fertige_images_entfernen() { # <fassung>
+  local dienst
+  for dienst in $EIGENE_DIENSTE; do
+    docker rmi "arasul-platform-${dienst}:$1" >/dev/null 2>&1 || true
+  done
 }

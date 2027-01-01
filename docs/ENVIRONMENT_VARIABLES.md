@@ -569,7 +569,7 @@ den einen Aufruf (`scripts/lib/fertige-images.sh`, J70).
 | Variable             | Default        | Description                                                                                                                                         |
 | -------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ARASUL_IMAGES_QUELLE | (das Artefakt) | Adresse oder Ordner, aus dem die fertigen Images kommen. Geht der Zeile `quelle` in `arasul-images.txt` vor; Prüfsumme und Digest gelten weiterhin. |
-| ARASUL_SELBST_BAUEN  | (leer)         | `ja`: nichts laden, alle Images hier bauen.                                                                                                         |
+| ARASUL_SELBST_BAUEN  | (leer)         | `ja`: nichts laden, alle Images hier bauen. Gilt für diesen Ordner, `nein` nimmt es zurück.                                                         |
 
 ### Das Gerät aktualisiert sich selbst (J39)
 

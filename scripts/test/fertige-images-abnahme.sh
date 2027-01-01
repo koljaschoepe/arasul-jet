@@ -178,6 +178,7 @@ pruefe "nur die Oberflaeche kommt vom Release, der Rest ist gebaut" \
 pruefe "alle Container gesund" "$(alle_gesund)"
 pruefe "die Images von 99.0.1 sind aufgeraeumt" \
   "$(ja [ -z "$(docker images --format '{{.Tag}}' | grep -x 99.0.1)" ])"
+pruefe "die von 99.0.0, der Fassung davor, liegen noch da" "$(ja docker image inspect arasul-platform-dashboard-backend:99.0.0)"
 
 abschnitt "Dauer und Platte"
 echo "| Schritt | Dauer | danach mehr belegt | hoechster Stand |"

@@ -33,10 +33,15 @@ uname() { echo "$RECHNER"; }
 docker() {
   echo "$*" >> "$T/docker"
   case "$1 ${2:-}" in
-    "image inspect") awk -v n="$5" '$1 == n { i = $2 } END { if (i) print i; exit !i }' "$T/images" ;;
+    "image inspect")
+      # Nach dem Etikett gefragt, nach der Id, oder nur, ob es das Image gibt.
+      case "$*" in
+        *image.version*) echo "$ETIKETT" ;;
+        *) awk -v n="${!#}" '$1 == n { i = $2 } END { if (i) print i; exit !i }' "$T/images" ;;
+      esac ;;
     "load -q") cat "$4" >> "$T/images" ;;
     "tag "*) local id; id="$(docker image inspect --format x "$2")" && echo "$3 $id" >> "$T/images" ;;
-    "images "*) cut -d' ' -f1 "$T/images" | sort -u ;;
+    "images "*) sed -n "s/^$4:\([^ ]*\) .*/\1/p" "$T/images" ;;
     "rmi "*) grep -v "^$2 " "$T/images" > "$T/neu"; mv "$T/neu" "$T/images" ;;
   esac
 }
@@ -45,7 +50,7 @@ latest() { docker image inspect --format x "arasul-platform-$1:latest" 2>/dev/nu
 neu() { # frisches Geraet mit drei Diensten, zu allen gibt es eine Datei
   rm -rf "$T/geraet" "$T/quelle"; mkdir -p "$T/geraet" "$T/quelle"
   : > "$T/images"; : > "$T/log"; : > "$T/docker"
-  RECHNER=x86_64
+  RECHNER=x86_64; ETIKETT=''
   unset ARASUL_SELBST_BAUEN ARASUL_IMAGES_QUELLE
   {
     echo "# Kommentar"; echo "fassung 1.0.0"
@@ -101,17 +106,31 @@ neu; mkdir "$T/geraet/.git"; laden
 gleich "ein Git-Verzeichnis baut selbst" "eins zwei drei|" "$IMAGES_ZU_BAUEN|$IMAGES_GELADEN"
 neu; ARASUL_SELBST_BAUEN=ja laden
 gleich "abgewaehlt: baut selbst" "eins zwei drei|" "$IMAGES_ZU_BAUEN|$IMAGES_GELADEN"
+laden
+gleich "und bleibt dabei, auch ohne den Schalter" "eins zwei drei|" "$IMAGES_ZU_BAUEN|$IMAGES_GELADEN"
+ARASUL_SELBST_BAUEN=nein laden
+gleich "bis jemand es zuruecknimmt" "|eins zwei drei" "$IMAGES_ZU_BAUEN|$IMAGES_GELADEN"
 neu; rm "$T/geraet/arasul-images.txt"; laden
 gleich "ein Artefakt ohne Liste baut selbst" "eins zwei drei|" "$IMAGES_ZU_BAUEN|$IMAGES_GELADEN"
 
-neu
-for name in dashboard-backend:0.9.0 dashboard-backend:1.0.0 dashboard-backend:1.1.0 dashboard-backend:latest \
-  dashboard-backend:rollback llm-service:0.9.0; do echo "arasul-platform-$name sha256:x" >> "$T/images"; done
-echo "arasul-app-kasse:0.9.0 sha256:x" >> "$T/images"
-fertige_images_aufraeumen 1.1.0 1.0.0
-gleich "aufraeumen: nur die aelteren Fassungen der eigenen Dienste" \
-  "arasul-app-kasse:0.9.0 arasul-platform-dashboard-backend:1.0.0 arasul-platform-dashboard-backend:1.1.0 arasul-platform-dashboard-backend:latest arasul-platform-dashboard-backend:rollback arasul-platform-llm-service:0.9.0" \
-  "$(docker images | LC_ALL=C sort | xargs)"
+backends() { sed -n 's/^arasul-platform-dashboard-backend:\([^ ]*\) .*/\1/p' "$T/images" | xargs; }
+vier_fassungen() {
+  neu; sed -i.bak 's/^fassung .*/fassung 1.1.0/' "$T/geraet/arasul-images.txt"
+  local name
+  for name in dashboard-backend:rollback dashboard-backend:0.9.0 dashboard-backend:1.0.0 dashboard-backend:1.0.1 \
+    dashboard-backend:1.1.0 dashboard-backend:latest llm-service:0.9.0; do echo "arasul-platform-$name sha256:x" >> "$T/images"; done
+  echo "arasul-app-kasse:0.9.0 sha256:x" >> "$T/images"
+}
+# 1.0.1 ist juenger, aber das Geraet ging danach auf 1.0.0 zurueck.
+vier_fassungen; ETIKETT=1.0.0; laden; fertige_images_aufraeumen "$T/geraet"
+gleich "aufraeumen: es bleiben diese Fassung und die, die davor lief" "rollback 1.0.0 1.1.0 latest" "$(backends)"
+gleich "Apps und lokale KI bleiben" "2" "$(grep -c ':0.9.0 ' "$T/images")"
+fertige_images_entfernen 1.1.0
+gleich "gescheitertes Update: nur seine Images gehen" "rollback 1.0.0 latest" "$(backends)"
+for ETIKETT in '' 1.1.0 0.5.0; do
+  wert="$ETIKETT"; vier_fassungen; ETIKETT="$wert"; laden; fertige_images_aufraeumen "$T/geraet"
+  gleich "unklar, was davor lief (\"$wert\"): alles bleibt" "rollback 0.9.0 1.0.0 1.0.1 1.1.0 latest" "$(backends)"
+done
 
 [ "$rot" -eq 0 ] && echo "   Fertige Images: bestanden" || echo "   Fertige Images: FEHLGESCHLAGEN"
 exit "$rot"

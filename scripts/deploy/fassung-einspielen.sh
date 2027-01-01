@@ -309,11 +309,9 @@ aufraeumen() {
 
   # Verwaiste Images: nur, was keinen Namen mehr traegt und von keinem Container
   # gebraucht wird. Zusammen mit dem Weg zurueck vertraeglich -- ein Image der
-  # vorigen Fassung hat seinen Namen. Davor fallen die Namen aller aelteren (J70).
-  if [ "${FASSUNG_NUR_VORBEREITEN:-}" != 1 ]; then
-    fertige_images_aufraeumen "$NACH" "$VON"
-    docker image prune -f >/dev/null 2>&1 || true
-  fi
+  # vorigen Fassung hat seinen Namen. Die der aelteren hat der Bootstrap schon
+  # weggeraeumt (`fertige_images_aufraeumen`, J70).
+  [ "${FASSUNG_NUR_VORBEREITEN:-}" = 1 ] || docker image prune -f >/dev/null 2>&1 || true
   sagen "Aufgeraeumt: ${entfernt} Fassungsordner, davon bleibt der letzte Vorgaenger (${behalten})."
 }
 
@@ -425,6 +423,9 @@ fi
 
 # Etwas ging schief: zurueck.
 status laeuft rueckweg "Etwas ist schiefgegangen, das Gerät geht auf ${VON} zurück"
+# VOR dem Rueckweg: dessen Aufraeumen hielte sie sonst fuer die Fassung davor und
+# naehme der wirklich vorigen ihre Images.
+[ "${FASSUNG_NUR_VORBEREITEN:-}" = 1 ] || fertige_images_entfernen "$NACH"
 if rueckweg "$ALT" "$NEU" && gesund_warten; then
   JETZT_ORDNER="$ALT"
   status zurueckgerollt fertig "Die Fassung ${NACH} ließ sich nicht einspielen. Das Gerät läuft wieder mit ${VON}."
@@ -432,7 +433,6 @@ if rueckweg "$ALT" "$NEU" && gesund_warten; then
   # frisch ausgepackt. Liegt der Zustand noch im alten Ordner, hat er ohnehin
   # nie ein Geraet getragen.
   if [ -f "${NEU}/${ABGEGEBEN}" ] || [ -f "${ALT}/.env" ]; then loeschen "$NEU"; fi
-  [ "${FASSUNG_NUR_VORBEREITEN:-}" = 1 ] || fertige_images_aufraeumen "$VON"
   exit 1
 fi
 status rueckweg_fehlgeschlagen rueckweg "Die Fassung ${NACH} ließ sich nicht einspielen, und auch der Weg zurück ist gescheitert. Protokoll: lauf.log"

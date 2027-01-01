@@ -1922,6 +1922,7 @@ cmd_bootstrap() {
 
     if [ "$rauchtest" -eq 0 ]; then
         erstinstallation_fertig "$SCRIPT_DIR"
+        fertige_images_aufraeumen "$SCRIPT_DIR"
         generate_error_report 0 "completed"
         return 0
     fi
