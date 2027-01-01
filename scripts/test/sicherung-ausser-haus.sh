@@ -54,12 +54,19 @@ SSHD="$(command -v sshd || echo /usr/sbin/sshd)"
 [ -x "$SSHD" ] || { echo "FEHLT: sshd"; exit 1; }
 if [ -n "${CI:-}" ] && [ -z "${VERSITYGW:-}" ]; then echo "FEHLT: VERSITYGW"; exit 1; fi
 
-# Am Mac fehlt flock; fuer die Probe genuegt eines, das immer gelingt.
+# Am Mac fehlt flock; dieses sperrt dieselbe Datei ueber denselben Deskriptor.
 TMP="$(mktemp -d)"
 TMP="$(cd "$TMP" && pwd -P)"
 mkdir -p "$TMP/bin"
 if ! command -v flock >/dev/null 2>&1; then
-  printf '#!/bin/sh\nexit 0\n' >"$TMP/bin/flock"
+  cat >"$TMP/bin/flock" <<'PERL'
+#!/usr/bin/perl
+use Fcntl ':flock';
+my $fd = pop @ARGV;
+my $ende = time + ($ARGV[0] eq '-w' ? $ARGV[1] : 0);
+open(my $f, ">&=", $fd) or exit 1;
+until (flock($f, LOCK_EX | LOCK_NB)) { exit 1 if time >= $ende; select(undef, undef, undef, 0.2); }
+PERL
   printf '#!/bin/sh\nexec "$@"\n' >"$TMP/bin/setsid"
   chmod +x "$TMP/bin/flock" "$TMP/bin/setsid"
 fi
@@ -312,6 +319,36 @@ for p in $sitzungen; do
 done
 haus uebertragen >/dev/null
 pruefe "die naechste Uebertragung holt es nach" "$(gleich "$(bericht .status)" ok)" "$(bericht .)"
+
+# Das Ziel wechselt, waehrend eine Uebertragung laeuft.
+head -c 30000000 /dev/urandom >"$APPS_BACKUP_DIR/demo/gross.bin"
+sichere "2026-09-15 05:00:00"
+cp "$BACKUP_DIR/ausser-haus/ziel.enc" "$TMP/ziel.alt"
+alt_bericht=$(cat "$BACKUP_DIR/ziel_bericht.json")
+haus anstossen >/dev/null
+for _ in $(seq 100); do
+  sitzungen=$(pgrep -P "$SSHD_PID" | tr '\n' ' ')
+  [ "$(bericht .status)" = laeuft ] && [ -n "$sitzungen" ] && break
+  sleep 0.05
+done
+for p in $sitzungen; do
+  # shellcheck disable=SC2046
+  kill -STOP "$p" $(pgrep -P "$p") 2>/dev/null
+done
+lauf=$(cat "$BACKUP_DIR/ausser-haus/.lauf")
+ARASUL_ZIEL="$(ziel_sftp "$Z/heim/anderswo" "$FP")" haus setzen >/dev/null
+pruefe "anderes Ziel: die laufende Uebertragung ist zu Ende" "$(if kill -0 "$lauf" 2>/dev/null; then echo nein; else echo ja; fi)"
+sleep 2
+pruefe "und der Bericht gehoert dem neuen" "$(gleich "$(bericht '.ziel.pfad + " " + .status + " " + (.letzte | tostring)')" "$Z/heim/anderswo neu null")" "$(bericht .)"
+haus uebertragen >/dev/null
+pruefe "das neue Ziel bekommt den Stand" "$(gleich "$(bericht '.status + " " + (.staende | tostring)')" "ok 1")" "$(bericht .)"
+for p in $sitzungen; do
+  # shellcheck disable=SC2046
+  kill -CONT "$p" $(pgrep -P "$p") 2>/dev/null
+done
+cp "$TMP/ziel.alt" "$BACKUP_DIR/ausser-haus/ziel.enc"
+printf '%s\n' "$alt_bericht" >"$BACKUP_DIR/ziel_bericht.json"
+haus uebertragen >/dev/null
 
 # Ein volles Ziel (tmpfs ueber sudo, also in der CI).
 if [ "$(uname)" = Linux ] && sudo -n true 2>/dev/null; then

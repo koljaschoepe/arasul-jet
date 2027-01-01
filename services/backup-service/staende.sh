@@ -231,7 +231,8 @@ stand_liste_mit_inhalt() { # repo schluesseldatei [vorige_liste_json]
         [ -n "$inhalt" ] || inhalt=$(stand_inhalt "$1" "$2" "$id") || inhalt=''
         paare+="$(jq -cn --arg id "$id" --argjson i "${inhalt:-null}" '{key: $id, value: $i}')"$'\n'
     done < <(jq -r '.[].id' <<<"$liste")
-    jq -c --argjson m "$(printf '%s' "$paare" | jq -sc 'from_entries')" 'map(. + {inhalt: $m[.id]})' <<<"$liste"
+    # Beides ueber stdin: viele Staende sind laenger, als ein Argument sein darf.
+    printf '%s\n%s' "$liste" "$paare" | jq -sc '(.[1:] | from_entries) as $m | .[0] | map(. + {inhalt: $m[.id]})'
 }
 
 # Aufraeumen nach forget. Umgepackt wird hoechstens die Haelfte dessen, was

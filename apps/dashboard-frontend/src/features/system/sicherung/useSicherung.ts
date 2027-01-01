@@ -363,12 +363,16 @@ export function useStaende(quelle: Quelle) {
   return useQuery({
     queryKey: [...STAENDE_KEY, quelle],
     queryFn: async () => {
-      const res = await api.get<{ data: Stand[] }>(`/backup/staende?quelle=${quelle}`, {
-        showError: false,
-      });
-      return res.data ?? [];
+      const res = await api.get<{ data: Stand[]; mit_code?: boolean }>(
+        `/backup/staende?quelle=${quelle}`,
+        { showError: false }
+      );
+      // Die Stände eines früheren Servers brauchen dessen Code, und der steht
+      // nach dem Neuladen nicht mehr da: dann liest man sie mit ihm neu.
+      return res.mit_code ? [] : (res.data ?? []);
     },
-    staleTime: 30_000,
+    // Am Ziel liest der Knopf; ein Nachladen von selbst nähme die Auswahl weg.
+    staleTime: quelle === 'ziel' ? Infinity : 30_000,
   });
 }
 
@@ -462,7 +466,10 @@ export function useGeraetZurueckholen() {
         const res = await api.post<{ data: GeraetZurueckErgebnis }>(
           '/backup/wiederherstellung',
           body,
-          { showError: false, signal: AbortSignal.timeout(60 * 60_000) }
+          {
+            showError: false,
+            signal: AbortSignal.timeout((basis.quelle === 'ziel' ? 24 : 1) * 60 * 60_000),
+          }
         );
         return res.data;
       } catch (fehler) {

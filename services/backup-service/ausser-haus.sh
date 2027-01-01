@@ -247,6 +247,12 @@ ziel_bereit() { # [schluesseldatei] [nicht-anlegen]
         aus=$(stand_restic "$ZIEL_REPO" "$schluessel" init --repository-version 2 2>&1 >/dev/null) || rc=$?
         # SFTP sagt zu vielem nur „Failure“. Beim Anlegen ist es der Ordner.
         [ "$rc" != 0 ] && [ "$(ziel_fehlerart "$aus")" = abgelehnt ] && aus='permission denied'
+        # Es steht schon eines da: dann war das erste Lesen gestoert, oder es
+        # gehoert zu einem anderen Schluessel. Das sagt erst ein zweites Lesen.
+        if [ "$rc" != 0 ] && grep -qi 'already exists\|already initialized' <<<"$aus"; then
+            rc=0
+            aus=$(stand_restic "$ZIEL_REPO" "$schluessel" cat config 2>&1 >/dev/null) || rc=$?
+        fi
     fi
     STAND_FRIST_S=""
     [ "$rc" = 0 ] && return 0
@@ -307,6 +313,27 @@ ziel_pruefen() {
     ziel_ergebnis "$(jq -cn --argjson n "$ZIEL_ANZAHL" --arg z "$ZIEL_NEUESTER" '{ok: true, staende: $n, neuester: (if $z == "" then null else $z end)}')"
 }
 
+# Die Sperre fuer alles, was das Ziel aendert. Laeuft gerade eine Uebertragung,
+# endet sie: sonst lueden Stunden weiter an ein Ziel, das niemand mehr will, und
+# ihr Ergebnis stuende danach im Bericht des neuen.
+ziel_prozesse() { # pid: er und alle darunter
+    local kind
+    echo "$1"
+    for kind in $(pgrep -P "$1"); do ziel_prozesse "$kind"; done
+}
+ziel_nimm_sperre() {
+    local lauf
+    mkdir -p "$ZIEL_ORDNER" && chmod 700 "$ZIEL_ORDNER" || return 1
+    exec 8>"$ZIEL_ORDNER/.sperre"
+    flock -n 8 && return 0
+    lauf=$(cat "$ZIEL_ORDNER/.lauf" 2>/dev/null)
+    if [[ "$lauf" =~ ^[0-9]+$ ]]; then
+        # shellcheck disable=SC2046
+        kill -TERM $(ziel_prozesse "$lauf") 2>/dev/null
+    fi
+    flock -w 30 8
+}
+
 ziel_setzen() {
     local lokal bekannt=true wartet=false
     ziel_probe || return 1
@@ -316,13 +343,18 @@ ziel_setzen() {
             '($l | map(.id)) as $ids | any($z[]; .original as $o | any($ids[]; . == $o))')
         [ "$bekannt" = true ] || wartet=true
     fi
-    ziel_speichere || { ziel_gescheitert fehler; return 1; }
-    rm -f "$ZIEL_STAENDE"
+    { ziel_nimm_sperre && ziel_speichere; } || { ziel_gescheitert fehler; return 1; }
+    # Was in den Staenden steht, liest die naechste Uebertragung: je Stand eine
+    # Abfrage, und hier wartet ein Mensch.
+    ziel_schreibe_staende "$ZIEL_LISTE"
     ziel_schreibe "$ZIEL_BERICHT" "$(jq -cn --argjson ziel "$(ziel_anzeige)" --argjson w "$wartet" --arg jetzt "$(date -Iseconds)" \
         '{ziel: $ziel, eingerichtet: $jetzt, wartet: $w, status: (if $w then "wartet" else "neu" end)}')"
-    [ "$ZIEL_ANZAHL" -gt 0 ] && ziel_merke_staende
     ziel_ergebnis "$(jq -cn --argjson n "$ZIEL_ANZAHL" --arg z "$ZIEL_NEUESTER" --argjson w "$wartet" \
         '{ok: true, staende: $n, neuester: (if $z == "" then null else $z end), wartet: $w}')"
+}
+
+ziel_schreibe_staende() { # liste, ueber stdin: fuer ein Argument kann sie zu lang sein
+    ziel_schreibe "$ZIEL_STAENDE" "$(jq -c --arg jetzt "$(date -Iseconds)" '{zeitpunkt: $jetzt, staende: map(del(.pfade))}' <<<"$1")"
 }
 
 # Die Staende am Ziel fuer die Oberflaeche. Was die vorige Liste wusste, bleibt.
@@ -332,10 +364,11 @@ ziel_merke_staende() {
     liste=$(stand_liste_mit_inhalt "$ZIEL_REPO" "$ZIEL_GERAETESCHLUESSEL" \
         "$(jq -c '.staende // []' "$ZIEL_STAENDE" 2>/dev/null || echo '[]')") || { STAND_FRIST_S=""; return 1; }
     STAND_FRIST_S=""
-    ziel_schreibe "$ZIEL_STAENDE" "$(jq -cn --arg jetzt "$(date -Iseconds)" --argjson l "$liste" '{zeitpunkt: $jetzt, staende: ($l | map(del(.pfade)))}')"
+    ziel_schreibe_staende "$liste"
 }
 
 ziel_entfernen() {
+    [ -f "$ZIEL_DATEI" ] && { ziel_nimm_sperre || ziel_log "[WARNING] die laufende Uebertragung endet nicht"; }
     rm -f "$ZIEL_DATEI" "$ZIEL_BERICHT" "$ZIEL_STAENDE"
     ziel_log "Ziel vergessen; was dort liegt, bleibt"
 }
@@ -386,6 +419,7 @@ ziel_uebertragen() {
         ziel_log "es laeuft schon eine Uebertragung"
         return 0
     fi
+    echo "$$" >"$ZIEL_ORDNER/.lauf"
     if [ "$(jq -r '.wartet // false' "$ZIEL_BERICHT" 2>/dev/null)" = true ]; then
         ziel_log "am Ziel liegen Staende, die dieses Geraet nicht kennt -- es wartet auf eine Entscheidung"
         return 0

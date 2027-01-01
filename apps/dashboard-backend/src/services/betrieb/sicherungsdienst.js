@@ -716,6 +716,11 @@ function quellArgument(quelle) {
   return quelle === 'lokal' ? [] : ['--quelle', quelle];
 }
 
+/** Vom Ziel ausser Haus kommt alles ueber die Leitung: das kann Stunden dauern. */
+function zurueckholenFrist(quelle) {
+  return (quelle === 'ziel' ? 24 : 1) * 60 * 60_000;
+}
+
 function codeEnv(code) {
   return code ? [`ARASUL_WIEDERHERSTELLUNGSCODE=${code}`] : [];
 }
@@ -824,23 +829,32 @@ async function stelleWiederHer({
       befehl.push('--stand', stand);
     }
     befehl.push(...quellArgument(quelle));
+    // Von einem anderen Ort: das Geheimnis schon jetzt holen. Faellt das Ziel
+    // spaeter aus, waere die Datenbank da und der zweite Faktor unlesbar.
+    const altesGeheimnis =
+      stand && quelle !== 'lokal'
+        ? await leseAltesGeheimnis({ stand, quelle, wiederherstellungscode })
+        : null;
     const { code, ausgabe } = await imContainer(
       befehl,
-      60 * 60_000,
+      zurueckholenFrist(quelle),
       codeEnv(wiederherstellungscode)
     );
     const bericht = await leseBericht(WIEDERHER_BERICHT);
+    // Auch nach einem Teilerfolg: kam die Datenbank zurueck und eine App nicht,
+    // muss die Anmeldung mit zweitem Faktor trotzdem gehen.
+    await macheWerteLesbar({
+      stand: stand ?? (bericht?.stand || null),
+      quelle,
+      wiederherstellungscode,
+      geheimnis: altesGeheimnis,
+    });
 
     if (code !== 0) {
       logger.error('Wiederherstellung fehlgeschlagen', { code, ausgabe });
       return { erfolg: false, code, ausgabe, bericht, apps: [], vorher };
     }
 
-    await macheWerteLesbar({
-      stand: stand ?? (bericht?.stand || null),
-      quelle,
-      wiederherstellungscode,
-    });
     if (quelle === 'ziel') {
       // Zurueckgeholt: dieser Server fuehrt die Reihe am Ziel jetzt weiter.
       await ausserHaus
@@ -866,11 +880,27 @@ async function stelleWiederHer({
  * anmeldet, kaeme nicht herein. Das alte Geheimnis steht im Stand; es wird
  * gelesen, benutzt und vergessen. Wirft nicht: die Daten SIND zurueck.
  */
-async function macheWerteLesbar({ stand, quelle, wiederherstellungscode }) {
+async function macheWerteLesbar({ stand, quelle, wiederherstellungscode, geheimnis }) {
   try {
     if (!stand || (await unlesbareWerte()) === 0) {
       return;
     }
+    const altes =
+      geheimnis ?? (await leseAltesGeheimnis({ stand, quelle, wiederherstellungscode }));
+    if (!altes) {
+      logger.error('Verschlüsselte Werte aus dem Stand bleiben unlesbar: kein Geheimnis im Stand');
+      return;
+    }
+    const { umgeschluesselt, unlesbar } = await schluessleUm(altes);
+    logger.info(`Werte umgeschlüsselt: ${umgeschluesselt}, weiter unlesbar: ${unlesbar}`);
+  } catch (fehler) {
+    logger.error(`Verschlüsselte Werte ließen sich nicht umschlüsseln: ${fehler.message}`);
+  }
+}
+
+/** Das `jwt_secret` aus einem Stand, oder `null`. Wirft nicht und loggt es nie. */
+async function leseAltesGeheimnis({ stand, quelle, wiederherstellungscode }) {
+  try {
     const { code, ausgabe } = await imContainer(
       [
         '/usr/local/bin/wiederherstellen.sh',
@@ -884,16 +914,12 @@ async function macheWerteLesbar({ stand, quelle, wiederherstellungscode }) {
       { ungekuerzt: true }
     );
     const treffer = /^ERGEBNIS jwt=([A-Za-z0-9+/=]+)$/m.exec(ausgabe);
-    if (code !== 0 || !treffer) {
-      logger.warn('Verschlüsselte Werte aus dem Stand bleiben unlesbar: kein Geheimnis im Stand');
-      return;
-    }
-    const { umgeschluesselt, unlesbar } = await schluessleUm(
-      Buffer.from(treffer[1], 'base64').toString('utf8').trim()
-    );
-    logger.info(`Werte umgeschlüsselt: ${umgeschluesselt}, weiter unlesbar: ${unlesbar}`);
+    return code === 0 && treffer
+      ? Buffer.from(treffer[1], 'base64').toString('utf8').trim() || null
+      : null;
   } catch (fehler) {
-    logger.warn(`Verschlüsselte Werte ließen sich nicht umschlüsseln: ${fehler.message}`);
+    logger.warn(`Das Geheimnis aus dem Stand ließ sich nicht lesen: ${fehler.message}`);
+    return null;
   }
 }
 
@@ -1246,7 +1272,7 @@ async function stelleBereichWiederHer({
         gewaehlt.id,
         ...quellArg,
       ],
-      60 * 60_000,
+      zurueckholenFrist(quelle),
       codeEnv(wiederherstellungscode)
     );
     const zeile = /^ERGEBNIS bereich=\S+ geschrieben=(\d+) entfernt=(\d+) ordner_neu=(\d+)/m.exec(

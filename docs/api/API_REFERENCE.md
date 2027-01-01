@@ -2410,7 +2410,8 @@ Passphrase). Für S3: `art: "s3"`, `endpunkt` (`https://…`), `bucket`, `region
   Gerät nicht kennt. Dann wird nichts übertragen, bis zurückgeholt ist oder
   `POST /ziel/uebertragen` mit `{ "fortsetzen": true }` kommt.
 - **`POST /ziel/staende`** (`{ "wiederherstellungscode": "…" }`, der Code ist
-  freiwillig) antwortet wie `GET /api/backup/staende`. Zurückgeholt wird mit
+  freiwillig) antwortet wie `GET /api/backup/staende`. Dort sagt `mit_code: true`
+  bei `quelle=ziel`, dass die Liste zuletzt mit einem Code gelesen wurde. Zurückgeholt wird mit
   `quelle: "ziel"` über die Endpunkte oben, bei einem anderen Server mit
   demselben Code.
 - **`POST /ziel/schluessel`** (`{ passwort }`) gibt `{ "code": "ABCD-…" }`, nach

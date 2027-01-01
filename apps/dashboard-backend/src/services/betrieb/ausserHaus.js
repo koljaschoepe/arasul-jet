@@ -68,6 +68,7 @@ const textZu = art =>
  * Nur im Speicher und ohne den Code: eine Auswahl, kein Zustand des Geraets.
  */
 let fruehere = [];
+let mitCode = false;
 
 async function leseJson(pfad) {
   try {
@@ -205,6 +206,7 @@ async function entferne() {
 }
 
 async function setzeFort() {
+  fruehere = [];
   await fuehreAus('fortsetzen');
 }
 
@@ -235,12 +237,17 @@ async function staende() {
   return Array.isArray(b?.staende) ? b.staende : [];
 }
 
+/** Ob `staende()` gerade die einer frueheren Installation nennt (nur mit deren Code zu holen). */
+const mitFruehererSicherung = () => mitCode && fruehere.length > 0;
+
 async function leseStaendeAmZiel(wiederherstellungscode) {
   const ergebnis = await rufeOderWirf('staende', {
     zeitlimitMs: 30 * 60_000,
     env: wiederherstellungscode ? [`ARASUL_WIEDERHERSTELLUNGSCODE=${wiederherstellungscode}`] : [],
   });
+  // Ohne Code sind es die eigenen; die nennt sonst die Datei des Skripts.
   fruehere = ergebnis.staende;
+  mitCode = Boolean(wiederherstellungscode);
   return fruehere;
 }
 
@@ -260,6 +267,7 @@ module.exports = {
   setzeFort,
   uebertrage,
   staende,
+  mitFruehererSicherung,
   leseStaendeAmZiel,
   zeigeSchluessel,
   bestaetigeSchluessel,

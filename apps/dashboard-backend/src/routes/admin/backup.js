@@ -171,6 +171,8 @@ router.get(
       data: staende,
       anzahl: staende.length,
       quelle: req.query.quelle,
+      // Zuletzt mit dem Code eines anderen Servers gelesen: ohne ihn nuetzen sie nichts.
+      ...(req.query.quelle === 'ziel' ? { mit_code: ausserHaus.mitFruehererSicherung() } : {}),
       timestamp: new Date().toISOString(),
     });
   })

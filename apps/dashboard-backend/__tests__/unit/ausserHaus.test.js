@@ -97,8 +97,7 @@ function container(antworten = {}) {
   });
 }
 const gerufen = () => mockExec.mock.calls.map(([o]) => o.Cmd.slice(1).join(' '));
-const bericht = b =>
-  fs.writeFileSync(path.join(ORDNER, 'ziel_bericht.json'), JSON.stringify(b));
+const bericht = b => fs.writeFileSync(path.join(ORDNER, 'ziel_bericht.json'), JSON.stringify(b));
 const vorStunden = h => new Date(Date.now() - h * 36e5).toISOString();
 const eingerichtet = (extra = {}) => ({
   ziel: { art: 'sftp', host: 'ablage.example.de', port: 22, benutzer: 'firma' },
@@ -241,9 +240,7 @@ describe('Die Routen', () => {
   test('unbekannte Stände am Ziel: übertragen nur mit Entscheidung', async () => {
     bericht(eingerichtet({ status: 'wartet', wartet: true }));
     expect((await request(app).post('/api/backup/ziel/uebertragen').send({})).status).toBe(409);
-    const res = await request(app)
-      .post('/api/backup/ziel/uebertragen')
-      .send({ fortsetzen: true });
+    const res = await request(app).post('/api/backup/ziel/uebertragen').send({ fortsetzen: true });
     expect(res.status).toBe(202);
     expect(gerufen()).toEqual(['fortsetzen', 'anstossen']);
   });
@@ -279,7 +276,49 @@ describe('Die Routen', () => {
       quelle: 'ziel',
       wiederherstellungscode: 'ABCD-EFGH',
     });
-    expect(gerufen()).toEqual([`--stand ${STAND} --quelle ziel`, 'fortsetzen']);
+    // Das Geheimnis des alten Servers zuerst: danach könnte das Ziel weg sein.
+    expect(gerufen()).toEqual([
+      `--jwt-geheimnis --stand ${STAND} --quelle ziel`,
+      `--stand ${STAND} --quelle ziel`,
+      'fortsetzen',
+    ]);
+  });
+
+  test('kommt eine App nicht zurück, geht der zweite Faktor trotzdem', async () => {
+    const { encryptToken, decryptToken } = require('../../src/utils/tokenCrypto');
+    const vorher = process.env.JWT_SECRET;
+    const altes = 'das-geheimnis-des-alten-servers-32-zeichen';
+    process.env.JWT_SECRET = altes;
+    const wert = encryptToken('TOTP');
+    process.env.JWT_SECRET = 'das-geheimnis-des-neuen-servers-32-zeichen';
+    bericht(eingerichtet({ status: 'wartet' }));
+    mockExec.mockImplementation(async ({ Cmd }) => ({
+      start: async () => {
+        const strom = new PassThrough();
+        const jwt = Cmd.includes('--jwt-geheimnis');
+        setImmediate(() =>
+          strom.end(jwt ? `ERGEBNIS jwt=${Buffer.from(altes).toString('base64')}\n` : 'teilweise')
+        );
+        return strom;
+      },
+      inspect: async () => ({ ExitCode: Cmd.includes('--jwt-geheimnis') ? 0 : 1 }),
+    }));
+    let neu = null;
+    db.query.mockImplementation(async (sql, werte) => {
+      if (/^\s*UPDATE/.test(sql)) {
+        neu = werte.find(w => Buffer.isBuffer(w) || typeof w === 'string');
+        return { rows: [], rowCount: 1 };
+      }
+      return { rows: /zweiter_faktor/.test(sql) ? [{ zeile: '(0,1)', wert }] : [], rowCount: 0 };
+    });
+    const ergebnis = await sicherungsdienst.stelleWiederHer({
+      stand: STAND,
+      quelle: 'ziel',
+      wiederherstellungscode: 'ABCD-EFGH',
+    });
+    expect(ergebnis.erfolg).toBe(false);
+    expect(decryptToken(neu)).toBe('TOTP');
+    process.env.JWT_SECRET = vorher;
   });
 
   test('ohne eingerichtetes Ziel gibt es diese Quelle nicht', async () => {

@@ -156,6 +156,8 @@ FIRMENORDNER_STATUS=uebersprungen
 VOR_ABZUG=""
 
 schreibe_bericht() {
+    # Wer nur liest, ueberschreibt nicht, was das Zurueckholen berichtet hat.
+    [ "$JWT_GEHEIMNIS" = true ] && return 0
     local status="$1" grund="$2" dauer="${3:-0}"
     cat > "$BERICHT" <<EOF
 {
