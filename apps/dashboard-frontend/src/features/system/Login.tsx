@@ -47,6 +47,8 @@ function Login({ onLoginSuccess, firmenname }: LoginProps) {
   const submitAbortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
   useEffect(() => {
+    // Im StrictMode laeuft der Effekt zweimal; ohne das bliebe der Wert `false`.
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       submitAbortRef.current?.abort();
