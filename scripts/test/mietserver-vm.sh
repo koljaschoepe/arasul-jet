@@ -305,10 +305,15 @@ pruefe "die Ersteinrichtung ist zu" "$(ja [ "$aus" = EINRICHTUNG_GESPERRT ])" "$
 aus="$(mit "https://$D/api/terminal" | jq -c '.data // .')"
 pruefe "das Terminal ist aus" "$(ja [ "$(jq -r '.an // .aktiv // false' <<<"$aus")" = false ])" "$aus"
 
+nummer() { openssl s_client -connect "$V4:443" -servername "$D" </dev/null 2>/dev/null | openssl x509 -noout -serial 2>/dev/null; }
+erstes="$(nummer)"
 als_kunde 'cd arasul && ./arasul domain aus'
-pruefe "domain aus: wieder ueberall das Geraet" "$(ja [ "$(zeigt 443 "$D")|$(wert ARASUL_DOMAIN)" = "$geraet|" ])"
+pruefe "  Arasul antwortet" "$(antwortet "$V4" 120)"
+aus="$(zeigt 443 "$D")|$(wert ARASUL_DOMAIN)"
+pruefe "domain aus: wieder ueberall das Geraet" "$(ja [ "$aus" = "$geraet|" ])" "$aus"
 als_kunde "cd arasul && ./arasul domain $D" >/dev/null 2>&1; rc=$?
 pruefe "domain wieder an" "$(ja [ "$rc $(wert ARASUL_DOMAIN)" = "0 $D" ])"
+pruefe "  mit demselben Zertifikat, ohne ein neues zu holen" "$(ja [ "$(nummer)" = "$erstes" ])" "$erstes"
 [ "$rot" -eq 0 ] || ende
 
 # --- 9. Zurueck ------------------------------------------------------------------------------------------
@@ -316,6 +321,8 @@ abschnitt "9. Zurueck auf privat"
 als_kunde 'cd arasul && ./arasul zugang privat'
 pruefe "die Domain ist damit aus" "$(ja [ -z "$(wert ARASUL_DOMAIN)" ])"
 nur_privat "zurueck auf privat"
+aus="$(openssl s_client -connect "$WG:443" -servername "$D" </dev/null 2>/dev/null | openssl x509 -noout -issuer)"
+pruefe "und ihr Zertifikat zeigt niemand mehr" "$(ja [ "$aus" = "$geraet" ])" "$aus"
 als_kunde 'cd arasul && sudo -n bash scripts/security/setup-firewall.sh --ssh-port 22 --privat '"$WG" | tail -25
 nur_privat "mit Firewall"
 ende

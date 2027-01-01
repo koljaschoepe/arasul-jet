@@ -146,7 +146,8 @@ Nur im Zugang `oeffentlich`, nur ausdrücklich:
 - **TLS-ALPN-01:** der Aussteller prüft den Namen über Port 443. Port 80 und
   eine E-Mail-Adresse braucht es nicht.
 - Konto und Zertifikat liegen in `/acme/acme.json` im Volume `arasul-acme` und
-  überstehen Updates. Traefik erneuert 30 Tage vor dem Ablauf; bleiben weniger
+  überstehen Updates. Wechselt die Domain oder geht sie aus, legt `./arasul`
+  die Datei unter ihrem Namen daneben: Traefik erneuerte sie sonst weiter. Traefik erneuert 30 Tage vor dem Ablauf; bleiben weniger
   als 14, meldet es die Selbstheilung (`check_domain_cert`).
 - Dasselbe Zertifikat gilt auf 8443 für den Firmenordner.
 

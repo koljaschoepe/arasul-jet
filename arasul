@@ -2102,6 +2102,7 @@ cmd_zugang() {
     # Ohne den Weg aus dem Internet laesst sich das Zertifikat nicht erneuern (J71).
     if [ "$wahl" != oeffentlich ] && [ -n "$(domain_name .env)" ]; then
         log_info "Die Domain $(domain_name .env) ist damit aus; es gilt das Zertifikat des Geraets."
+        domain_ablage "$(domain_name .env)" '' || log_warning "Das Zertifikat der Domain liegt noch in der Ablage (/acme)"
         _ki_env_schreiben .env ARASUL_DOMAIN '' || { log_error ".env ist nicht zu schreiben"; exit 1; }
         domain_dienste_nachziehen
     fi
@@ -2147,7 +2148,20 @@ domain_dienste_nachziehen() {
     done
 }
 
+# Traefik zeigt und erneuert jedes Zertifikat in acme.json, auch ohne Router
+# dazu. Wechselt der Name, kommt die Datei deshalb unter dem alten zur Seite. Wer
+# zurueckwechselt, findet sein Zertifikat wieder: der Aussteller gibt je Woche nur
+# wenige neue fuer denselben Namen. `run`, falls Traefik gerade steht.
+domain_ablage() { # <alter name|leer> <neuer name|leer>
+    [ "$1" != "$2" ] || return 0
+    # shellcheck disable=SC2016
+    local tausch='cd /acme && { [ ! -e acme.json ] || mv -f acme.json "$1.json"; } && { [ ! -e "$2.json" ] || mv -f "$2.json" acme.json; }'
+    docker compose exec -T reverse-proxy sh -c "$tausch" sh "${1:-ohne}" "${2:-ohne}" 2>/dev/null ||
+        docker compose run --rm -T --no-deps --entrypoint sh reverse-proxy -c "$tausch" sh "${1:-ohne}" "${2:-ohne}"
+}
+
 domain_setzen() { # <name|leer>
+    domain_ablage "$(domain_name .env)" "$1" || { log_error "Die Ablage der Zertifikate (/acme) ist nicht zu schreiben"; return 1; }
     _ki_env_schreiben .env ARASUL_DOMAIN "$1" || { log_error ".env ist nicht zu schreiben"; return 1; }
     zugang_anwenden immer
 }
