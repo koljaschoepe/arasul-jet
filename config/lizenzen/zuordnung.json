@@ -168,6 +168,10 @@
       "lizenz": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
     },
+    "deb-quelle:gcc-14": {
+      "lizenz": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
     "deb-quelle:glib2.0": {
       "lizenz": "LGPL-2.1-or-later",
       "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
@@ -384,6 +388,10 @@
       "lizenz": "BSD-3-Clause",
       "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
     },
+    "deb-quelle:openssl": {
+      "lizenz": "Apache-2.0",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
     "deb-quelle:pam": {
       "lizenz": "BSD-3-Clause",
       "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
@@ -425,6 +433,10 @@
       "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
     },
     "deb-quelle:python3.11": {
+      "lizenz": "PSF-2.0",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:python3.12": {
       "lizenz": "PSF-2.0",
       "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
     },
@@ -544,6 +556,34 @@
       "lizenz": "MIT",
       "beleg": "debian/copyright, im Abbild unter /usr/share/doc"
     },
+    "go-module:github.com/alibabacloud-go/alibabacloud-gateway-pop": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/alibabacloud-gateway-pop, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/darabonba-array": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/darabonba-array, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/darabonba-encode-util": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/darabonba-encode-util, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/darabonba-map": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/darabonba-map, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/darabonba-signature-util": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/darabonba-signature-util, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/darabonba-string": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/darabonba-string, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/endpoint-util": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/endpoint-util, LICENSE"
+    },
     "go-module:github.com/butonic/go-micro/v4": {
       "lizenz": "Apache-2.0",
       "beleg": "https://github.com/butonic/go-micro"
@@ -636,6 +676,10 @@
       "lizenz": "MIT",
       "beleg": "https://github.com/corydolphin/flask-cors"
     },
+    "python:importlib-metadata": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://pypi.org/project/importlib-metadata/"
+    },
     "python:jeepney": {
       "lizenz": "MIT",
       "beleg": "https://gitlab.com/takluyver/jeepney"
@@ -652,9 +696,17 @@
       "lizenz": "MIT",
       "beleg": "Testpaket in setuptools"
     },
+    "python:numpy": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "https://github.com/numpy/numpy, LICENSE.txt"
+    },
     "python:oauthlib": {
       "lizenz": "BSD-3-Clause",
       "beleg": "https://github.com/oauthlib/oauthlib"
+    },
+    "python:packaging": {
+      "lizenz": "Apache-2.0 OR BSD-2-Clause",
+      "beleg": "https://github.com/pypa/packaging, LICENSE"
     },
     "python:psycopg2-binary": {
       "lizenz": "LGPL-3.0-or-later",
@@ -688,9 +740,21 @@
       "lizenz": "Apache-2.0",
       "beleg": "https://github.com/huggingface/tokenizers"
     },
+    "python:torch2trt": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/NVIDIA-AI-IOT/torch2trt, LICENSE.md"
+    },
     "python:torchvision": {
       "lizenz": "BSD-3-Clause",
       "beleg": "https://github.com/pytorch/vision"
+    },
+    "python:typing-extensions": {
+      "lizenz": "PSF-2.0",
+      "beleg": "https://github.com/python/typing_extensions, LICENSE"
+    },
+    "python:zipp": {
+      "lizenz": "MIT",
+      "beleg": "https://pypi.org/project/zipp/"
     }
   },
   "muster": [
@@ -817,6 +881,7 @@
       "beleg": "packages/marken/browser/pdf-dateien/iccs/LICENSE"
     }
   ],
+  "nur_am_geraet": ["llm-service", "embedding-service"],
   "befunde": [
     {
       "name": "Weboberfläche von OpenCloud",

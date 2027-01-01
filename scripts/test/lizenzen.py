@@ -36,6 +36,7 @@ heben sie zwischen zwei Erhebungen.
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import pathlib
 import re
@@ -51,6 +52,9 @@ NPM = 'npm (Lockfile)'
 VERBOTEN = re.compile(
     r'AGPL|AFFERO|SSPL|Server.Side.Public|BUSL|Business.Source|Commons.?Clause|'
     r'Elastic|RSAL|Redis.Source|PolyForm|Confluent|CC-BY(-\w+)?-NC', re.IGNORECASE)
+
+# In Debians frei benannten Lizenzen: kein Name fuer eine freie.
+VERDAECHTIG = re.compile(r'propriet|non.?free|non.?commercial|evaluation|eula', re.IGNORECASE)
 
 ERLAUBT = set('''
 0BSD AFL-2.0 AFL-2.1 Apache-2.0 Artistic-1.0 Artistic-1.0-Perl Artistic-2.0 Artistic-dist BSD-1-Clause
@@ -121,10 +125,13 @@ class Zuordnung:
 def aus_syft(artefakt, zuordnung):
     """(Lizenz, Urteil) eines Pakets; die Lizenz ist '' , wenn keine feststeht."""
     typ, name = artefakt['type'], artefakt['name']
-    roh = [l.get('spdxExpression') or l['value'] for l in artefakt['licenses']]
-    roh = [GLEICH.get(l.lower(), l) for l in roh if not l.startswith('sha256:')]
+    roh = [n.get('spdxExpression') or n['value'] for n in artefakt['licenses']]
+    # `sha256:` steht fuer einen Lizenztext, den syft nicht erkennt. Bei Debian ist
+    # das die uebliche Prosa neben den Kurznamen, sonst fehlt damit eine Angabe.
+    text = any(n.startswith('sha256:') for n in roh)
+    roh = [GLEICH.get(n.lower(), n) for n in roh if not n.startswith('sha256:') and n.upper() != 'UNKNOWN']
     # Was das Paket selbst als AGPL oder SSPL nennt, hebt keine Zuordnung auf.
-    abgelehnt = [l for l in roh if VERBOTEN.search(l) and erlaubt(l)]
+    abgelehnt = [n for n in roh if VERBOTEN.search(n) and erlaubt(n)]
     if abgelehnt:
         return ', '.join(sorted(set(roh))), 'abgelehnt'
     eigene = zuordnung.lizenz(typ, name)
@@ -134,16 +141,28 @@ def aus_syft(artefakt, zuordnung):
         eigene = zuordnung.lizenz('deb-quelle', artefakt['metadata'].get('source') or name)
     if eigene:
         return eigene, erlaubt(eigene)
-    if not roh:
+    if not roh or (text and typ != 'deb'):
         return '', 'unbekannt'
     if typ == 'deb':
-        # Die Angaben je Datei aus debian/copyright. Debian und Ubuntu fuehren
-        # darin auch eigene Kurznamen; eine bekannte Lizenz muss dabei sein.
-        namen = sorted(set(roh), key=str.lower)
-        bekannt = [n for n in namen if erlaubt(n) is None]
-        return ', '.join(bekannt or namen), None if bekannt else 'unbekannt'
-    ausdruck = ' AND '.join(f'({l})' if ' OR ' in l and len(roh) > 1 else l for l in sorted(set(roh)))
+        # Die Angaben je Datei aus debian/copyright, auch die frei benannten.
+        aufzaehlung = ', '.join(sorted({n.replace(',', '') for n in roh}, key=str.lower))
+        return aufzaehlung, urteil_fuer(typ, aufzaehlung)
+    ausdruck = ' AND '.join(f'({n})' if ' OR ' in n and len(roh) > 1 else n for n in sorted(set(roh)))
     return ausdruck, erlaubt(ausdruck)
+
+
+def nimm_auf(ziel, typ, name, version, lizenz, urteil):
+    """Traegt ein Paket ein. Steht es in einer zweiten Fassung schon da, gelten beide."""
+    alt = ziel.get(name)
+    if alt:
+        version = ' / '.join(sorted({*alt[0].split(' / '), version}))
+        if typ == 'deb':
+            lizenz = ', '.join(sorted({*alt[1].split(', '), *lizenz.split(', ')} - {''}, key=str.lower))
+        elif lizenz != alt[1]:
+            teile = [[f'({n})'] if ' OR ' in n else n.split(' AND ') for n in (alt[1], lizenz) if n]
+            lizenz = ' AND '.join(sorted({t for teil in teile for t in teil}))
+        urteil = 'abgelehnt' if 'abgelehnt' in (urteil, alt[2]) else urteil or alt[2]
+    ziel[name] = [version, lizenz, urteil]
 
 
 def pakete(syft, zuordnung):
@@ -156,7 +175,7 @@ def pakete(syft, zuordnung):
         # `.postgresql-rundeps`: ein Merkposten von apk, kein Paket.
         if a['type'] == 'apk' and a['name'].startswith('.'):
             continue
-        aus.setdefault(a['type'], {})[a['name']] = [a['version'] or '', lizenz, urteil]
+        nimm_auf(aus.setdefault(a['type'], {}), a['type'], a['name'], a['version'] or '', lizenz, urteil)
     return aus
 
 
@@ -167,8 +186,9 @@ def lockfile(wurzel, zuordnung):
         if 'node_modules/' not in pfad or e.get('dev') or e.get('devOptional') or e.get('link'):
             continue
         name = e.get('name') or pfad.split('node_modules/')[-1]
-        lizenz = zuordnung.lizenz('npm', name) or GLEICH.get(str(e.get('license')).lower(), e.get('license') or '')
-        aus[name] = [e.get('version', ''), lizenz, erlaubt(lizenz)]
+        angabe = [{'value': str(e['license'])}] if e.get('license') else []
+        lizenz, urteil = aus_syft({'type': 'npm', 'name': name, 'licenses': angabe}, zuordnung)
+        nimm_auf(aus, 'npm', name, e.get('version', ''), lizenz, urteil)
     return aus
 
 
@@ -193,10 +213,15 @@ def pruefe_abbild(wurzel, name, syft_pfad):
     for typ, eintraege in sorted(gefunden.items()):
         bekannt = liste['pakete'].get(typ, {})
         for paket, (version, lizenz, urteil) in sorted(eintraege.items()):
-            # Ohne eigene Angabe gilt die erhobene aus der Liste (Go, Rust).
-            if urteil == 'unbekannt' and not lizenz and paket in bekannt:
-                lizenz = bekannt[paket][1]
-                urteil = erlaubt_deb(typ, lizenz)
+            # Go und Rust nennen im Programm keine Lizenz. In derselben Fassung gilt
+            # die erhobene, eine neue Fassung wird nachgeschlagen: genau dort
+            # wechselt eine Lizenz.
+            if urteil == 'unbekannt' and not lizenz and typ in DEPS_DEV:
+                if paket in bekannt and set(version.split(' / ')) <= set(bekannt[paket][0].split(' / ')):
+                    lizenz = bekannt[paket][1]
+                else:
+                    lizenz = alle_nachschlagen([(typ, paket, version)])[typ, paket, version]
+                urteil = erlaubt(lizenz)
             if urteil:
                 fehler.append(f'{typ} {paket} {version}: Lizenz {urteil} ({lizenz or "keine Angabe"})')
             elif paket not in bekannt:
@@ -206,12 +231,19 @@ def pruefe_abbild(wurzel, name, syft_pfad):
     return fehler
 
 
-def erlaubt_deb(typ, lizenz):
-    """Ein Debian-Eintrag der Liste ist eine Aufzaehlung, kein Ausdruck."""
+def urteil_fuer(typ, lizenz):
+    """Wie `erlaubt`, nur ist ein Debian-Eintrag eine Aufzaehlung und kein Ausdruck.
+
+    Debian und Ubuntu benennen Lizenzen je Paket auch selbst („BSD-3-clause-KTH“).
+    Solche Namen stehen in der Liste; eine bekannte Lizenz muss daneben stehen,
+    und keiner darf nach einer unfreien klingen.
+    """
     if typ != 'deb':
         return erlaubt(lizenz)
     urteile = [erlaubt(t) for t in lizenz.split(', ')]
-    return next((u for u in urteile if u), None)
+    if 'abgelehnt' in urteile:
+        return 'abgelehnt'
+    return None if None in urteile and not VERDAECHTIG.search(lizenz) else 'unbekannt'
 
 
 def dockerfile_basen(text):
@@ -239,6 +271,13 @@ def soll_abbilder(wurzel):
     return aus
 
 
+def bauplan(wurzel, quelle):
+    """Pruefsumme ueber Dockerfile und requirements.txt eines Abbilds, das die CI nicht baut."""
+    datei = wurzel / quelle
+    teile = [datei, datei.parent / 'requirements.txt']
+    return hashlib.sha256(b''.join(t.read_bytes() for t in teile if t.exists())).hexdigest()
+
+
 def pruefe_liste(wurzel):
     zuordnung = Zuordnung(lies(wurzel / ZUORDNUNG))
     liste = lies(wurzel / LISTE)
@@ -248,7 +287,7 @@ def pruefe_liste(wurzel):
     for name, abbild in abbilder.items():
         for typ, eintraege in abbild['pakete'].items():
             for paket, (version, lizenz) in eintraege.items():
-                urteil = erlaubt_deb(typ, lizenz)
+                urteil = urteil_fuer(typ, lizenz)
                 if urteil:
                     fehler.append(f'{name}: {typ} {paket} {version}: Lizenz {urteil} ({lizenz or "keine Angabe"})')
 
@@ -264,6 +303,12 @@ def pruefe_liste(wurzel):
     for schluessel, e in zuordnung.genau.items():
         if not e.get('beleg'):
             fehler.append(f'{ZUORDNUNG}: {schluessel} ohne Beleg')
+
+    for name in zuordnung.daten['nur_am_geraet']:
+        abbild = abbilder.get(name)
+        if abbild and abbild.get('stand') != bauplan(wurzel, abbild['quelle']):
+            fehler.append(f'{name}: Dockerfile oder requirements.txt geaendert, am Geraet neu erheben '
+                          '(die CI baut dieses Abbild nicht)')
 
     soll = soll_abbilder(wurzel)
     ist = {a['quelle']: a['basis'] for a in abbilder.values()}
@@ -304,9 +349,21 @@ def nachschlagen(modul):
     try:
         with urllib.request.urlopen(adresse, timeout=15) as antwort:
             return modul, ' AND '.join(
-                f'({l})' if ' OR ' in l else l for l in sorted(json.load(antwort).get('licenses', [])))
+                f'({n})' if ' OR ' in n else n for n in sorted(json.load(antwort).get('licenses', [])))
     except OSError:
         return modul, ''
+
+
+def alle_nachschlagen(module):
+    """Ein Name mit zwei Fassungen („1.0 / 2.0“) wird fuer beide gefragt."""
+    einzeln = sorted({(t, n, v) for t, n, vs in module for v in vs.split(' / ')})
+    with concurrent.futures.ThreadPoolExecutor(12) as becken:
+        geholt = dict(becken.map(nachschlagen, einzeln))
+    aus = {}
+    for t, n, vs in module:
+        teile = [geholt[t, n, v] for v in vs.split(' / ')]
+        aus[t, n, vs] = ' AND '.join(sorted({x for teil in teile for x in teil.split(' AND ')})) if all(teile) else ''
+    return aus
 
 
 def erhebe(wurzel, paare):
@@ -320,8 +377,7 @@ def erhebe(wurzel, paare):
 
     offen = {(typ, p, e[0]) for laeufe in neu.values() for lauf in laeufe for typ in DEPS_DEV
              for p, e in lauf.get(typ, {}).items() if e[2] == 'unbekannt' and not e[1]}
-    with concurrent.futures.ThreadPoolExecutor(12) as becken:
-        geholt = dict(becken.map(nachschlagen, sorted(offen)))
+    geholt = alle_nachschlagen(offen)
 
     for name, laeufe in neu.items():
         quelle = zuordnung.daten['abbilder'].get(name)
@@ -332,15 +388,19 @@ def erhebe(wurzel, paare):
         ganz = {}
         for lauf in laeufe:
             for typ, eintraege in lauf.items():
-                for paket, (version, lizenz, _) in eintraege.items():
-                    lizenz = lizenz or geholt.get((typ, paket, version), '')
-                    if erlaubt_deb(typ, lizenz):
+                for paket, (version, lizenz, urteil) in eintraege.items():
+                    if not lizenz and (typ, paket, version) in geholt:
+                        lizenz = geholt[typ, paket, version]
+                        urteil = erlaubt(lizenz)
+                    if urteil:
                         fehler.append(f'{name}: {typ} {paket} {version}: {lizenz or "keine Angabe"}')
-                    ganz.setdefault(typ, {})[paket] = [version, lizenz]
+                    nimm_auf(ganz.setdefault(typ, {}), typ, paket, version, lizenz, urteil)
         liste['abbilder'][name] = {
             'quelle': quelle, 'basis': soll[quelle],
-            'pakete': {t: dict(sorted(ganz[t].items())) for t in sorted(ganz)},
+            'pakete': {t: {p: e[:2] for p, e in sorted(ganz[t].items())} for t in sorted(ganz)},
         }
+        if name in zuordnung.daten['nur_am_geraet']:
+            liste['abbilder'][name]['stand'] = bauplan(wurzel, quelle)
     liste['abbilder'] = {n: a for n, a in sorted(liste['abbilder'].items()) if a['quelle'] in soll}
     liste['npm'] = {p: e[:2] for p, e in sorted(lockfile(wurzel, zuordnung).items())}
     pfad.write_text(json.dumps(liste, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
@@ -358,8 +418,8 @@ def lesbare_fassung(liste, hand):
         nach = {}
         for paket, (_, lizenz) in eintraege.items():
             nach.setdefault(lizenz, []).append(paket)
-        return [f"- **{l}** ({len(p)}): {', '.join(sorted(p, key=str.lower))}"
-                for l, p in sorted(nach.items(), key=lambda x: (-len(x[1]), x[0]))]
+        return [f"- **{n}** ({len(p)}): {', '.join(sorted(p, key=str.lower))}"
+                for n, p in sorted(nach.items(), key=lambda x: (-len(x[1]), x[0]))]
 
     z = ['# Drittlizenzen', '',
          '> Erzeugt von `scripts/test/lizenzen.py` aus `config/lizenzen/`. Nicht von Hand ändern.', '',

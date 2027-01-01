@@ -1590,17 +1590,74 @@ pruefe "Lizenzen: ein Abbild mit bekannten Paketen ist gruen" 0 \
   python3 "$LIZENZEN" --wurzel "$LI" --abbild document-indexer "$LI/abbild.json"
 for lizenz in 'AGPL-3.0-or-later' 'Dual Licensed - GNU AFFERO GPL 3.0 or Artifex Commercial License' 'SSPL-1.0' 'Hauslizenz' ''; do
   abbild_mit flask "$lizenz"
-  # Ohne eigene Angabe gilt die aus der Liste, also dafuer ein fremder Name.
-  [ -n "$lizenz" ] || abbild_mit fremdes-paket ''
   pruefe "Lizenzen: '${lizenz:-keine Angabe}' im Abbild ist rot" 1 \
     python3 "$LIZENZEN" --wurzel "$LI" --abbild document-indexer "$LI/abbild.json"
 done
+# Jede Angabe ist typ|name|version|lizenz. Zwei Fassungen desselben Pakets, die
+# zweite unter AGPL: keine darf die andere verdecken.
+abbild_aus() {
+  python3 - "$@" > "$LI/abbild.json" <<'BEISPIEL'
+import json, sys
+def paket(angabe):
+    typ, name, version, lizenz = angabe.split('|')
+    return {'type': typ, 'name': name, 'version': version, 'metadata': {},
+            'licenses': [{'value': lizenz, 'spdxExpression': ''}] if lizenz else []}
+print(json.dumps({'artifacts': [paket(a) for a in sys.argv[1:]]}))
+BEISPIEL
+}
+abbild_aus 'python|flask|1|AGPL-3.0-only' 'python|flask|2|MIT'
+pruefe "Lizenzen: AGPL in einer von zwei Fassungen ist rot" 1 \
+  python3 "$LIZENZEN" --wurzel "$LI" --abbild document-indexer "$LI/abbild.json"
+abbild_aus 'deb|curl|1|curl' 'deb|bash|1|GPL-3.0-or-later'
+pruefe "Lizenzen: Debian-Pakete mit bekannter Lizenz sind gruen" 0 \
+  python3 "$LIZENZEN" --wurzel "$LI" --abbild llm-service "$LI/abbild.json"
+python3 - "$LI/abbild.json" <<'BEISPIEL'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d['artifacts'][0]['licenses'].append({'value': 'Proprietary-Hersteller', 'spdxExpression': ''})
+json.dump(d, open(sys.argv[1], 'w'))
+BEISPIEL
+pruefe "Lizenzen: eine unfreie Datei in einem Debian-Paket ist rot" 1 \
+  python3 "$LIZENZEN" --wurzel "$LI" --abbild llm-service "$LI/abbild.json"
+# Ein Go-Programm nennt keine Lizenz. Ein Modul, das es nirgends gibt, darf sich
+# nicht auf den Eintrag einer anderen Fassung berufen.
+modul=$(python3 -c "
+import json, sys
+z = json.load(open(sys.argv[1] + '/config/lizenzen/zuordnung.json'))['pakete']
+m = json.load(open(sys.argv[1] + '/config/lizenzen/drittlizenzen.json'))['abbilder']['traefik']['pakete']['go-module']
+print(next(f'{n}|{v[0]}' for n, v in m.items() if 'go-module:' + n not in z and ' / ' not in v[0] and n != 'stdlib'))" "$LI")
+abbild_aus "go-module|$modul|"
+pruefe "Lizenzen: ein Go-Modul in der erhobenen Fassung ist gruen" 0 \
+  python3 "$LIZENZEN" --wurzel "$LI" --abbild traefik "$LI/abbild.json"
+abbild_aus "go-module|${modul%%|*}|v999.0.0|"
+pruefe "Lizenzen: ein Go-Modul in einer fremden Fassung ist rot" 1 \
+  python3 "$LIZENZEN" --wurzel "$LI" --abbild traefik "$LI/abbild.json"
+
 abbild_mit fremdes-paket MIT
 pruefe "Lizenzen: ein Paket, das in der Liste fehlt, ist rot" 1 \
   python3 "$LIZENZEN" --wurzel "$LI" --abbild document-indexer "$LI/abbild.json"
 echo '{"artifacts": []}' > "$LI/abbild.json"
 pruefe "Lizenzen: eine leere Erhebung ist rot" 1 \
   python3 "$LIZENZEN" --wurzel "$LI" --abbild document-indexer "$LI/abbild.json"
+cp "$LI/package-lock.json" "$LI/lock.sicher"
+python3 - "$LI" <<'BEISPIEL'
+import json, sys
+p = sys.argv[1] + '/package-lock.json'
+d = json.load(open(p))
+d['packages']['node_modules/express']['license'] = 'AGPL-3.0-only'
+json.dump(d, open(p, 'w'))
+z = sys.argv[1] + '/config/lizenzen/zuordnung.json'
+e = json.load(open(z))
+e['pakete']['npm:express'] = {'lizenz': 'MIT', 'beleg': 'Selbsttest'}
+json.dump(e, open(z, 'w'))
+BEISPIEL
+pruefe "Lizenzen: AGPL im Lockfile ist rot, auch mit Zuordnung" 1 python3 "$LIZENZEN" --wurzel "$LI"
+mv "$LI/lock.sicher" "$LI/package-lock.json"
+cp "$WURZEL/config/lizenzen/zuordnung.json" "$LI/config/lizenzen/zuordnung.json"
+echo 'RUN true' >> "$LI/services/llm-service/Dockerfile"
+pruefe "Lizenzen: ein geaendertes Jetson-Abbild ohne neue Erhebung ist rot" 1 python3 "$LIZENZEN" --wurzel "$LI"
+cp "$WURZEL/services/llm-service/Dockerfile" "$LI/services/llm-service/Dockerfile"
+pruefe "Lizenzen: wieder der alte Stand ist gruen" 0 python3 "$LIZENZEN" --wurzel "$LI"
 
 sed -i.alt 's#image: traefik:v2.11#image: minio/minio:latest#' "$LI/compose/compose.core.yaml"
 pruefe "Lizenzen: ein fremdes Abbild, das niemand erhoben hat, ist rot" 1 python3 "$LIZENZEN" --wurzel "$LI"

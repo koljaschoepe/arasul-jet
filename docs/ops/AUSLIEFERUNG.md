@@ -305,8 +305,9 @@ fehlt. Der Release-Lauf prüft die Abbilder ein zweites Mal, bevor er sie anhän
   oben in der Liste.
 
 Das Jetson-Abbild des Einbettungsdienstes (20 GB) und das des llm-service baut die
-CI nicht. Sie werden am Gerät erhoben, mit demselben Skript; ändert sich ihre
-Basis im Dockerfile, wird der Wächter rot, bis das geschehen ist.
+CI nicht. Sie werden am Gerät erhoben, mit demselben Skript; ändert sich ihr
+Dockerfile oder ihre `requirements.txt`, wird der Wächter rot, bis das geschehen
+ist.
 
 ## Die Fassung kommt aus dem Bau
 

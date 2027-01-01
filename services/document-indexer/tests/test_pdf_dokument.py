@@ -5,6 +5,8 @@ Die Erwartungen sind die Ergebnisse der vorigen Bibliothek an denselben Dateien.
 
 import base64
 import threading
+import time
+import tracemalloc
 import zlib
 
 import pytest
@@ -113,6 +115,39 @@ def test_reparatur_laesst_verschluesseltes_in_ruhe():
 def test_reparatur_einer_entpackbombe_endet():
     bombe = strom(zlib.compress(b'1 0 ' * 50_000_000, 9), b'/Type/ObjStm/N 1/First 4/Filter/FlateDecode')
     assert repariere(zusammensetzen([bombe])) is None
+
+
+def _buendel(inhalt, anzahl, erster):
+    return strom(zlib.compress(inhalt, 9), b'/Type/ObjStm/N %d/First %d/Filter/FlateDecode' % (anzahl, erster))
+
+
+@pytest.mark.parametrize('anzahl', [9_000, 5_000_000])
+def test_reparatur_mit_zurueckspringenden_orten_bleibt_schnell(anzahl):
+    # Jedes zweite Objekt reicht angeblich bis ans Ende von 20 MB.
+    kopf = b''.join(b'%d 0 %d 20000000 ' % (n, n + 1) for n in range(10, 9_010, 2))
+    falle = zusammensetzen([_buendel(kopf + b' ' * 20_000_000, anzahl, len(kopf))])
+    beginn = time.monotonic()
+    assert repariere(falle) is None
+    assert time.monotonic() - beginn < 3
+
+
+def test_reparatur_mit_riesigem_verzeichnis_braucht_wenig_speicher():
+    zahlen = b'1 ' * 8_000_000
+    falle = zusammensetzen([_buendel(zahlen, 8_000_000, len(zahlen))])
+    tracemalloc.start()
+    try:
+        assert repariere(falle) is None
+        assert tracemalloc.get_traced_memory()[1] < 100 * 1024 * 1024
+    finally:
+        tracemalloc.stop()
+
+
+def test_reparatur_folgt_dem_seitenbaum():
+    """Reihenfolge aus /Kids; eine geloeschte Seite taucht nicht wieder auf."""
+    ganz = pdf_mit_text('eins', 'zwei', 'geloescht')
+    baum = b'2 0 obj\n<</Type/Pages/Count 2/Kids[6 0 R 4 0 R]>>\nendobj\n'
+    daten = ganz[ganz.index(b'3 0 obj'):ganz.index(b'xref')] + baum
+    assert _texte(b'%PDF-1.7\n' + daten) == ['zwei', 'eins']
 
 
 def test_viele_threads_zugleich():

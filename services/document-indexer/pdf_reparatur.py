@@ -12,16 +12,25 @@ An den vorhandenen Bytes aendert sich nichts.
 import re
 import struct
 import zlib
-from typing import Dict, Optional, Tuple
+from itertools import islice
+from typing import Dict, List, Optional, Tuple
 
-_OBJEKT = re.compile(rb'(?<![0-9])(\d{1,10})[ \t\r\n]+(\d{1,5})[ \t\r\n]+obj\b')
-_SEITE = re.compile(rb'/Type\s*/Page(?![A-Za-z])')
-_BUENDEL = re.compile(rb'/Type\s*/ObjStm\b')
-_SCHLUESSEL = re.compile(rb'/Filter\s*/Standard\b')
+_OBJEKT = re.compile(rb'(?<![0-9])(\d{1,10})[ \t\r\n]{1,8}(\d{1,5})[ \t\r\n]{1,8}obj\b')
+_SEITE = re.compile(rb'/Type\s{0,8}/Page(?![A-Za-z])')
+_KNOTEN = re.compile(rb'/Type\s{0,8}/Pages\b')
+_KINDER = re.compile(rb'/Kids\s{0,8}\[([^\]]*)\]')
+_ELTERN = re.compile(rb'/Parent\s{1,8}(\d{1,10})\s')
+_VERWEIS = re.compile(rb'(\d{1,10})\s{1,8}\d{1,5}\s{1,8}R\b')
+_BUENDEL = re.compile(rb'/Type\s{0,8}/ObjStm\b')
+_SCHLUESSEL = re.compile(rb'/Filter\s{0,8}/Standard\b')
 _STROM = re.compile(rb'\bstream\r?\n')
 
-# Ausgepackte Objektbuendel zusammen; darueber ist es kein Dokument mehr.
-_MAX_AUSGEPACKT = 64 * 1024 * 1024
+# Grenzen: die Reparatur laeuft im Dienst selbst, und die Datei kann eine Falle
+# sein. Darueber gilt sie als unlesbar.
+_MAX_AUSGEPACKT = 64 * 1024 * 1024  # alle Objektbuendel zusammen
+_MAX_OBJEKTE = 300_000
+_MAX_JE_BUENDEL = 10_000  # ueblich sind 100 bis 200
+_MAX_VERZEICHNIS = 32 * _MAX_JE_BUENDEL  # Bytes vor dem ersten Objekt
 
 
 def _auspacken(roh: bytes, grenze: int) -> bytes:
@@ -41,8 +50,89 @@ def _auspacken(roh: bytes, grenze: int) -> bytes:
 
 
 def _zahl(kopf: bytes, name: bytes) -> int:
-    treffer = re.search(rb'/' + name + rb'\s+(\d+)', kopf)
+    treffer = re.search(rb'/' + name + rb'\s{1,8}(\d{1,10})', kopf)
     return int(treffer.group(1)) if treffer else 0
+
+
+class _Funde:
+    """Die ganzen Objekte einer Datei. Ein spaeterer Fund ist die neuere Fassung."""
+
+    def __init__(self) -> None:
+        # Nummer -> (Art, Ort, Zusatz) wie im Querverweis: 1 = an einer Stelle
+        # der Datei, 2 = im Buendel.
+        self.orte: Dict[int, Tuple[int, int, int]] = {}
+        self.seiten: Dict[int, int] = {}  # Nummer -> Elternknoten oder 0
+        self.knoten: Dict[int, List[int]] = {}  # Nummer -> Kinder
+
+    def merke(self, nummer: int, ort: Tuple[int, int, int], kopf: bytes) -> None:
+        self.orte[nummer] = ort
+        self.seiten.pop(nummer, None)
+        self.knoten.pop(nummer, None)
+        if _SEITE.search(kopf):
+            eltern = _ELTERN.search(kopf)
+            self.seiten[nummer] = int(eltern.group(1)) if eltern else 0
+        elif _KNOTEN.search(kopf):
+            kinder = _KINDER.search(kopf)
+            if kinder:
+                self.knoten[nummer] = [int(n) for n in _VERWEIS.findall(kinder.group(1))]
+
+    def seitenfolge(self) -> List[int]:
+        """Die Seiten in der Reihenfolge des Seitenbaums, soweit er noch da ist.
+
+        Eine Seite, deren Elternknoten da ist und sie nicht nennt, wurde geloescht
+        und bleibt weg. Eine, deren Knoten fehlt, kommt in Dateireihenfolge dazu.
+        """
+        kinder = {k for liste in self.knoten.values() for k in liste}
+        stapel = [n for n in self.knoten if n not in kinder][::-1]
+        folge: Dict[int, None] = {}
+        besucht = set()
+        while stapel:
+            n = stapel.pop()
+            if n in self.seiten:
+                folge.setdefault(n)
+            elif n in self.knoten and n not in besucht:
+                besucht.add(n)
+                stapel.extend(reversed(self.knoten[n]))
+        for n, eltern in self.seiten.items():
+            if eltern not in besucht:
+                folge.setdefault(n)
+        return list(folge)
+
+
+def _suche(daten: bytes) -> Optional[_Funde]:
+    funde = _Funde()
+    treffer = list(islice(_OBJEKT.finditer(daten), _MAX_OBJEKTE + 1))
+    if len(treffer) > _MAX_OBJEKTE:
+        return None
+    rest = _MAX_AUSGEPACKT
+
+    for i, fund in enumerate(treffer):
+        ende = treffer[i + 1].start() if i + 1 < len(treffer) else len(daten)
+        nummer = int(fund.group(1))
+        strom = _STROM.search(daten, fund.end(), ende)
+        kopf = daten[fund.end():strom.start() if strom else ende]
+        if not strom and b'endobj' not in kopf:
+            continue  # mitten im Objekt abgeschnitten
+        funde.merke(nummer, (1, fund.start(), int(fund.group(2))), b'' if strom else kopf)
+        if not (strom and rest > 0 and _BUENDEL.search(kopf) and b'/FlateDecode' in kopf):
+            continue
+
+        inhalt = _auspacken(daten[strom.end():ende], rest)
+        rest -= len(inhalt)
+        erster, anzahl = _zahl(kopf, b'First'), _zahl(kopf, b'N')
+        if erster > _MAX_VERZEICHNIS or anzahl > _MAX_JE_BUENDEL:
+            continue
+        zahlen = [int(z.group()) for z in islice(re.finditer(rb'\d{1,10}', inhalt[:erster]), 2 * anzahl)]
+        paare = list(zip(zahlen[::2], zahlen[1::2]))
+        for platz, (innen, versatz) in enumerate(paare):
+            bis = paare[platz + 1][1] if platz + 1 < len(paare) else len(inhalt) - erster
+            # Die Orte steigen; was zurueckspringt, liesse sich beliebig oft lesen.
+            if bis <= versatz or erster + bis > len(inhalt):
+                break
+            funde.merke(innen, (2, nummer, platz), inhalt[erster + versatz:erster + bis])
+        if len(funde.orte) > _MAX_OBJEKTE:
+            return None
+    return funde
 
 
 def repariere(daten: bytes) -> Optional[bytes]:
@@ -50,43 +140,11 @@ def repariere(daten: bytes) -> Optional[bytes]:
     # Ohne den verlorenen Schluesselverweis waere der Inhalt nur Rauschen.
     if b'/Encrypt' in daten or _SCHLUESSEL.search(daten):
         return None
-
-    fundorte = list(_OBJEKT.finditer(daten))
-    # Nummer -> (Art, Ort, Zusatz) wie im Querverweis: 1 = an einer Stelle der
-    # Datei, 2 = im Buendel. Ein spaeterer Fund ist die neuere Fassung.
-    orte: Dict[int, Tuple[int, int, int]] = {}
-    seiten: Dict[int, None] = {}
-    rest = _MAX_AUSGEPACKT
-
-    def merke(nummer: int, ort: Tuple[int, int, int], kopf: bytes) -> None:
-        orte[nummer] = ort
-        if _SEITE.search(kopf):
-            seiten.setdefault(nummer)
-        else:
-            seiten.pop(nummer, None)
-
-    for i, fund in enumerate(fundorte):
-        ende = fundorte[i + 1].start() if i + 1 < len(fundorte) else len(daten)
-        nummer = int(fund.group(1))
-        strom = _STROM.search(daten, fund.end(), ende)
-        kopf = daten[fund.end():strom.start() if strom else ende]
-        if not strom and b'endobj' not in kopf:
-            continue  # mitten im Objekt abgeschnitten
-        merke(nummer, (1, fund.start(), int(fund.group(2))), b'' if strom else kopf)
-
-        if strom and _BUENDEL.search(kopf) and b'/FlateDecode' in kopf and rest > 0:
-            inhalt = _auspacken(daten[strom.end():ende], rest)
-            rest -= len(inhalt)
-            erster = _zahl(kopf, b'First')
-            zahlen = [int(z) for z in re.findall(rb'\d+', inhalt[:erster])]
-            paare = list(zip(zahlen[::2], zahlen[1::2]))[:_zahl(kopf, b'N')]
-            for platz, (innen, versatz) in enumerate(paare):
-                bis = paare[platz + 1][1] if platz + 1 < len(paare) else len(inhalt)
-                if erster + bis <= len(inhalt):
-                    merke(innen, (2, nummer, platz), inhalt[erster + versatz:erster + bis])
-
+    funde = _suche(daten)
+    seiten = funde.seitenfolge() if funde else []
     if not seiten:
         return None
+    orte = funde.orte
 
     baum = max(orte) + 1
     if baum > 8_000_000:  # mehr Objekte kennt PDFium nicht
