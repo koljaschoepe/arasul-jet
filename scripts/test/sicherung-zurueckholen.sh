@@ -266,7 +266,7 @@ pruefe "ein Bereich, den es am Geraet nicht gibt: abgewiesen, nichts angelegt" \
 mv "$TMP/fremd-weg" "$P/fremd"
 
 # --- 6. Das Image bringt rsync mit ---------------------------------------------------------
-pruefe "das Image installiert rsync" "$(ja grep -qE '^\s+rsync\s*$' "$DIENST/Dockerfile")"
+pruefe "das Image installiert rsync" "$(ja grep -qE '^\s+rsync( \\)?\s*$' "$DIENST/Dockerfile")"
 
 echo
 echo "gruen ${gruen}, rot ${rot}"
