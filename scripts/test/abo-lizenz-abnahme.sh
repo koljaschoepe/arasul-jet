@@ -21,6 +21,14 @@
 #      schreiben endet mit 403 NUR_LESEN (Verwaltung, `/v1`, Forward-Auth
 #      einer App); eine neue Datei ueber `activate` geht trotzdem und hebt den
 #      Zustand sofort auf. Dieses Fenster dauert Sekunden.
+#   6. In demselben Fenster (J74): die Datei ueber `lizenz-geraet.sh entfernen`
+#      und von Hand weg, und eine abgelaufene Datei mit fremder Kennung (so
+#      liest sie sich, wenn sich die des Geraets aendert): bleibt nur lesen.
+#
+# NUR AUF EINEM GERAET MIT GUELTIGER LIZENZ. Das Geraet merkt sich ein Abo, also
+# bliebe eines ohne Lizenz nach dieser Abnahme nur lesend. Ohne: Abbruch.
+# Auch danach steht das Probe-Abo (ein Jahr) in `lizenz_stand`, solange die
+# Lizenz von vorher keines ist; es zaehlt erst, wenn diese fehlt.
 #
 # Der private Schluessel bleibt am Mac (`lizenz-signieren.js`, Bitwarden oder
 # Schluesselbund). Proben nur als probe-admin.
@@ -111,6 +119,12 @@ pruefe 'Die Lizenz am Geraet ist gesichert (oder es liegt keine)' \
   "Stufe=$STUFE_VORHER, bis=${BIS_VORHER:-—}, ${#VORHER} Zeichen"
 if [ -z "$VORHER" ] && [ "$STUFE_VORHER" != community ]; then
   echo "Die Lizenz am Geraet liess sich nicht lesen; ohne Rueckweg keine Abnahme."
+  exit 1
+fi
+if [ -z "$VORHER" ] || [ "$(rumpf | feld valid)" != True ] || [ "$(rumpf | feld graceMode)" = True ]; then
+  echo "Am Geraet liegt keine laufende Lizenz. Es merkt sich das Probe-Abo und bliebe"
+  echo "danach nur lesend (J74); diese Abnahme laeuft nur auf einem Geraet mit Lizenz."
+  rm -f "$RUMPF_DATEI"
   exit 1
 fi
 
@@ -222,6 +236,28 @@ if [ -n "$APP" ]; then
 else
   pruefe 'Eine Probe-App mit laufendem Backend fuer die Forward-Auth' nein
 fi
+# --- 6. Ohne passende Datei (J74) ------------------------------------------------
+bleibt_nur_lesend() {
+  ruf GET /api/license/info
+  local lesen firma
+  lesen=$(rumpf | feld nurLesen)
+  firma=$(rumpf | feld customer)
+  ruf POST /api/benutzer '{}'
+  pruefe "$1: bleibt nur lesen, Schreiben 403 NUR_LESEN" \
+    "$(ja_wenn "$lesen/$firma/$CODE/$(rumpf | feld error.code)" "True/$FIRMA/403/NUR_LESEN")" \
+    "nurLesen=$lesen, HTTP $CODE"
+}
+if [ -n "$VERZEICHNIS" ]; then
+  ENTFERNT=$(am_geraet "cd ~/$VERZEICHNIS && ./scripts/util/lizenz-geraet.sh entfernen")
+  pruefe 'lizenz-geraet.sh entfernen nimmt die Datei und meldet nur lesen' \
+    "$(if [ "$(enthaelt "$ENTFERNT" '"entfernt":true')" = ja ] &&
+      [ "$(enthaelt "$ENTFERNT" '"nurLesen":true')" = ja ]; then echo ja; else echo nein; fi)" "$ENTFERNT"
+fi
+am_geraet "docker exec dashboard-backend rm -f $LIZENZ_IM_CONTAINER"
+bleibt_nur_lesend 'Datei entfernt'
+signiere --geraet "ffffffffffffffffffffffffffffffff" --abgelaufen-seit 31 |
+  am_geraet "docker exec -i dashboard-backend sh -c 'cat > $LIZENZ_IM_CONTAINER'"
+bleibt_nur_lesend 'Abgelaufene Datei mit anderer Geraetekennung'
 einspielen "$ABO"
 pruefe 'Eine neue Datei geht auch im Zustand nur lesen' "$(ja_wenn "$CODE" 200)"
 ruf GET /api/license/info

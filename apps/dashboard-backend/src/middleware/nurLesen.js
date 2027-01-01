@@ -5,8 +5,9 @@
  * Laeuft die Lizenzdatei ab, arbeitet das Geraet 30 Tage weiter und zeigt dem
  * Admin einen Hinweis. Danach steht es nur zum Lesen bereit: Daten ansehen und
  * exportieren, nichts anlegen oder aendern, keine neuen Apps. Ob das gilt,
- * sagt `licenseService.istNurLesen()` -- wahr nur fuer eine ECHT signierte,
- * abgelaufene Lizenz, nie fuer ein Geraet ohne Lizenz.
+ * sagt `licenseService.istNurLesen()` -- wahr nur nach einer ECHT signierten,
+ * abgelaufenen Lizenz, auch wenn ihre Datei nicht mehr da liegt (J74), nie fuer
+ * ein Geraet, das keine trug.
  *
  * Gehalten wird an EINER Regel, an drei Stellen:
  *   - `/api` und `/v1` (diese Middleware): jede Methode ausser GET, HEAD und

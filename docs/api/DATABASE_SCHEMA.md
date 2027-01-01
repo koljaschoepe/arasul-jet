@@ -2788,6 +2788,30 @@ das Ergebnis nach dem Neustart.
 
 ---
 
+## `lizenz_stand`
+
+> Migration 223 (J74): die Lizenz, die das Gerät zuletzt trug, höchstens eine
+> Zeile (`id = 1`). Zählt nur, wenn keine gültige Lizenzdatei da liegt
+> (`services/app/licenseService.js`). Die zwei Stufen des Zurücksetzens lassen
+> sie stehen, wie die Lizenzdatei; der ganze Werksreset löscht beide.
+
+| Column         | Type                     | Nullable | Default |
+| -------------- | ------------------------ | -------- | ------- |
+| `id`           | smallint                 | ⛔       | `1`     |
+| `art`          | text                     | ⛔       |         |
+| `firma`        | text                     | ✅       |         |
+| `gilt_ab`      | text                     | ✅       |         |
+| `gilt_bis`     | timestamp with time zone | ⛔       |         |
+| `geaendert_am` | timestamp with time zone | ⛔       | `now()` |
+
+**Primary key:** `id`
+
+**Checks:** `lizenz_stand_eine_zeile` (`id = 1`), `lizenz_stand_art` (`abo`, `lizenz`)
+
+`gilt_bis` ist das Ablaufdatum der Lizenz ohne Nachfrist.
+
+---
+
 ## `externe_modell_anbieter`
 
 > **Kein Code liest oder schreibt diese Tabelle mehr** (seit 06.10.2026,

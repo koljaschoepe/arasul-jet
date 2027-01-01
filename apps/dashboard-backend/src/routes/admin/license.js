@@ -87,7 +87,8 @@ router.post(
   })
 );
 
-// DELETE /api/license - Lizenz vom Geraet nehmen, danach community (J32).
+// DELETE /api/license - Lizenz vom Geraet nehmen, danach community (J32),
+// nach Ablauf und Nachfrist weiter nur lesen (J74).
 // Der Weg zurueck fuer eine Testlizenz: ohne ihn hiesse "wieder community"
 // eine Shell im Container und fuenf Minuten Cache, die noch die alte Stufe
 // melden.

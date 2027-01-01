@@ -17,6 +17,12 @@ jest.mock('../../src/utils/auditLog', () => ({ logSecurityEvent: jest.fn() }));
 jest.mock('../../src/utils/jwt', () => ({
   blacklistAllUserTokens: jest.fn().mockResolvedValue(true),
 }));
+// Ohne Datenbank gibt es keine gemerkte Lizenz (J74); die Abfrage danach soll
+// keine Antwort verbrauchen, die ein Test fuer sich vorbereitet hat.
+jest.mock('../../src/services/app/lizenzStand', () => ({
+  hole: async () => null,
+  merke: async () => {},
+}));
 jest.mock('../../src/utils/password', () => ({
   hashPassword: jest.fn().mockResolvedValue('$hash$'),
   verifyPassword: jest.fn(),
