@@ -15,6 +15,8 @@ source "${SCRIPT_DIR}/scripts/lib/installation.sh"
 source "${SCRIPT_DIR}/scripts/lib/lokale-ki.sh"
 # shellcheck source=scripts/lib/zugang.sh
 source "${SCRIPT_DIR}/scripts/lib/zugang.sh"
+# shellcheck source=scripts/lib/domain.sh
+source "${SCRIPT_DIR}/scripts/lib/domain.sh"
 # shellcheck source=scripts/lib/vorabpruefung.sh
 source "${SCRIPT_DIR}/scripts/lib/vorabpruefung.sh"
 # shellcheck source=scripts/lib/fertige-images.sh
@@ -1937,13 +1939,15 @@ cmd_bootstrap() {
 # sagt, oder steht, weil es die Adresse beim Start noch nicht gab. Nur, wenn es
 # ihn gibt: waehrend einer Installation oder eines Updates legt ihn der Bootstrap
 # an, und nach `./arasul stop` bleibt er aus.
-zugang_anwenden() {
+# Mit `immer` auch bei gleicher Adresse: dann hat sich der Eingang oder die Domain
+# geaendert, und Compose sieht selbst, ob etwas zu tun ist (J71).
+zugang_anwenden() { # [immer]
     local soll ist
     soll="$(_ki_env_lesen .env ARASUL_BIND_ADRESSE)"
     ist="$(docker inspect --format '{{.State.Running}} {{(index (index .HostConfig.PortBindings "443/tcp") 0).HostIp}}' \
         "$(env_wert CONTAINER_PREFIX)reverse-proxy" 2>/dev/null || true)"
     [ -n "$ist" ] || return 0
-    [ "$ist" != "true ${soll}" ] || return 0
+    [ "$ist" != "true ${soll}" ] || [ "${1:-}" = immer ] || return 0
     case "$soll" in
         ''|"$ZUGANG_ALLE_V4"|"$ZUGANG_LOKAL") ;;
         *)
@@ -1955,7 +1959,8 @@ zugang_anwenden() {
             fi
             ;;
     esac
-    ARASUL_BIND_ADRESSE="$soll" docker compose up -d --no-deps reverse-proxy
+    ARASUL_BIND_ADRESSE="$soll" ARASUL_EINGANG="$(_ki_env_lesen .env ARASUL_EINGANG)" ARASUL_DOMAIN="$(domain_name .env)" \
+        docker compose up -d --no-deps reverse-proxy
 }
 
 # Nach einem neuen privaten Netz: die Bindung nachziehen. Laeuft nach Tailscale im
@@ -1975,8 +1980,14 @@ startpasswoerter() {
         -c "SELECT count(*) FROM admin_users WHERE passwort_vom_admin AND is_active" 2>/dev/null | tr -dc '0-9' || true
 }
 
-# Administratoren ohne zweiten Faktor. Nur fuer einen Hinweis: leer heisst, es
-# gibt keinen.
+# Gibt es schon ein Konto? Ohne eines stuende die Ersteinrichtung offen (J71).
+konten() {
+    docker compose exec -T postgres-db psql -U arasul -d arasul_db -tA \
+        -c "SELECT count(*) AS konten FROM admin_users" 2>/dev/null | tr -dc '0-9' || true
+}
+
+# Administratoren ohne zweiten Faktor. Nur fuer einen Hinweis; gesperrt sind sie
+# im Backend (`services/auth/oeffentlich.js`).
 ohne_zweiten_faktor() {
     docker compose exec -T postgres-db psql -U arasul -d arasul_db -tA \
         -c "SELECT count(*) FROM admin_users u WHERE u.role = 'admin' AND u.is_active AND NOT EXISTS (SELECT 1 FROM zweiter_faktor z WHERE z.user_id = u.id AND z.aktiv_seit IS NOT NULL)" 2>/dev/null | tr -dc '0-9' || true
@@ -2016,7 +2027,14 @@ zugang_zeigen() {
             else
                 echo "Zugang: nur ueber das private Netz, $(zugang_basis_url .env)/"
             fi ;;
-        oeffentlich) echo "Zugang: oeffentlich, auf allen Adressen dieses Rechners" ;;
+        oeffentlich)
+            if [ "$bindung" = "$ZUGANG_ALLE_V4" ]; then
+                echo "Zugang: oeffentlich, auf allen IPv4-Adressen dieses Rechners"
+                [ "$(rechner_ohne_ipv6)" = 1 ] || echo "  IPv6 ist zu: erst ab Docker 28 sind Aufrufer dort zu unterscheiden. Nach einem Update von Docker diesen Befehl wiederholen."
+            else
+                echo "Zugang: oeffentlich, auf allen Adressen dieses Rechners"
+            fi
+            [ -z "$(domain_name .env)" ] || echo "Domain: https://$(domain_name .env)/" ;;
         firmennetz) echo "Zugang: im Firmennetz (IPv4)" ;;
         *) echo "Zugang: auf allen Adressen (Geraet von vor 0.11.0)" ;;
     esac
@@ -2049,6 +2067,10 @@ cmd_zugang() {
                 log_error "Die Datenbank antwortet nicht; ob noch ein Startpasswort gilt, ist offen. Es bleibt, wie es ist."
                 exit 1
             fi
+            if [ "$(konten)" = 0 ]; then
+                log_error "Es gibt noch kein Konto. Oeffentlich wird Arasul erst nach der Ersteinrichtung."
+                exit 1
+            fi
             if [ "$zahl" -gt 0 ]; then
                 log_error "Noch ${zahl} Person(en) mit Startpasswort. Oeffentlich wird Arasul erst danach."
                 log_info "Selbst anmelden und wechseln, oder hier: ./arasul reset-password $(env_wert ADMIN_USERNAME admin)"
@@ -2064,7 +2086,17 @@ cmd_zugang() {
         *) log_error "Aufruf: ./arasul zugang [privat [adresse] | firmennetz | oeffentlich [name]]"; exit 1 ;;
     esac
     zugang_schreiben .env "$wahl" "$(zugang_bindung "$wahl" "$adresse")" "$adresse" || { log_error ".env ist nicht zu schreiben"; exit 1; }
-    zugang_anwenden || { log_error "Der Reverse Proxy ist nicht umgestellt: ./arasul logs reverse-proxy"; exit 1; }
+    # Ohne den Weg aus dem Internet laesst sich das Zertifikat nicht erneuern (J71).
+    if [ "$wahl" != oeffentlich ] && [ -n "$(domain_name .env)" ]; then
+        log_info "Die Domain $(domain_name .env) ist damit aus; es gilt das Zertifikat des Geraets."
+        _ki_env_schreiben .env ARASUL_DOMAIN '' || { log_error ".env ist nicht zu schreiben"; exit 1; }
+        domain_dienste_nachziehen
+    fi
+    zugang_anwenden immer || { log_error "Der Reverse Proxy ist nicht umgestellt: ./arasul logs reverse-proxy"; exit 1; }
+    # Das Netz mit IPv6 bleibt sonst leer stehen, wenn niemand mehr darin haengt.
+    if [ "$(_ki_env_lesen .env ARASUL_EINGANG)" != ipv6 ]; then
+        docker network rm arasul-platform_arasul-eingang >/dev/null 2>&1 || true
+    fi
     # Die Verwaltung nennt den Zugang beim Fernzugriff; Compose legt das Backend
     # nur neu an, wenn er sich geaendert hat.
     if grep -qx dashboard-backend <<<"$(docker compose ps --status running --services 2>/dev/null)"; then
@@ -2074,9 +2106,85 @@ cmd_zugang() {
     if [ "$wahl" = oeffentlich ]; then
         zahl="$(ohne_zweiten_faktor)"
         if [ "${zahl:-0}" -gt 0 ]; then
-            log_warning "${zahl} Administrator(en) ohne zweiten Faktor. Empfohlen: anmelden, dann Einstellungen > Zweiter Faktor"
+            log_warning "${zahl} Administrator(en) ohne zweiten Faktor. Sie kommen nach der Anmeldung nur bis zu seiner Einrichtung."
         fi
     fi
+}
+
+# =============================================================================
+# Domain: ein Name mit oeffentlichem Zertifikat (J71, scripts/lib/domain.sh)
+# =============================================================================
+# Die uebrigen Dienste, die den Namen kennen. Nur, was laeuft: `up` mit einem
+# genannten Dienst schaltete sonst dessen Profil ein.
+domain_dienste_nachziehen() {
+    local laeuft dienst
+    laeuft="$(docker compose ps --status running --services 2>/dev/null || true)"
+    for dienst in dashboard-backend self-healing-agent firmenordner; do
+        if grep -qx "$dienst" <<<"$laeuft"; then
+            docker compose up -d --no-deps "$dienst" || log_warning "${dienst} kennt den neuen Namen noch nicht: ./arasul restart"
+        fi
+    done
+}
+
+domain_setzen() { # <name|leer>
+    _ki_env_schreiben .env ARASUL_DOMAIN "$1" || { log_error ".env ist nicht zu schreiben"; return 1; }
+    zugang_anwenden immer
+}
+
+cmd_domain() {
+    local wahl alt satz port frist
+    [ -f .env ] || { log_error "Hier ist Arasul noch nicht installiert"; exit 1; }
+    wahl="$(tr 'A-Z' 'a-z' <<<"${1:-}")"; wahl="${wahl%.}"
+    alt="$(domain_name .env)"
+    case "$wahl" in
+        '')
+            if [ -n "$alt" ]; then echo "Domain: https://${alt}/"; else echo "Keine eigene Domain; es gilt das Zertifikat des Geraets."; fi
+            return 0 ;;
+        aus)
+            [ -n "$alt" ] || { echo "Es ist keine Domain gesetzt."; return 0; }
+            domain_setzen '' || { log_error "Der Reverse Proxy ist nicht umgestellt: ./arasul logs reverse-proxy"; exit 1; }
+            domain_dienste_nachziehen
+            log_success "Domain ${alt} ist aus; es gilt wieder das Zertifikat des Geraets."
+            return 0 ;;
+    esac
+    satz="$(domain_pruefen "$wahl" "$(env_wert MDNS_NAME arasul)")"
+    [ -z "$satz" ] || { log_error "$satz"; exit 1; }
+    if [ "$(zugang_art .env)" != oeffentlich ]; then
+        log_error "Ein oeffentliches Zertifikat gibt es nur, wenn das Geraet aus dem Internet erreichbar ist."
+        log_info "Zuerst: ./arasul zugang oeffentlich ${wahl}"
+        exit 1
+    fi
+    port="$(_ki_env_lesen .env HTTPS_PORT)"
+    if [ "${port:-443}" != 443 ]; then
+        log_error "Arasul hoert auf Port ${port}; der Aussteller fragt immer auf 443 (HTTPS_PORT in der .env)."
+        exit 1
+    fi
+    case "$(domain_lage "$wahl")" in
+        nirgends)
+            log_error "${wahl} zeigt noch nirgendwohin. Erst den DNS-Eintrag (A, mit IPv6 auch AAAA) auf diesen Server anlegen."
+            exit 1 ;;
+        anderswo)
+            log_warning "${wahl} zeigt auf $(domain_adressen "$wahl" | tr '\n' ' ')und keine dieser Adressen steht an diesem Server. Hinter einer Weiterleitung des Anbieters ist das richtig." ;;
+    esac
+    if [ "$(_ki_env_lesen .env ARASUL_BIND_ADRESSE)" = "$ZUGANG_ALLE_V4" ] && grep -q : <<<"$(domain_adressen "$wahl")"; then
+        log_warning "${wahl} hat auch eine IPv6-Adresse, Arasul hoert hier aber nur auf IPv4: den AAAA-Eintrag entfernen."
+    fi
+    log_info "Das Zertifikat stellt Let's Encrypt aus. Der Name steht danach in oeffentlichen Verzeichnissen."
+    zugang_adressen_erlauben "$wahl" || { log_error "Die Anmeldung kennt den Namen nicht: ./arasul logs dashboard-backend"; exit 1; }
+    domain_setzen "$wahl" || { log_error "Der Reverse Proxy ist nicht umgestellt: ./arasul logs reverse-proxy"; exit 1; }
+    frist=$((SECONDS + ${DOMAIN_WARTEN:-120}))
+    until domain_zertifikat_da "$wahl" config/traefik/certs/arasul.crt; do
+        if [ "$SECONDS" -ge "$frist" ]; then
+            log_error "Fuer ${wahl} kam kein Zertifikat. Es bleibt, wie es war."
+            docker compose exec -T reverse-proxy grep -aF 'ACME' /arasul/logs/reverse-proxy/traefik.log 2>/dev/null | tail -n 2 | cut -c1-600 || true
+            domain_setzen "$alt" || log_warning "Der Reverse Proxy ist nicht zurueckgestellt: ./arasul logs reverse-proxy"
+            log_info "Port 443 muss aus dem Internet offen sein und ${wahl} hierher zeigen. Der Aussteller erlaubt nur wenige Fehlversuche je Stunde."
+            exit 1
+        fi
+        sleep 2
+    done
+    domain_dienste_nachziehen
+    log_success "https://${wahl}/ hat ein oeffentliches Zertifikat. Es erneuert sich von selbst."
 }
 
 # Start command
@@ -2360,6 +2468,7 @@ cmd_help() {
     echo "  logs [service]    - Show logs (optionally for a specific service)"
     echo "  update            - Update to latest version"
     echo "  zugang [privat|firmennetz|oeffentlich] - Zeigen oder waehlen, wer dieses Geraet erreicht"
+    echo "  domain [name|aus] - Eigene Domain mit oeffentlichem Zertifikat (nur bei Zugang oeffentlich)"
     echo "  mdns              - Configure mDNS (arasul.local)"
     echo "  modell [kennung]  - Standardmodell holen und Digest pruefen (Vorgabe: LLM_MODEL)"
     echo "  zertifikat        - Geraetezertifikat neu ausstellen (nach Namens-/Netzwechsel)"
@@ -2460,6 +2569,10 @@ case "${1:-help}" in
     zugang)
         shift
         cmd_zugang "$@"
+        ;;
+    domain)
+        shift
+        cmd_domain "$@"
         ;;
     mdns)
         cmd_mdns

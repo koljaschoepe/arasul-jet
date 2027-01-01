@@ -11,7 +11,8 @@
 #      einmal, und install.sh aendert dabei keine einzige Datei.
 #   5. Speichergrenzen nach Arbeitsspeicher; die kleine Postgres-Fassung ist bis
 #      auf vier Werte die grosse.
-#   6. ./arasul zugang: oeffentlich nie mit Startpasswort.
+#   6. ./arasul zugang: oeffentlich nie mit Startpasswort; IPv6 nur, wo Aufrufer
+#      zu unterscheiden sind. ./arasul domain: nur oeffentlich, sonst bleibt alles.
 #   7. Ein Geraet von frueher behaelt seine Ports (Compose ohne neue Zeilen).
 #
 # Der echte Lauf (VM, 4 GB, ohne IPv6, Portpruefung von aussen) steht in
@@ -37,6 +38,7 @@ attrappe ip <<'SH'
 #!/bin/bash
 case "$*" in
   *"type wireguard"*) cat "$A/wireguard" 2>/dev/null ;;
+  *"-6 route"*) cat "$A/weg6" 2>/dev/null ;;
   *addr*) n=1; while read -r s a; do n=$((n+1)); case "$a" in *:*) f=inet6 ;; *) f=inet ;; esac; echo "$n: $s    $f $a scope global $s"; done < "$A/adressen" ;;
 esac
 exit 0
@@ -49,7 +51,8 @@ case "$1 $2" in
   "compose version") cat "$A/compose-fassung" ;;
   "info --format") case "$3" in *MemoryLimit*) cat "$A/speichergrenze" ;; *DockerRootDir*) echo "$A" ;; esac ;;
   "inspect --format") cat "$A/proxy" 2>/dev/null || exit 1 ;;
-  "compose exec") case "$*" in *zweiter_faktor*) cat "$A/ohne_faktor" 2>/dev/null ;; *) cat "$A/startpasswoerter" ;; esac ;;
+  "version --format") cat "$A/docker-fassung" 2>/dev/null ;;
+  "compose exec") case "$*" in *"AS konten"*) cat "$A/konten" 2>/dev/null || echo 1 ;; *zweiter_faktor*) cat "$A/ohne_faktor" 2>/dev/null ;; *) cat "$A/startpasswoerter" ;; esac ;;
   "compose up") echo "true $ARASUL_BIND_ADRESSE" > "$A/proxy" ;;
 esac
 exit 0
@@ -87,6 +90,7 @@ exit 1
 SH
 attrappe getent <<'SH'
 #!/bin/bash
+[ "$1" = ahosts ] && { sed 's/$/ STREAM/' "$A/dns" 2>/dev/null; exit 0; }
 [ "$1 $2" = "passwd 1000" ] && [ -s "$A/uid1000" ] && cat "$A/uid1000" && exit 0
 exit 2
 SH
@@ -94,6 +98,17 @@ attrappe id <<'SH'
 #!/bin/bash
 [ "$*" = -u ] && [ -s "$A/uid" ] && { cat "$A/uid"; exit 0; }
 exec /usr/bin/id "$@"
+SH
+# Nur fuer `./arasul domain`: was Traefik zeigt, steht in "$A/gezeigt".
+attrappe openssl <<'SH'
+#!/bin/bash
+case "$*" in
+  s_client*) cat "$A/gezeigt" ;;
+  *-in*-fingerprint*) echo geraet ;;
+  *-fingerprint*) cat ;;
+  *-checkhost*|*-checkip*) echo "does match certificate" ;;
+  x509) cat ;;
+esac
 SH
 export A PATH="$TMP/bin:$PATH"
 
@@ -283,11 +298,43 @@ gleich "  nennt den Weg" ja "$(ja grep -q 'reset-password' <<<"$(z oeffentlich)"
 gleich "Datenbank antwortet nicht: abgelehnt" nein "$(ja z oeffentlich)"
 echo 0 > "$A/startpasswoerter"
 gleich "Passwort gewechselt: geht" ja "$(ja z oeffentlich)"
-gleich "  alle Adressen, Traefik umgestellt" 'oeffentlich  true ' "$(wert ARASUL_ZUGANG) $(wert ARASUL_BIND_ADRESSE) $(cat "$A/proxy")"
+gleich "  Docker unbekannt: nur IPv4, Traefik umgestellt" 'oeffentlich 0.0.0.0 true 0.0.0.0 standard' "$(wert ARASUL_ZUGANG) $(wert ARASUL_BIND_ADRESSE) $(cat "$A/proxy") $(wert ARASUL_EINGANG)"
+echo 0 > "$A/konten"; gleich "noch kein Konto: abgelehnt" nein "$(ja z oeffentlich)"; rm "$A/konten"
+eingang() { z oeffentlich >/dev/null; echo "$(wert ARASUL_EINGANG) $(wert ARASUL_BIND_ADRESSE)"; }
+echo 27.5.1 > "$A/docker-fassung"; gleich "Docker 27: nur IPv4" 'standard 0.0.0.0' "$(eingang)"
+gleich "  und sagt es" ja "$(ja grep -q 'IPv6 ist zu' <<<"$(z)")"
+echo 29.1.4 > "$A/docker-fassung"; gleich "Docker 29: alle Adressen, eigenes Netz mit IPv6" 'ipv6 ' "$(eingang)"
+mkdir -p "$W/etc/docker"; echo '{"ip6tables": false}' > "$W/etc/docker/daemon.json"; gleich "ohne Dockers Regeln fuer IPv6: nur IPv4" 'standard 0.0.0.0' "$(eingang)"; rm "$W/etc/docker/daemon.json"
+echo 'default via fe80::1 dev eth0 proto ra' > "$A/weg6"; mkdir -p "$W/proc/sys/net/ipv6/conf/eth0"; echo 1 > "$W/proc/sys/net/ipv6/conf/eth0/accept_ra"; echo 0 > "$W/proc/sys/net/ipv6/conf/eth0/forwarding"
+gleich "der Kern haelt den Weg selbst: nur IPv4" 'standard 0.0.0.0' "$(eingang)"
+echo 0 > "$W/proc/sys/net/ipv6/conf/eth0/accept_ra"; gleich "  networkd haelt ihn: IPv6" 'ipv6 ' "$(eingang)"
+mv "$W/proc/net/if_inet6" "$TMP/if6"; gleich "Rechner ohne IPv6: nur IPv4" 'standard 0.0.0.0' "$(eingang)"; mv "$TMP/if6" "$W/proc/net/if_inet6"
+cp "$A/adressen" "$TMP/adr"; echo 27.5.1 > "$A/docker-fassung"; echo 'eth0 2a01:4f8::1/64' > "$A/adressen"
+gleich "nur IPv6 und altes Docker: bleibt erreichbar" 'standard ' "$(eingang)"; cp "$TMP/adr" "$A/adressen"
+printf 'ARASUL_ZUGANG=oeffentlich\nARASUL_BIND_ADRESSE=\n' > "$B/.env"; echo 29.1.4 > "$A/docker-fassung"; zugang_auffrischen "$B/.env" >/dev/null
+gleich "oeffentlich seit vor 0.15.0: der Eingang kommt beim Update dazu" 'ipv6 ' "$(wert ARASUL_EINGANG) $(wert ARASUL_BIND_ADRESSE)"
 echo 2 > "$A/ohne_faktor"
 gleich "Administratoren ohne zweiten Faktor: Hinweis, und es geht" 'ja ja' "$(ja z oeffentlich) $(ja grep -q '2 Administrator(en) ohne zweiten Faktor' <<<"$(z oeffentlich)")"
 echo 0 > "$A/ohne_faktor"
 gleich "  mit zweitem Faktor: kein Hinweis" nein "$(ja grep -q 'zweiten Faktor' <<<"$(z oeffentlich)")"
+d() { (cd "$B" && DOMAIN_WARTEN=0 bash ./arasul domain "$@" 2>&1); }
+D=arasul.example.org; mkdir -p "$B/config/traefik/certs"; : > "$B/config/traefik/certs/arasul.crt"
+for n in arasul 203.0.113.10 arasul.local 'a b.de' 'arasul.firma.de;x' -x.de arasul.firma.1; do gleich "Domain '$n': abgelehnt" nein "$(ja d "$n")"; done
+gleich "Domain ohne DNS-Eintrag: abgelehnt" ja "$(ja grep -q 'nirgendwohin' <<<"$(d $D)")"
+echo 203.0.113.10 > "$A/dns"; echo geraet > "$A/gezeigt"
+gleich "es kommt kein Zertifikat: Fehler, und es bleibt ohne" 'nein ' "$(ja d $D) $(wert ARASUL_DOMAIN)"
+echo fremd > "$A/gezeigt"; : > "$A/docker.log"
+gleich "Zertifikat da: gesetzt, Grossschreibung egal" "ja $D" "$(ja d Arasul.Example.ORG) $(wert ARASUL_DOMAIN)"
+gleich "  die Anmeldung kennt den Namen" ja "$(ja grep -q "https://$D" <<<"$(wert ALLOWED_ORIGINS)")"
+gleich "  kein Hinweis auf eine fremde Adresse" nein "$(ja grep -q 'keine dieser Adressen' <<<"$(d $D)")"
+echo 198.51.100.9 > "$A/dns"; gleich "zeigt woandershin: Hinweis, und es geht" 'ja ja' "$(ja d $D) $(ja grep -q 'keine dieser Adressen' <<<"$(d $D)")"
+gleich "aus: kein Name mehr" 'ja ' "$(ja d aus) $(wert ARASUL_DOMAIN)"
+d $D >/dev/null; z privat >/dev/null
+gleich "zurueck auf privat: die Domain ist aus" 'privat ' "$(wert ARASUL_ZUGANG) $(wert ARASUL_DOMAIN)"
+gleich "privat: eine Domain wird abgelehnt" nein "$(ja d $D)"
+z oeffentlich >/dev/null; printf 'HTTPS_PORT=8444\n' >> "$B/.env"
+gleich "Port 443 verlegt: abgelehnt" nein "$(ja d $D)"
+grep -v '^HTTPS_PORT=' "$B/.env" > "$TMP/env" && cp "$TMP/env" "$B/.env"
 gleich "firmennetz auf dem Mietserver: abgelehnt" nein "$(ja z firmennetz)"
 gleich "privat mit oeffentlicher Adresse: abgelehnt" nein "$(ja z privat 203.0.113.10)"
 gleich "privat mit Adresse" ja "$(ja z privat 10.0.0.2)"

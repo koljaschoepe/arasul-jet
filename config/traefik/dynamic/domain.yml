@@ -1,0 +1,28 @@
+# Die eigene Domain mit oeffentlichem Zertifikat (J71, 01.01.2027)
+#
+# EINE VORLAGE, KEINE ERZEUGTE DATEI: Traefik liest `ARASUL_DOMAIN` aus seiner
+# Umgebung (compose.core.yaml), und die kommt aus der `.env`. Ohne Domain ist
+# diese Datei leer, und alles bleibt beim Zertifikat der Geraete-CA. Gesetzt
+# wird der Wert mit `./arasul domain <name>`.
+#
+# Der Router liefert dieselbe Oberflaeche wie `dashboard-frontend`. Er steht nur
+# da, damit Traefik fuer diesen Namen ein Zertifikat holt: danach liegt es im
+# gemeinsamen Speicher und gilt fuer JEDEN Weg unter diesem Namen, auch fuer die
+# Schnittstelle, die Apps und den Firmenordner auf 8443. Wer das Geraet unter
+# einem anderen Namen oder einer Adresse ruft, bekommt weiter das der Geraete-CA.
+#
+# {{ if env "ARASUL_DOMAIN" }}
+http:
+  routers:
+    domain:
+      rule: 'Host(`{{ env "ARASUL_DOMAIN" }}`)'
+      service: dashboard-frontend-service
+      priority: 2
+      middlewares:
+        - security-headers-dokument
+        - compress
+      entryPoints:
+        - websecure
+      tls:
+        certResolver: oeffentlich
+# {{ end }}

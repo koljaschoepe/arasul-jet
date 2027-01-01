@@ -1,0 +1,31 @@
+# Ein Eingang mit IPv6 (J71, 01.01.2027), nur im Zugang `oeffentlich`
+# =============================================================================
+# WARUM. Kein Netz von Arasul hat IPv6. Eine Verbindung an `[::]` reicht Docker
+# dann durch `docker-proxy`, und dahinter sieht Traefik fuer JEDEN Aufrufer
+# dieselbe Adresse: die des eigenen Netzes. Gemessen wird das in
+# `scripts/test/mietserver-vm.sh`.
+#
+# WAS HIER PASSIERT. Traefik bekommt ein eigenes Netz mit IPv6. Docker leitet
+# Verbindungen dann im Kern dorthin, und die Adresse des Aufrufers bleibt stehen.
+# Die Adressen des Netzes vergibt Docker selbst (fd…, von aussen unsichtbar).
+# Kein anderer Dienst haengt darin.
+#
+# WANN. `./arasul zugang oeffentlich` schaltet es ein, wenn Docker es kann (ab
+# 28) und der Rechner IPv6 hat; sonst hoert Arasul oeffentlich nur auf IPv4.
+# Geraete im Firmennetz und im privaten Netz behalten `standard.yaml`.
+# =============================================================================
+services:
+  reverse-proxy:
+    networks:
+      arasul-eingang:
+        # Die veroeffentlichten Ports zeigen auf das Netz, das den Weg nach
+        # draussen stellt. Ohne Vorrang waehlte Docker ihn nach dem Namen.
+        gw_priority: 1
+
+networks:
+  arasul-eingang:
+    driver: bridge
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: ${NETZ_EINGANG:-172.30.1.128/26}

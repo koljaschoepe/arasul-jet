@@ -18,7 +18,14 @@
 #      weiter alles zu. Danach ein zweiter Neustart.
 #   6. Oeffentlich geht nicht, solange ein Startpasswort gilt. Danach geht es, und
 #      dieselbe Portpruefung sieht die Ports ueber beide Wege offen (Gegenprobe).
-#      Zurueck auf privat: wieder zu. Mit Firewall: das private Netz geht weiter.
+#   7. Zwei Anschluesse ueber IPv6 zaehlen getrennt: wer an dem einen Passwoerter
+#      raet, sperrt den anderen nicht. Gegenprobe ohne das Netz mit IPv6 (J71).
+#   8. Eine eigene Domain gegen einen ACME-Testserver (Pebble, auf dem Laeufer):
+#      geprueftes Zertifikat auf 443 und 8443, fuer alle anderen Namen weiter das
+#      des Geraets. Ein Administrator kommt nur bis zum zweiten Faktor und danach
+#      ueberall hin; Terminal und Ersteinrichtung sind zu.
+#   9. Zurueck auf privat: wieder zu, ohne Domain. Mit Firewall: das private Netz
+#      geht weiter.
 #
 # Die Adressen sind die Dokumentationsbereiche 203.0.113.0/24 und 2001:db8::/32:
 # es gibt sie im Internet nicht, und fuer Arasul gelten sie als oeffentlich.
@@ -32,7 +39,7 @@ set -uo pipefail
 ARTEFAKT="$(realpath "${1:?Artefakt fehlt}")"
 PROBE_APP="$(realpath "${2:?Pfad zu tests/probe-arten fehlt}")"
 IMAGES="${3:+$(realpath "$3")}"
-WEB_PID=''
+WEB_PID=''; ACME_PIDS=''
 WG=10.99.0.1
 # Docker, wie es heute jeder bekommt: get.docker.com liefert Compose 5 (J72).
 VM_CLOUD="$(cat <<'YAML'
@@ -47,7 +54,7 @@ YAML
 )"
 # shellcheck source=scripts/test/vm.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vm.sh"
-aufraeumen() { [ -z "$WEB_PID" ] || kill "$WEB_PID" 2>/dev/null; ip link del wgprobe 2>/dev/null; vm_aufraeumen; }
+aufraeumen() { [ -z "$WEB_PID" ] || kill "$WEB_PID" 2>/dev/null; [ -z "$ACME_PIDS" ] || kill $ACME_PIDS 2>/dev/null; ip link del wgprobe 2>/dev/null; vm_aufraeumen; }
 trap aufraeumen EXIT
 ende() {
   if [ "$rot" -ne 0 ]; then
@@ -194,7 +201,120 @@ antwort="$(anmeldung "https://$V4") $(anmeldung "https://[$V6]") $(anmeldung htt
 pruefe "anmelden geht unter beiden Adressen und dem Namen, sonst nicht" "$(ja [ "$antwort" = '401 401 401 403' ])" "$antwort"
 [ "$rot" -eq 0 ] || ende
 echo "offen: IPv4$(offene "$V4"), IPv6$(offene "$V6")"
+
+# --- 7. Zwei Anschluesse ueber IPv6 -------------------------------------------------------------------
+abschnitt "7. Wer ueber IPv6 kommt, zaehlt fuer sich"
+A6=2001:db8:69::1; B6=2001:db8:70::1
+ip -6 addr add "$B6/64" dev mietnetz nodad
+als_root "ip -6 route add 2001:db8:70::/64 via $A6"
+PW="Mietserver-$(openssl rand -hex 8)"
+neues_passwort() { # hebt auch jede Sperre des Kontos auf
+  "${SSH[@]}" "arasul@$V4" 'cd arasul && ./arasul reset-password admin' <<<"$PW" | grep -i zurueckgesetzt
+}
+von() { # <quelle> <passwort> -> Status der Anmeldung als admin
+  curl -sk --interface "$1" --max-time 15 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+    -d "{\"username\":\"admin\",\"password\":\"$2\"}" "https://[$V6]/api/auth/login"
+}
+adressen() { als_kunde "docker exec postgres-db psql -U arasul -d arasul_db -tAc \"SELECT string_agg(DISTINCT host(ip_address), ' ') FROM (SELECT ip_address FROM login_attempts ORDER BY id DESC LIMIT $1) x\""; }
+raten() { # A raet sechsmal; dann mit dem richtigen Passwort A und B
+  local i aus=''
+  for i in 1 2 3 4 5 6; do aus="$aus$(von "$A6" "falsch-Falsch-$i") "; done
+  echo "$aus| A richtig: $(von "$A6" "$PW") | B richtig: $(von "$B6" "$PW")"
+}
+neues_passwort
+aus="$(raten)"
+pruefe "A ist gesperrt, B kommt herein" "$(ja grep -qE '^401 .*A richtig: 4[0-9]{2} \| B richtig: 200$' <<<"$aus")" "$aus"
+aus="$(adressen 2)"
+pruefe "Arasul sieht die echten Adressen" "$(ja grep -q "$B6" <<<"$aus")" "$aus"
+neues_passwort
+als_kunde 'cd arasul && ARASUL_EINGANG=standard docker compose up -d --no-deps reverse-proxy' 2>&1 | tail -2
+pruefe "Gegenprobe steht: IPv6 ohne eigenes Netz" "$(antwortet "[$V6]" 120)"
+aus="$(raten)"
+pruefe "Gegenprobe: ohne das Netz sperrt A auch B aus" "$(ja grep -qE '^401 .*B richtig: 4[0-9]{2}$' <<<"$aus")" "$aus"
+aus="$(adressen 2)"
+pruefe "Gegenprobe: eine Adresse fuer alle" "$(nicht "$(ja grep -q 2001:db8 <<<"$aus")")" "$aus"
+als_kunde 'cd arasul && ./arasul zugang oeffentlich' 2>&1 | tail -5
+neues_passwort
+pruefe "wieder mit IPv6" "$(antwortet "[$V6]" 120)"
+[ "$rot" -eq 0 ] || ende
+
+# --- 8. Eigene Domain -----------------------------------------------------------------------------------
+abschnitt "8. Eigene Domain gegen einen ACME-Testserver"
+D=arasul.example.org
+PEBBLE=https://github.com/letsencrypt/pebble/releases/download/v2.10.3
+mkdir "$T/acme"
+(cd "$T/acme" && curl -fsSL --retry 3 -O "$PEBBLE/pebble-linux-amd64.tar.gz" -O "$PEBBLE/pebble-challtestsrv-linux-amd64.tar.gz" &&
+  sha256sum -c - <<'SUMMEN' && for f in *.tar.gz; do tar xzf "$f"; done
+7e33cf3e426b67e9e647c44e8cc91683caa8ab331f7a99e5e27fcee291c4c7e2  pebble-linux-amd64.tar.gz
+00b2c5ef525cd8ad56cda898a7cac6169a10b0fd3f2a7456fe0cec92e7b36cb6  pebble-challtestsrv-linux-amd64.tar.gz
+SUMMEN
+  openssl req -x509 -newkey rsa:2048 -nodes -days 30 -keyout ca.key -out ca.crt -subj '/CN=Probe' &&
+  openssl req -newkey rsa:2048 -nodes -keyout k.pem -out r.csr -subj '/CN=pebble' &&
+  openssl x509 -req -in r.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 -out c.pem -extfile <(echo 'subjectAltName=IP:203.0.113.1')) 2>"$T/acme/vorbereitung.log"
+pruefe "der ACME-Testserver ist da, Pruefsumme stimmt" "$(ja test -s "$T/acme/c.pem")" "$(tail -1 "$T/acme/vorbereitung.log")"
+echo '{"pebble":{"listenAddress":"203.0.113.1:14000","managementListenAddress":"203.0.113.1:15000","certificate":"c.pem","privateKey":"k.pem","httpPort":80,"tlsPort":443,"ocspResponderURL":"","externalAccountBindingRequired":false}}' > "$T/acme/p.json"
+# Nur in der VM: der Aussteller ist der Testserver, und Traefik vertraut ihm.
+"${SSH[@]}" "arasul@$V4" 'cat > arasul/config/traefik/certs/probe-aussteller.crt' < "$T/acme/ca.crt"
+als_kunde "cd arasul && sed -i 's#https://acme-v02.api.letsencrypt.org/directory#https://203.0.113.1:14000/dir#' config/traefik/traefik.yml
+  printf 'services:\n  reverse-proxy:\n    environment:\n      LEGO_CA_CERTIFICATES: /etc/traefik/certs/probe-aussteller.crt\n' > docker-compose.override.yml"
+zeigt() { # <port> <name|leer>: wer das gezeigte Zertifikat ausgestellt hat
+  openssl s_client -connect "$V4:$1" ${2:+-servername "$2"} </dev/null 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null
+}
+geraet="$(zeigt 443 '')"; echo "Zertifikat des Geraets: $geraet"
+als_kunde "cd arasul && ./arasul domain $D"; rc=$?
+pruefe "ohne DNS-Eintrag: abgelehnt" "$(ja [ "$rc" -ne 0 ])"
+als_root "printf '$V4 $D\n$V6 $D\n' >> /etc/hosts"
+als_kunde "cd arasul && DOMAIN_WARTEN=15 ./arasul domain $D"; rc=$?
+pruefe "der Aussteller antwortet nicht: Fehler, und es bleibt ohne Domain" "$(ja [ "$rc $(wert ARASUL_DOMAIN)" = '1 ' ])" "$rc $(wert ARASUL_DOMAIN)"
+pruefe "  Arasul antwortet weiter" "$(antwortet "$V4" 120)"
+chall="$(find "$T/acme" -name pebble-challtestsrv -type f)"; pebble="$(find "$T/acme" -name pebble -type f)"; chmod +x "$chall" "$pebble"
+"$chall" -defaultIPv4 "$V4" -defaultIPv6 '' -http01 '' -https01 '' -tlsalpn01 '' -doh '' >"$T/acme/dns.log" 2>&1 & ACME_PIDS="$!"
+(cd "$T/acme" && PEBBLE_VA_NOSLEEP=1 PEBBLE_WFE_NONCEREJECT=0 exec "$pebble" -config p.json -dnsserver 127.0.0.1:8053) >"$T/acme/pebble.log" 2>&1 & ACME_PIDS="$ACME_PIDS $!"
+sleep 2
+als_kunde "cd arasul && ./arasul domain $D"; rc=$?
+pruefe "./arasul domain $D" "$(ja [ "$rc" -eq 0 ])" "Rueckgabe $rc"
+[ "$rc" -eq 0 ] || tail -30 "$T/acme/pebble.log"
+curl -fsS --cacert "$T/acme/ca.crt" -o "$T/acme/wurzel.pem" https://203.0.113.1:15000/roots/0
+# Ab hier ohne -k: nur ein gueltiges Zertifikat fuer den Namen kommt durch.
+unter() { curl -s --cacert "$T/acme/wurzel.pem" --resolve "$D:443:$V4" --resolve "$D:8443:$V4" --max-time 20 -H "Origin: https://$D" "$@"; }
+pruefe "gueltig auf 443" "$(ja unter -f -o /dev/null "https://$D/api/health")"
+pruefe "gueltig auf 8443" "$(ja unter -o /dev/null "https://$D:8443/")"
+pruefe "unter Adresse und Netzname weiter das Geraet" "$(ja [ "$(zeigt 443 '')|$(zeigt 443 arasul)|$(zeigt 8443 arasul)" = "$geraet|$geraet|$geraet" ])"
+
+code() { unter -o /dev/null -w '%{http_code}' "$@"; }
+TOK="$(unter -H 'Content-Type: application/json' -d "{\"username\":\"admin\",\"password\":\"$PW\"}" "https://$D/api/auth/login" | jq -r '.token // empty')"
+pruefe "ein Administrator ohne zweiten Faktor kommt herein" "$(ja [ -n "$TOK" ])"
+mit() { unter -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' "$@"; }
+aus="$(mit "https://$D/api/ausweise" | jq -r '.error.code // .code // "offen"')"
+pruefe "  und nur bis zur Einrichtung" "$(ja [ "$aus" = ZWEITER_FAKTOR_PFLICHT ])" "$aus"
+geheimnis="$(mit -d "{\"passwort\":\"$PW\"}" "https://$D/api/auth/zweiter-faktor/einrichten" | jq -r '.data.geheimnis // empty')"
+einmal="$(python3 - "$geheimnis" <<'PY'
+import base64, hashlib, hmac, struct, sys, time
+g = sys.argv[1].replace(' ', '')
+h = hmac.new(base64.b32decode(g + '=' * (-len(g) % 8)), struct.pack('>Q', int(time.time()) // 30), hashlib.sha1).digest()
+o = h[-1] & 15
+print('%06d' % ((struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 10**6))
+PY
+)"
+aus="$(mit -d "{\"einmalcode\":\"$einmal\"}" "https://$D/api/auth/zweiter-faktor/aktivieren" | jq -r '.data.codes | length')"
+pruefe "  er richtet ihn ein" "$(ja [ "${aus:-0}" -gt 0 ])" "$aus Codes"
+aus="$(mit -o /dev/null -w '%{http_code}' "https://$D/api/ausweise")"
+pruefe "  und danach ist alles offen" "$(ja [ "$aus" = 200 ])" "$aus"
+aus="$(unter -H 'Content-Type: application/json' -d '{"username":"fremd","password":"Fremd-Fremd-123"}' "https://$D/api/auth/setup" | jq -r '.error.code // .code // "offen"')"
+pruefe "die Ersteinrichtung ist zu" "$(ja [ "$aus" = EINRICHTUNG_GESPERRT ])" "$aus"
+aus="$(mit "https://$D/api/terminal" | jq -c '.data // .')"
+pruefe "das Terminal ist aus" "$(ja [ "$(jq -r '.an // .aktiv // false' <<<"$aus")" = false ])" "$aus"
+
+als_kunde 'cd arasul && ./arasul domain aus'
+pruefe "domain aus: wieder ueberall das Geraet" "$(ja [ "$(zeigt 443 "$D")|$(wert ARASUL_DOMAIN)" = "$geraet|" ])"
+als_kunde "cd arasul && ./arasul domain $D" >/dev/null 2>&1; rc=$?
+pruefe "domain wieder an" "$(ja [ "$rc $(wert ARASUL_DOMAIN)" = "0 $D" ])"
+[ "$rot" -eq 0 ] || ende
+
+# --- 9. Zurueck ------------------------------------------------------------------------------------------
+abschnitt "9. Zurueck auf privat"
 als_kunde 'cd arasul && ./arasul zugang privat'
+pruefe "die Domain ist damit aus" "$(ja [ -z "$(wert ARASUL_DOMAIN)" ])"
 nur_privat "zurueck auf privat"
 als_kunde 'cd arasul && sudo -n bash scripts/security/setup-firewall.sh --ssh-port 22 --privat '"$WG" | tail -25
 nur_privat "mit Firewall"
