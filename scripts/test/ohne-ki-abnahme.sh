@@ -210,6 +210,19 @@ app_antwortet() {
   done
   echo nein
 }
+# Nach einem Neustart zaehlt der Weg, den die naechste Zeile benutzt. Traefik fragt
+# das Backend alle zehn Sekunden selbst ab: fiel eine Abfrage in den Neustart,
+# antwortet es unter /api bis zur naechsten mit 503, auch wenn der Container schon
+# gesund ist. Die Wege der App haengen nicht daran, sie sagen dazu nichts.
+backend_wieder_da() { # <Beschriftung>
+  local frist
+  offen="$(gesund 300)" && ok=ja || ok=nein
+  pruefe "$1" "$ok" "$offen"
+  frist=$((SECONDS + 60))
+  while ruf GET /api/health; [ "$CODE" != 200 ] && [ "$SECONDS" -lt "$frist" ]; do sleep 1; done
+  pruefe "  und ueber Traefik erreichbar" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"
+  pruefe "  die App antwortet" "$(app_antwortet)" "HTTP $CODE"
+}
 flow_startet() { # <Abfrage>: setzt $LAUF, leer mit $STATUS, wenn keiner entstand
   ruf POST "/apps/$APP/api/starten?$1"
   LAUF="$(rumpf | feld lauf)"
@@ -306,8 +319,7 @@ freigabe_bis_zum_ende() { # <Beschriftung> <Hinweis am Lauf, leer: der Satz vom 
   pruefe "$1: der Lauf haelt an der Freigabe" "$ok" "$STATUS $(rumpf | feld fehler)"
   if [ "${3:-}" = neustart ]; then
     docker compose restart dashboard-backend >/dev/null 2>&1
-    offen="$(gesund 300)" && ok=ja || ok=nein
-    pruefe "  das Backend ist nach dem Neustart gesund" "$ok" "$offen"
+    backend_wieder_da "  das Backend ist nach dem Neustart gesund"
     lauf_wird wartend && ok=ja || ok=nein
     pruefe "  der Lauf wartet noch" "$ok" "$STATUS"
   fi
@@ -470,9 +482,7 @@ abschnitt "9. Mit lokaler KI: der Satz zum Schluss, und ohne Modell trotzdem bis
 # Zuletzt, damit Abschnitt 7 die Selbstheilung ohne diesen Umbau misst.
 COMPOSE_PROFILES=lokale-ki LLM_SERVICE_HOST="arasul-app-$APP-live" LLM_SERVICE_PORT=8080 \
   docker compose up -d --no-deps --no-build dashboard-backend 2>&1 | tail -3
-offen="$(gesund 300)" && ok=ja || ok=nein
-pruefe "das Backend ist gesund" "$ok" "$offen"
-pruefe "die App antwortet" "$(app_antwortet)" "HTTP $CODE"
+backend_wieder_da "das Backend ist gesund"
 app_ruf contract
 pruefe "der Kontrakt sagt lokal" "$(ja [ "$(rumpf | feld data.ki.stand.betriebsart)" = lokal ])" "$(rumpf | feld data.ki.stand)"
 vor="$(zaehler)"
@@ -504,11 +514,6 @@ geht_weiter() { # <Stand> <Beschriftung> <gefragt: ja|nein>: bestaetigen, und ha
   danach="$(zaehler)"
   [ "${danach:-0}" -gt "${davor:-0}" ] && gefragt=ja
   pruefe "  der Anbieter wurde gefragt: $3" "$([ -n "$davor" ] && [ -n "$danach" ] && [ "$gefragt" = "$3" ] && echo ja || echo nein)" "$davor, danach $danach"
-}
-backend_wieder_da() { # <Beschriftung>
-  offen="$(gesund 300)" && ok=ja || ok=nein
-  pruefe "$1" "$ok" "$offen"
-  pruefe "  die App antwortet" "$(app_antwortet)" "HTTP $CODE"
 }
 
 wartet "lokal begonnen"
