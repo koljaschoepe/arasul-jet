@@ -188,6 +188,8 @@ services:
       BACKUP_STAND_WOCHEN: ${BACKUP_STAND_WOCHEN:-12}
       BACKUP_STAND_MONATE: ${BACKUP_STAND_MONATE:-60}
       BACKUP_STAND_LETZTE: ${BACKUP_STAND_LETZTE:-5}
+      # Staende von vor einem Zurueckholen, Live-Schalten oder Einspielen (J80).
+      BACKUP_STAND_VORHER_TAGE: ${BACKUP_STAND_VORHER_TAGE:-90}
       BACKUP_STAND_RESERVE_MB: ${BACKUP_STAND_RESERVE_MB:-2048}
       TZ: ${TZ:-Europe/Berlin}
       BACKUP_REPORT_PATH: ${BACKUP_REPORT_PATH:-/backups/backup_report.json}

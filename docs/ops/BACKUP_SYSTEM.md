@@ -32,7 +32,7 @@ für eine Architektur, das niemand mehr liest, bevor es läuft.
 | Image        | alpine:3.19 mit restic 0.16.4                                                            |
 | Container    | backup-service                                                                           |
 | Schedule     | 02:00 täglich (`BACKUP_SCHEDULE`), dazu einmal beim Start des Containers                 |
-| Aufbewahrung | 7 tägliche, 12 wöchentliche, 60 monatliche Stände                                        |
+| Aufbewahrung | 7 tägliche, 12 wöchentliche, 60 monatliche Stände; Stände vor einer Änderung 90 Tage     |
 | Ziel         | `data/backups/staende-<abdruck>/` und, wenn angesteckt, der Datenträger                  |
 | Zurück       | `services/backup-service/wiederherstellen.sh`, oder `POST /api/backup/wiederherstellung` |
 
@@ -121,7 +121,8 @@ nachgestellter Nächte gegen eine eigene Nachrechnung der Regel geprüft
 wird: ist weniger frei, als die Quellen zusammen groß sind, rechnet `restic
 backup --dry-run` aus, wie viel neu dazukäme (schreibt nichts). Solange
 Reserve (`BACKUP_STAND_RESERVE_MB`, 2048) plus diese Menge nicht frei sind,
-fällt der älteste Stand. **Nie der letzte.** Warum vorher und nicht erst beim
+fällt der älteste Stand. **Nie der letzte**, und nie der jüngste Stand davor
+(`vorher`), solange dessen Frist läuft (J80). Warum vorher und nicht erst beim
 Schreiben: am Orin gemessen steht ein Lauf, der erst beim Schreiben merkt, dass
 es nicht reicht, mit null freien Bytes da, und dann kann restic nicht einmal
 mehr aufräumen. Der Hinweis steht im Bericht (`stand_hinweis`), in
@@ -551,6 +552,7 @@ every night; that folder stays as it is.)
 | BACKUP_STAND_TAGE        | 7                                  | Tägliche Stände, die bleiben (M5)                                          |
 | BACKUP_STAND_WOCHEN      | 12                                 | Wöchentliche Stände (M5)                                                   |
 | BACKUP_STAND_MONATE      | 60                                 | Monatliche Stände (M5)                                                     |
+| BACKUP_STAND_VORHER_TAGE | 90                                 | Frist der Stände von vor einer Änderung (J80)                              |
 | BACKUP_STAND_RESERVE_MB  | 2048                               | So viel bleibt auf dem Ziel frei; darunter fällt der älteste Stand         |
 | BACKUP_STAND_CACHE       | /backups/.restic-cache             | Zwischenspeicher von restic, lokal, nie auf dem Datenträger                |
 | BACKUP_STAND_DB_QUELLE   | /arasul/datenbank                  | Wohin die Abzüge vor dem Stand gehen (im Container, danach weg)            |
@@ -717,18 +719,33 @@ Live-Datenbank daraus zurück, siehe [APPS.md](../features/APPS.md#live-schalten
 Seit diesem Auftrag gilt zweierlei: ein Stand davor wendet selbst **keine**
 Aufbewahrung an (das tut nur der Lauf der Nacht), und die Aufbewahrung zählt
 mit `--group-by tags` nur die normalen Stände für 7/12/60 und die fünf
-neuesten — ein Stand davor verdrängt keine Nacht. Er bleibt, bis das Ziel voll
-ist; wer oft live schaltet, sammelt solche Stände (dedupliziert kosten sie fast
-nichts). Der Stand trägt die Tags `vorher` und
+neuesten — ein Stand davor verdrängt keine Nacht. Er hat seine eigene Frist
+(nächster Absatz). Der Stand trägt die Tags `vorher` und
 `fuer:…`; `stand_aufbewahren` behält ihn mit `--keep-tag vorher` (sonst fiele
 von zwei Ständen eines Tages der frühere, und wer zweimal an einem Tag
 zurückholt, verlöre den ersten Weg zurück). Er bleibt auf diesem Gerät und geht
-nicht auf den Datenträger: dort wäre er sonst der neueste Stand. Er fällt erst,
-wenn das Ziel voll ist, als ältester. In der Liste steht er als „Heute, 23:41
+nicht auf den Datenträger: dort wäre er sonst der neueste Stand. In der Liste steht er als „Heute, 23:41
 Uhr · vor dem Zurückholen der App …", und **wer ihn wählt, macht das
 Zurückholen auf demselben Weg rückgängig.** Misslingt er, wird nichts
 zurückgeholt. Welcher Stand zurückkommt, wird **vor** dem Stand davor
 festgehalten; sonst wäre der neueste danach genau der eben gesicherte.
+
+**Stände davor entfallen nach 90 Tagen** (`BACKUP_STAND_VORHER_TAGE`, J80).
+Bis dahin blieben sie, bis das Ziel voll war, und niemand konnte eine Löschfrist
+nennen. Gelöscht wird beim ersten gelungenen Lauf danach, in der Regel in
+derselben Nacht (`stand_vorher_ablaufen` in `staende.sh`); ein Lauf vor einer
+Änderung löscht nichts. Scheitern die Sicherungen, bleiben die Stände, bis
+wieder eine gelingt. Ist das Ziel vorher voll, fallen ältere früher, der jüngste
+Stand davor aber nie vor seiner Frist.
+
+**Vor dem ersten Löschen kündigt das Gerät es an, 14 Tage lang.** Sobald ein
+Stand davor in 14 Tagen fällig ist oder es beim ersten Lauf mit dieser Regel
+schon war, schreibt `backup.sh` `/backups/vorher_frist.json` (`angekuendigt`,
+`loescht_ab`, `tage`); vor `loescht_ab` löscht es keinen. Verwaltung → Daten
+zeigt den Tag und wie viele es trifft, `fristWaechter.js` legt eine Meldung ab.
+Angekündigt wird einmal. Neu beginnen die 14 Tage nur, wenn die Datei fehlt oder
+unlesbar ist, in der Zukunft liegt oder die Frist kürzer wurde. Gemessen mit
+`scripts/test/sicherung-vorher-frist.sh` (CI, mit dem echten `backup.sh`).
 
 **Ein Bereich bei laufendem Dateidienst.** `wiederherstellen.sh
 --firmenordner-bereich <kennung> --stand <id>` holt nur

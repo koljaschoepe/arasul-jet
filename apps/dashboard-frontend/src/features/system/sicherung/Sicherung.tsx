@@ -216,6 +216,11 @@ export function Sicherung() {
       ? null
       : versuchText(ausserhalb?.letzterVersuch);
   const schluessel = status?.schluessel;
+  const vorherTage = status?.staende?.aufbewahrung?.vorherTage ?? 90;
+  // Nur vor dem ersten Löschen; danach sagt es der Satz über die Frist (J80).
+  const frist = status?.staende?.vorherFrist;
+  const vorherAnkuendigung =
+    frist && frist.betroffen > 0 && Date.parse(frist.loeschtAb) > Date.now() ? frist : null;
 
   const ausserhalbFussnote = [
     traeger?.angesteckt
@@ -382,6 +387,25 @@ export function Sicherung() {
                   : 'Gelesen wird die Platte, nicht der Bericht der letzten Nacht.'
             }
           >
+            {status?.staende && (
+              <p
+                className="mb-3 text-sm text-muted-foreground"
+                data-testid="sicherung-vorher-frist"
+              >
+                {`Stände von vor einem Zurückholen, Live-Schalten oder Einspielen entfallen nach ${vorherTage} Tagen. Der neueste davon bleibt bis dahin immer erhalten.`}
+              </p>
+            )}
+            {vorherAnkuendigung && (
+              <Alert className="mb-3" data-testid="sicherung-vorher-ankuendigung">
+                <Archive className="size-4" />
+                <AlertTitle>Ältere Stände entfallen bald</AlertTitle>
+                <AlertDescription>
+                  {vorherAnkuendigung.betroffen === 1
+                    ? `Die Frist gilt auf diesem Gerät ab ${formatDate(vorherAnkuendigung.loeschtAb)}. Dann entfällt ${formatZahl(1)} Stand, der älter ist.`
+                    : `Die Frist gilt auf diesem Gerät ab ${formatDate(vorherAnkuendigung.loeschtAb)}. Dann entfallen ${formatZahl(vorherAnkuendigung.betroffen)} Stände, die älter sind.`}
+                </AlertDescription>
+              </Alert>
+            )}
             {status?.staende?.hinweis && (
               <p className="mb-3 text-sm text-foreground" data-testid="sicherung-platz-hinweis">
                 Das Ziel war voll: der älteste Stand ist entfallen, damit der neue Platz hat.

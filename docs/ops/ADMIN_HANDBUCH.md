@@ -456,7 +456,7 @@ Schritten zurück, für alles dasselbe (seit M5):
 Vorher sichert das Gerät den **jetzigen Stand**. Er steht danach ganz oben in
 der Liste, etwa „Heute, 23:41 Uhr · vor dem Zurückholen der App Belege“. **Wer
 das Zurückholen rückgängig machen will, wählt genau diesen Stand und holt
-dasselbe noch einmal zurück.** Ein Stand davor bleibt, bis das Ziel voll ist.
+dasselbe noch einmal zurück.** Ein Stand davor bleibt 90 Tage.
 
 - **Eine App:** ihre Daten und ihr Programm kommen aus dem Stand, danach läuft
   sie wieder. Alles andere bleibt, wie es ist.
@@ -496,11 +496,20 @@ Gerät einen Abzug des jetzigen Standes unter
 
 ### Aufbewahrung
 
-| Typ         | Aufbewahrung |
-| ----------- | ------------ |
-| Täglich     | 7 Tage       |
-| Wöchentlich | 12 Wochen    |
-| Monatlich   | 60 Monate    |
+| Typ                                                           | Aufbewahrung |
+| ------------------------------------------------------------- | ------------ |
+| Täglich                                                       | 7 Tage       |
+| Wöchentlich                                                   | 12 Wochen    |
+| Monatlich                                                     | 60 Monate    |
+| Vor einer Änderung (Zurückholen, Live-Schalten, neue Fassung) | 90 Tage      |
+
+Ein Stand von vor einer Änderung entfällt in der ersten Nacht nach 90 Tagen, in
+der die Sicherung gelingt. Wird der Platz knapp, fallen ältere Stände früher; der
+neueste von vor einer Änderung bleibt seine 90 Tage auf jeden Fall.
+
+**Bevor ein Gerät zum ersten Mal solche Stände löscht, kündigt es das 14 Tage
+vorher an:** unter Verwaltung → Daten stehen der Tag und die Zahl der Stände.
+Bis dahin löscht es keinen von ihnen wegen seines Alters.
 
 ---
 

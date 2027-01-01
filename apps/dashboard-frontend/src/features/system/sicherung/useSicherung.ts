@@ -91,7 +91,15 @@ interface Staende {
   bytes: number | null;
   neuester: { id: string; zeitpunkt: string | null; geschrieben: number | null } | null;
   aeltester: string | null;
-  aufbewahrung: { tage: number; wochen: number; monate: number } | null;
+  aufbewahrung: {
+    tage: number;
+    wochen: number;
+    monate: number;
+    /** Frist der Stände von vor einer Änderung (J80). */
+    vorherTage?: number | null;
+  } | null;
+  /** Ab wann solche Stände nach ihrer Frist entfallen, `null` ohne Ankündigung. */
+  vorherFrist?: { angekuendigt: string | null; loeschtAb: string; betroffen: number } | null;
   /** Gesetzt, wenn das Ziel voll war und der älteste Stand dafür gefallen ist. */
   hinweis: string | null;
   entfallenWegenPlatz: string[];

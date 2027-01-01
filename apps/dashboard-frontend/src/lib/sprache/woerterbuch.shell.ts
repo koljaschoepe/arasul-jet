@@ -967,6 +967,16 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Legt an…': 'Creates…',
   'Leiste, Menüs und Meldungen sind leicht durchscheinend. Mit reduzierter Transparenz sind sie deckend und ruhiger.':
     'The bar, menus and messages are slightly translucent. With reduced transparency they are solid and calmer.',
+  'Stände von vor einem Zurückholen, Live-Schalten oder Einspielen entfallen nach':
+    'Snapshots from before a restore, going live or an update are deleted after',
+  'Tagen. Der neueste davon bleibt bis dahin immer erhalten.':
+    'days. The newest of them is always kept until then.',
+  'Die Frist gilt auf diesem Gerät ab': 'On this device the limit applies from',
+  '. Dann entfällt': '. This deletes',
+  'Stand, der älter ist.': 'older snapshot.',
+  '. Dann entfallen': '. This deletes',
+  'Stände, die älter sind.': 'older snapshots.',
+  'Ältere Stände entfallen bald': 'Older snapshots will soon be deleted',
   'Letzte 7 Tage': 'Last 7 days',
   'Letzte Sicherung': 'Last backup',
   'Letzte Stunde': 'Last hour',

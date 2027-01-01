@@ -1062,7 +1062,7 @@ läuft. Deshalb schaltet das Gerät nicht einfach um:
    Umschalten noch schriebe, wäre nach einem Rückfall verloren.
 2. **Sichern.** Ein Stand der Sicherung entsteht (restic, mit den Tags `vorher`
    und `fuer:live:<id>`, siehe [BACKUP_SYSTEM.md](../ops/BACKUP_SYSTEM.md)).
-   Er bleibt außerhalb der Aufbewahrung 7/12/60 und steht in der Liste als
+   Er bleibt außerhalb der Aufbewahrung 7/12/60, entfällt nach 90 Tagen und steht in der Liste als
    „vor dem Live-Schalten der App …". **Misslingt er, wird nicht geschaltet**,
    und der alte Livestand läuft weiter (`409 LIVE_NICHT_GESICHERT`).
 3. **Schalten.** Die Fassung aus dem Teststand wird wie bisher eingespielt.

@@ -553,6 +553,10 @@ if (alsServerGestartet) {
     // ausbleibt, sagt er dem Admin einmal je Stoerung. Ohne Ziel tut er nichts.
     globalIntervals.push(require('./services/betrieb/zielWaechter').starten());
 
+    // Der Fristwaechter (J80): kuendigt dem Admin einmal an, ab wann Staende von
+    // vor einer Aenderung nach ihrer Frist entfallen.
+    globalIntervals.push(require('./services/betrieb/fristWaechter').starten());
+
     // Der Zeitplaner (M5, 04.10.2026): Flows mit `ausloeser: zeitplan` im
     // Livestand laufen zur festgelegten Zeit. Nach dem Aufraeumen der
     // verwaisten Laeufe oben, damit ein Lauf, den er jetzt startet, nicht

@@ -1921,6 +1921,12 @@ schreibt (restic, verschlüsselt; aufbewahrt 7 Tage, 12 Wochen, 60 Monate —
 | `config`       | `.env`, Zertifikate, Traefik, Geheimnisse — **ohne** den Sicherungsschlüssel selbst                                                                                             |
 | `firmenordner` | Die Dateien des Firmenordners (`/arasul/firmenordner`, J33), nur auf einem Gerät mit dem Profil `firmenordner`; seit J35 auch in `GET /api/backup/sicherungen`                  |
 
+`staende.aufbewahrung.vorherTage` ist die Frist der Stände von vor einer
+Änderung (J80); `null` bis zur ersten Sicherung mit dieser Regel.
+`staende.vorherFrist` sagt, ab wann solche Stände nach dieser Frist entfallen und
+wie viele es an dem Tag trifft; `null`, solange nichts angekündigt ist. Liegt
+`loeschtAb` in der Vergangenheit, gilt die Frist.
+
 App-**Volumes** stehen nicht in dieser Liste, weil es keine gibt: eine App
 bekommt weder Bind-Mount noch benanntes Volume
 (`services/app/appContainer.js`). Ihren Speicher hat sie seit H7 als
@@ -1961,7 +1967,12 @@ bekommt weder Bind-Mount noch benanntes Volume
         "geschrieben": 2202009
       },
       "aeltester": "2026-09-25T02:00:10+02:00",
-      "aufbewahrung": { "tage": 7, "wochen": 12, "monate": 60 },
+      "aufbewahrung": { "tage": 7, "wochen": 12, "monate": 60, "vorherTage": 90 },
+      "vorherFrist": {
+        "angekuendigt": "2027-01-02T01:00:12Z",
+        "loeschtAb": "2027-01-16T01:00:12Z",
+        "betroffen": 4
+      },
       "hinweis": null,
       "entfallenWegenPlatz": []
     },
@@ -2129,8 +2140,8 @@ Administrators. Falsch oder leer: `403` mit dem Code `PASSWORT_FALSCH` (kein
 `401`, die Sitzung bleibt), und je Mensch gehen zehn Versuche in 15 Minuten
 (`429`). Das Passwort steht in keinem Protokoll. **Vorher sichert das Gerät den
 jetzigen Stand** (`backup.sh` mit `ARASUL_STAND_ANLASS=vorher`): ein ganz
-normaler Stand mit dem Tag `vorher`, den die Aufbewahrung 7/12/60 nicht nimmt
-und der nur auf diesem Gerät liegt. Er steht danach in `GET
+normaler Stand mit dem Tag `vorher`, den die Aufbewahrung 7/12/60 nicht nimmt,
+der nur auf diesem Gerät liegt und nach 90 Tagen entfällt (J80). Er steht danach in `GET
 /api/backup/staende` mit `vorher: true` und `fuer`, und wer ihn wählt, macht das
 Zurückholen auf demselben Weg rückgängig. Misslingt er, wird nichts angefasst
 (`erfolg: false`, erster Satz im Bericht). Ohne `stand`/`stand_id` gilt der

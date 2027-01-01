@@ -798,6 +798,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends restic rsync >/dev/null
           bash scripts/test/sicherung-zurueckholen.sh
 
+      # J80 (02.01.2027): Staende von vor einer Aenderung entfallen nach 90 Tagen,
+      # der erste Lauf auf einem vorhandenen Geraet kuendigt das nur an, und der
+      # juengste Weg zurueck faellt auch bei vollem Ziel nicht frueher.
+      - name: Die Frist der Staende davor (90 Tage, erst angekuendigt)
+        run: |
+          sudo apt-get install -y --no-install-recommends restic >/dev/null
+          bash scripts/test/sicherung-vorher-frist.sh
+
       # J76 (01.01.2027): die Kopie an einem Ziel ueber SFTP oder S3, gegen einen
       # eigenen sshd und versitygw auf diesem Laeufer. Aufbewahrung, Ausfaelle,
       # volles Ziel, keine Geheimnisse; den ganzen Weg geht der Job ausser-haus.

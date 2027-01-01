@@ -129,7 +129,7 @@ sql() { # datenbank abfrage
 # aufraeumen wie nach jeder Aufbewahrung, und dieselben Zeilen aus
 # staende.json -- unter der Sperre der Sicherung, damit keine Nacht
 # dazwischenkommt. Laeuft auch beim Abbruch (trap): ein Stand davor faellt
-# sonst erst, wenn das Ziel voll ist.
+# sonst erst nach 90 Tagen.
 STAENDE_WEG=nein
 UEBRIG=""
 staende_vergessen() {
