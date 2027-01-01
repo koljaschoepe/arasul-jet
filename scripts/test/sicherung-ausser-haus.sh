@@ -278,7 +278,19 @@ seit=$(bericht .fehler.seit)
 sleep 1
 haus uebertragen >/dev/null
 pruefe "derselbe Ausfall behaelt seinen Beginn" "$(gleich "$(bericht .fehler.seit)" "$seit")"
+# Endet ssh schnell, verliert restic manchmal dessen Meldung. Dieses verliert sie immer.
+RESTIC_ECHT="$(command -v restic)"
+mkdir -p "$TMP/stumm"
+cat >"$TMP/stumm/restic" <<EOC
+#!/bin/bash
+"$RESTIC_ECHT" "\$@" 2> >(grep -v '^subprocess ssh:' >&2)
+EOC
+chmod +x "$TMP/stumm/restic"
+PATH="$TMP/stumm:$PATH" haus uebertragen >/dev/null
+pruefe "und auch, wenn restic die Meldung von ssh verliert" "$(gleich "$(bericht .fehler.art)" nicht_erreichbar)" "$(bericht .fehler)"
 sshd_an "$Z/ssh/host2"
+PATH="$TMP/stumm:$PATH" haus uebertragen >/dev/null
+pruefe "... der gewechselte Hostschluessel ebenso" "$(gleich "$(bericht .fehler.art)" hostschluessel)" "$(bericht .fehler)"
 : >"$Z/ssh/sshd.log"
 haus uebertragen >/dev/null
 pruefe "anderer Hostschluessel: abgelehnt" "$(gleich "$(bericht .fehler.art)" hostschluessel)" "$(bericht .fehler)"
