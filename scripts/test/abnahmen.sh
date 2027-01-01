@@ -17,7 +17,7 @@
 # dreissig je Viertelstunde und IP). Eine gelungene Anmeldung kostet nichts
 # mehr, also kann diese Reihe die Drossel gar nicht mehr fuellen. Das ist
 # keine Lockerung fuer den Messaufbau: die scharfe Sperre steht je KONTO
-# (fuenf Fehlversuche, `record_login_attempt`), und was diese Drossel bremsen
+# (fuenf Fehlversuche, `anmeldeSchutz.js`), und was diese Drossel bremsen
 # soll -- ein Sprayen ueber viele Konten -- besteht aus Fehlschlaegen.
 # Die geteilte Anmeldung bleibt trotzdem: sie spart dem Geraet Arbeit, und
 # jede Anmeldung, die keine Messung ist, ist eine Fehlerquelle mehr.

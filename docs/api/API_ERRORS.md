@@ -58,11 +58,21 @@ never on the status alone: before J34 the login page read every 403 as a locked
 account, and a login refused by the CORS rule under `https://arasul` sent a
 person with a healthy account to the administrator.
 
-| Code                 | When                                                                                                                                          |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ACCOUNT_LOCKED`     | `POST /api/auth/login`: five failed passwords locked the account for 15 minutes (`record_login_attempt`). The only code that says „gesperrt". |
-| `ACCOUNT_DISABLED`   | `POST /api/auth/login`: the account is deactivated (`is_active = false`).                                                                     |
-| `ORIGIN_NOT_ALLOWED` | Any route: the request's `Origin` is not one of the device's addresses (`utils/corsOrigin.js`). Technical, says nothing about the account.    |
+| Code                      | When                                                                                                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACCOUNT_LOCKED`          | `POST /api/auth/login`: five failed attempts from this origin (address or known browser) lock the account **for this origin** for 15 minutes (`services/auth/anmeldeSchutz.js`, J75). The only code that says „gesperrt". |
+| `PASSWORT_WECHSEL_NOETIG` | Any route except those of the password change: the device is public (`zugang oeffentlich`) and the session still uses a password set by someone else (J75).                                                               |
+| `ACCOUNT_DISABLED`        | `POST /api/auth/login`: the account is deactivated (`is_active = false`). Only after the correct password.                                                                                                                |
+| `ORIGIN_NOT_ALLOWED`      | Any route: the request's `Origin` is not one of the device's addresses (`utils/corsOrigin.js`). Technical, says nothing about the account.                                                                                |
+
+**Second factor** (since J75, 01.01.2027, `ZweiterFaktorError`). 401 from
+`POST /api/auth/login`, 403 `ZWEITER_FAKTOR_FALSCH` from `/api/auth/zweiter-faktor/*`.
+
+| Code                      | When                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `ZWEITER_FAKTOR_NOETIG`   | Name and password are right, the code is missing. Send all three fields again with `einmalcode`. Not a failed attempt. |
+| `ZWEITER_FAKTOR_FALSCH`   | The code is wrong or was already used.                                                                                 |
+| `ZWEITER_FAKTOR_GEBREMST` | Ten wrong app codes within an hour from unknown origins. A recovery code and a known browser still get in.             |
 
 **A narrower 403 code** (since J63, 30.11.2026, `NurLesenError`).
 

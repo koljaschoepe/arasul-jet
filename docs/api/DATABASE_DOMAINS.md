@@ -20,13 +20,16 @@
 
 ### Auth (002)
 
-| Table            | Key Columns                                                                 |
-| ---------------- | --------------------------------------------------------------------------- |
-| admin_users      | id, username, password_hash, email, is_active, locked_until, login_attempts |
-| active_sessions  | id, user_id, token_jti, ip_address, expires_at, last_activity               |
-| token_blacklist  | id, token_jti, user_id, expires_at                                          |
-| login_attempts   | id, username, ip_address, success, attempted_at                             |
-| password_history | id, user_id, password_hash, changed_at, ip_address                          |
+| Table                | Key Columns                                                                 |
+| -------------------- | --------------------------------------------------------------------------- |
+| admin_users          | id, username, password_hash, email, is_active, locked_until, login_attempts |
+| active_sessions      | id, user_id, token_jti, ip_address, expires_at, last_activity               |
+| token_blacklist      | id, token_jti, user_id, expires_at                                          |
+| login_attempts       | id, username, ip_address, success, attempted_at                             |
+| password_history     | id, user_id, password_hash, changed_at, ip_address                          |
+| zweiter_faktor       | user_id, geheimnis (AES-256-GCM), aktiv_seit, letzter_zaehler               |
+| zweiter_faktor_codes | user_id, pruefsumme (SHA-256)                                               |
+| anmelde_sperren      | konto, herkunft, fehlversuche, zuletzt                                      |
 
 ### LLM Jobs (006, 008, 154, 159, 165)
 
@@ -151,8 +154,8 @@ Created with `DO $$ BEGIN CREATE TYPE ... EXCEPTION WHEN duplicate_object THEN n
 | Function                      | Purpose                                                                        |
 | ----------------------------- | ------------------------------------------------------------------------------ |
 | `run_all_cleanups()`          | Master cleanup -- calls all per-table cleanup functions, returns JSONB results |
-| `is_user_locked(username)`    | Check if account is locked from failed logins                                  |
-| `record_login_attempt()`      | Record login + auto-lock after 5 failures (15 min)                             |
+| `is_user_locked(username)`    | Unused since J75 (`anmelde_sperren`); kept for going back to an older version  |
+| `record_login_attempt()`      | Unused since J75 (`services/auth/anmeldeSchutz.js`); kept for the same reason  |
 | `get_next_queue_position()`   | Next position in LLM job queue                                                 |
 | `cleanup_old_metrics()`       | Delete metrics older than 7 days                                               |
 | `cleanup_expired_auth_data()` | Clear expired tokens, sessions, old login attempts                             |

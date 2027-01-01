@@ -107,10 +107,13 @@ get typed, trimmed, defaulted data.
 | `createUserRateLimiter(max, ms, zweck)` | user-scoped (after auth), one counter per Zweck | factory      |
 
 `loginLimiter` carries `skipSuccessfulRequests`: a login that succeeds costs
-nothing. The sharp lock is per account — five failed attempts lock it for
-15 minutes (`record_login_attempt`, `002_auth_schema.sql`). Behind Traefik
-every request shares one IP, so a per-IP counter that also counted successes
-locked out an office, not an attacker.
+nothing, and neither does the question for the second factor. It counts per
+origin: the address (IPv6 per /64) or a known browser
+(`services/auth/bekanntesGeraet.js`). The sharp lock is per account **and**
+origin — five failed attempts lock this origin for 15 minutes
+(`services/auth/anmeldeSchutz.js`, J75), so nobody locks out someone else. An
+office behind one NAT address shares the counter, which is why it must not
+count successes.
 
 `createUserRateLimiter` needs a `zweck` (`'passwort'`, `'rueckmeldung'`, …):
 each Zweck counts in its own store per person. Until 21.11.2026 all of them

@@ -282,6 +282,10 @@ der Modelle regelt das Gerät selbst nach Nutzung.
 - **Passwort ändern:** **Einstellungen → Passwort**, für jeden selbst.
 - **Passwort vergessen:** Es gibt bewusst keinen Self-Service-Reset. Ein ausgesperrter
   Administrator setzt das Passwort per Operator-CLI zurück: `scripts/security/reset-password.sh`
+- **Zu viele Fehlversuche:** Fünf falsche Passwörter oder Codes sperren das
+  Konto 15 Minuten, aber nur dort, wo sie eingetippt wurden. An einem anderen
+  Rechner und in einem Browser, in dem Sie schon angemeldet waren, kommen Sie
+  weiter herein.
 - **Gerätezertifikat herunterladen:** **Verwaltung → Gerät → Fernzugriff →
   Zertifikat herunterladen.** Die eine Aufgabe, die JEDER Admin einmal
   erledigen sollte. Das Gerät stellt sein TLS-Zertifikat selbst aus; solange
@@ -289,6 +293,38 @@ der Modelle regelt das Gerät selbst nach Nutzung.
   herunterladen und auf den Rechnern der Firma installieren, dann hört die
   Warnung auf. Anleitung für Windows, macOS, iOS und Android:
   [NETZNAME_UND_ZERTIFIKAT.md](NETZNAME_UND_ZERTIFIKAT.md)
+
+### Zweiter Faktor
+
+Auf Wunsch fragt die Anmeldung nach dem Passwort noch nach einem Code vom
+Telefon. Das ist freiwillig und für Administratoren gedacht; empfohlen ist es,
+wenn das Gerät aus dem Internet erreichbar ist. Es genügt jede übliche
+Authenticator-App, ein fremder Dienst ist nicht beteiligt.
+
+**Einschalten:** **Einstellungen → Zweiter Faktor.** Passwort eingeben, den
+QR-Code mit der App scannen, den angezeigten Code eintippen. Danach zeigt das
+Gerät **einmal** zehn Wiederherstellungscodes. Bewahren Sie sie getrennt vom
+Telefon auf, etwa im Passwortmanager oder ausgedruckt im Schrank. Alle anderen
+Sitzungen enden.
+
+**Telefon verloren oder gewechselt:**
+
+1. Melden Sie sich mit einem Wiederherstellungscode an, er kommt in dasselbe
+   Feld wie der Code. Jeder gilt einmal.
+2. Ist keiner mehr da, hilft der Server selbst: dort anmelden (SSH oder
+   Bildschirm), in den Arasul-Ordner wechseln und
+   `./arasul zweiter-faktor aus <benutzername>` eingeben. Danach genügen
+   Benutzername und Passwort.
+3. Schalten Sie den zweiten Faktor aus und mit dem neuen Telefon wieder ein.
+   Zum Ausschalten braucht es Passwort und einen Code.
+
+**Firmenordner:** Er kann keinen Code abfragen und nimmt mit zweitem Faktor Ihr
+Anmeldepasswort nicht mehr. Verbundene Rechner arbeiten weiter. Wer sich dort
+selbst anmeldet, erzeugt unter **Einstellungen → Zweiter Faktor** ein eigenes
+Passwort dafür. Einen weiteren Rechner verbinden Sie, solange der zweite Faktor
+aus ist; danach schalten Sie ihn wieder ein.
+
+Schlüssel für Apps und für das Ara-Kit arbeiten unverändert weiter.
 
 ---
 
@@ -1166,8 +1202,13 @@ Soll die Oberfläche öffentlich im Internet stehen, wählen Sie das ausdrückli
 2. `./arasul zugang oeffentlich arasul.ihre-firma.de`, der Name ist freiwillig.
    Arasul lehnt ab, solange noch jemand ein Startpasswort hat.
 
+3. Schalten Sie für jeden Administrator den zweiten Faktor ein
+   (**Einstellungen → Zweiter Faktor**). Arasul erinnert daran, verlangt es aber
+   nicht.
+
 Zurück geht es mit `./arasul zugang privat`. Legen Sie im öffentlichen Betrieb
-neue Personen an, lassen Sie sie das Startpasswort sofort wechseln.
+neue Personen an, kommen diese mit dem Startpasswort nur bis zur Seite, auf der
+sie ein eigenes wählen. Erst danach öffnen sich Apps und Firmenordner.
 
 **SSH nach der Installation:** Die Installation legt SSH auf Port 2222, dort
 gilt nur noch der Schlüssel. Melden Sie sich einmal von Ihrem Rechner an:

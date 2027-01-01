@@ -15,7 +15,7 @@ Jede Wegangabe der Form `Verwaltung → Bereich → Abschnitt` oder
 * Der Bereich nach „Verwaltung“ muss einer der Bereiche in `ansichten.mjs`
   sein (Personen, Apps, Läufe, Firmenordner, Modelle, System, Daten, Gerät).
 * Der Abschnitt nach „Einstellungen“ muss einer der vier persönlichen sein
-  (Profil, Passwort, Angemeldete Rechner, Erscheinungsbild).
+  (Profil, Passwort, Zweiter Faktor, Angemeldete Rechner, Erscheinungsbild).
 * Ein dritter Schritt unter Gerät, Daten oder System muss ein Abschnitt sein,
   den es dort gibt (Tabelle ABSCHNITTE).
 * Der Trenner ist immer der Pfeil. Ein `>` als Trenner ist ein alter Weg.
@@ -43,7 +43,7 @@ ANSICHTEN = 'scripts/test/ansichten.mjs'
 # nicht: danach laufen die Bilderreihen am Gerät, und dort gibt es sie nicht.
 OHNE_LOKALE_KI = ['KI-Zugang']
 
-EINSTELLUNGEN = ('Profil', 'Passwort', 'Angemeldete Rechner', 'Erscheinungsbild')
+EINSTELLUNGEN = ('Profil', 'Passwort', 'Zweiter Faktor', 'Angemeldete Rechner', 'Erscheinungsbild')
 
 # Abschnitte, die der Pfeil unter einem Bereich nennen darf. Fehlt ein Bereich
 # hier, ist der dritte Schritt dort nicht geprüft.
