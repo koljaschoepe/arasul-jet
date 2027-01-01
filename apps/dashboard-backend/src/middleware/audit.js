@@ -52,6 +52,8 @@ const SENSITIVE_FIELDS = [
   'wiederherstellungscode',
   // Zugaenge zu Anbietern draussen (`extern.schluessel`, KI-Zugang, J67).
   'schluessel',
+  // Codes des zweiten Faktors (J75).
+  'einmalcode',
 ];
 
 /**

@@ -7,6 +7,7 @@ const { verifyToken } = require('../utils/jwt');
 const logger = require('../utils/logger');
 const db = require('../database');
 const { PROFIL_SPALTEN } = require('../utils/profil');
+const { wegIstZu } = require('../services/auth/startpasswort');
 
 // PERF: Cache user lookups - userId → { user, expiresAt }
 const userCache = new Map();
@@ -154,6 +155,17 @@ async function requireAuth(req, res, next) {
     });
   }
 
+  // Oeffentlicher Betrieb und noch das Startpasswort (J75): erst wechseln.
+  if (wegIstZu(user, req)) {
+    return res.status(403).json({
+      error: {
+        code: 'PASSWORT_WECHSEL_NOETIG',
+        message: 'Bitte wählen Sie zuerst ein eigenes Passwort.',
+      },
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   // Attach user and token info to request
   req.user = user;
   req.tokenData = decoded;
@@ -209,7 +221,7 @@ async function optionalAuth(req, res, next) {
       [decoded.userId]
     );
 
-    if (result.rows.length > 0 && result.rows[0].is_active) {
+    if (result.rows[0]?.is_active && !wegIstZu(result.rows[0], req)) {
       req.user = result.rows[0];
       req.tokenData = decoded;
     }

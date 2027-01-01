@@ -85,20 +85,13 @@ describe('Authentication Routes', () => {
         .send({ username: 'admin', password: 'TestPassword123!' });
 
       expect(response.status).toBe(403);
-      expect(response.body.error.message).toContain('locked');
+      expect(response.body.error.message).toContain('gesperrt');
       // J34: nur dieser Code darf in der Oberflaeche „gesperrt" heissen.
       expect(response.body.error.code).toBe('ACCOUNT_LOCKED');
     });
 
     test('should return 401 if user does not exist', async () => {
-      // Reset mock to clear any leftover queued responses
-      db.query.mockReset();
-      // Mock not locked
-      db.query.mockResolvedValueOnce({ rows: [{ locked: false }] });
-      // Mock user not found
-      db.query.mockResolvedValueOnce({ rows: [] });
-      // Mock record login attempt
-      db.query.mockResolvedValueOnce({ rows: [] });
+      setupLoginMocks(db, validPasswordHash, { user: null });
 
       const response = await request(app)
         .post('/api/auth/login')
@@ -109,14 +102,7 @@ describe('Authentication Routes', () => {
     });
 
     test('should return 403 if user is inactive', async () => {
-      // Reset mock to clear any leftover queued responses
-      db.query.mockReset();
-      // Mock not locked
-      db.query.mockResolvedValueOnce({ rows: [{ locked: false }] });
-      // Mock inactive user
-      db.query.mockResolvedValueOnce({
-        rows: [{ ...mockUser, is_active: false, password_hash: validPasswordHash }],
-      });
+      setupLoginMocks(db, validPasswordHash, { user: { ...mockUser, is_active: false } });
 
       const response = await request(app)
         .post('/api/auth/login')
@@ -128,16 +114,7 @@ describe('Authentication Routes', () => {
     });
 
     test('should return 401 if password is incorrect', async () => {
-      // Reset mock to clear any leftover queued responses
-      db.query.mockReset();
-      // Mock not locked
-      db.query.mockResolvedValueOnce({ rows: [{ locked: false }] });
-      // Mock user found with password hash that won't match
-      db.query.mockResolvedValueOnce({
-        rows: [{ ...mockUser, password_hash: validPasswordHash }],
-      });
-      // Mock record failed login attempt
-      db.query.mockResolvedValueOnce({ rows: [] });
+      setupLoginMocks(db, validPasswordHash);
 
       const response = await request(app)
         .post('/api/auth/login')
@@ -165,7 +142,7 @@ describe('Authentication Routes', () => {
     /**
      * Phase D1: die Antwort sagt, ob das Passwort von jemand anderem stammt.
      * Die Oberflaeche verlangt dann den Wechsel, BEVOR sie die Shell zeigt.
-     * Das Backend sperrt deswegen nichts -- es sagt nur, was der Fall ist.
+     * Das Backend sperrt deswegen nur im oeffentlichen Betrieb (J75, pg-Reihe).
      */
     test('sagt, ob das Passwort von jemand anderem gesetzt wurde', async () => {
       setupLoginMocks(db, validPasswordHash, {

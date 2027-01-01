@@ -18,6 +18,7 @@ jest.mock('../../src/middleware/auth', () => ({ invalidateUserCache: jest.fn() }
 jest.mock('../../src/services/firmenordner/ordnerVerwaltung', () => ({
   istAn: jest.fn(),
   spiegleNutzer: jest.fn().mockResolvedValue(undefined),
+  eigenesPasswortGrund: jest.fn().mockResolvedValue(null),
 }));
 
 const db = require('../../src/database');
@@ -69,6 +70,13 @@ describe('setzePasswortAmGeraet', () => {
     firmenordner.istAn.mockReturnValue(true);
     datenbank({ gespiegelt: false });
     expect((await setzePasswortAmGeraet('admin', 'geheim1234')).gespiegelt).toBe(false);
+  });
+
+  test('mit eigenem Ordner-Passwort gibt es nichts zu melden', async () => {
+    firmenordner.istAn.mockReturnValue(true);
+    firmenordner.eigenesPasswortGrund.mockResolvedValueOnce('zweiter_faktor');
+    datenbank({ gespiegelt: false });
+    expect((await setzePasswortAmGeraet('admin', 'geheim1234')).gespiegelt).toBeNull();
   });
 
   test('unbekannter Benutzer und zu kurzes Passwort werfen', async () => {

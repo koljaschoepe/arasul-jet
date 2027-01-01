@@ -42,6 +42,7 @@ const {
   ServiceUnavailableError,
   UpstreamError,
 } = require('../../utils/errors');
+const { mussErstWechseln } = require('../auth/startpasswort');
 const dienst = require('./ordnerdienst');
 const pflege = require('./ordnerPflege');
 
@@ -602,6 +603,98 @@ async function mitDienst(was, tuEs) {
   }
 }
 
+/** Ein Passwort, das niemand kennt und niemand braucht. */
+const platzhalterPasswort = () => crypto.randomBytes(24).toString('base64url');
+
+/**
+ * Warum das Passwort der Anmeldung im Dateidienst NICHT gelten darf (J75), oder
+ * `null`. Der Dienst fragt nur nach Name und Passwort; was die Anmeldung am
+ * Geraet darueber hinaus verlangt, kennt er nicht.
+ *
+ *   zweiter_faktor  Der Mensch hat einen zweiten Faktor. Er bekommt ein eigenes
+ *                   Passwort fuer den Firmenordner (`setzeEigenesPasswort`).
+ *   startpasswort   Oeffentlicher Betrieb, und das Passwort ist noch das
+ *                   Startpasswort. Mit dem Wechsel kommt das neue herueber.
+ */
+async function eigenesPasswortGrund(benutzerId) {
+  const { rows } = await db.query(
+    `SELECT u.passwort_vom_admin,
+            EXISTS (SELECT 1 FROM public.zweiter_faktor z
+                     WHERE z.user_id = u.id AND z.aktiv_seit IS NOT NULL) AS zweiter_faktor
+       FROM public.admin_users u WHERE u.id = $1`,
+    [benutzerId]
+  );
+  if (rows[0]?.zweiter_faktor) {
+    return 'zweiter_faktor';
+  }
+  return mussErstWechseln(rows[0]) ? 'startpasswort' : null;
+}
+
+/** Das Ergebnis eines Setzens festhalten; `offen` ist der Satz aus `mitDienst`. */
+async function merkePasswortstand(benutzerId, gespiegelt, offen) {
+  await db.query(
+    `UPDATE public.firmenordner_nutzer
+        SET passwort_gespiegelt = $2, abgleich_offen = $3, abgeglichen_am = NOW()
+      WHERE user_id = $1`,
+    [benutzerId, gespiegelt, offen]
+  );
+}
+
+/**
+ * Das Passwort der Anmeldung im Dienst durch eines ersetzen, das niemand kennt.
+ * Ging es nicht, bleibt `passwort_gespiegelt` stehen, und `trenneUebrige` versucht es
+ * beim naechsten Lauf wieder. App-Token verbundener Rechner gelten weiter.
+ */
+async function trennePasswort(benutzerId) {
+  const spiegel = dienst.istAn() ? await spiegelZeile(benutzerId) : null;
+  if (!spiegel?.passwort_gespiegelt) {
+    return;
+  }
+  const offen = await mitDienst(`Passwort von ${spiegel.dienst_name} trennen`, () =>
+    dienst.setzePasswort(spiegel.dienst_id, platzhalterPasswort())
+  );
+  await merkePasswortstand(benutzerId, offen !== null, offen);
+}
+
+/**
+ * Nachholen, was `trennePasswort` offen liess, und was ein Umschalten auf den
+ * oeffentlichen Betrieb neu betrifft. Laeuft nach dem Start und alle fuenf
+ * Minuten (`index.js`); steht nichts an, ist es eine Abfrage. Wirft nie.
+ */
+async function trenneUebrige() {
+  if (!dienst.istAn()) {
+    return;
+  }
+  try {
+    const { rows } = await db.query(
+      `SELECT f.user_id FROM public.firmenordner_nutzer f
+         JOIN public.admin_users u ON u.id = f.user_id
+        WHERE f.passwort_gespiegelt
+          AND (u.passwort_vom_admin
+               OR EXISTS (SELECT 1 FROM public.zweiter_faktor z
+                           WHERE z.user_id = u.id AND z.aktiv_seit IS NOT NULL))
+        ORDER BY f.user_id`
+    );
+    for (const { user_id: benutzerId } of rows) {
+      if ((await eigenesPasswortGrund(benutzerId)) !== null) {
+        await trennePasswort(benutzerId);
+      }
+    }
+  } catch (err) {
+    logger.warn(`Firmenordner: Passwoerter trennen ging nicht -- ${err.message}`);
+  }
+}
+
+/** Ein eigenes Passwort fuer den Firmenordner. Wirft, wenn der Dienst es nicht nimmt. */
+async function setzeEigenesPasswort(benutzerId, passwort) {
+  const spiegel = dienst.istAn() ? await spiegelZeile(benutzerId) : null;
+  if (!spiegel) {
+    throw new ServiceUnavailableError('Der Firmenordner kennt dieses Konto noch nicht.');
+  }
+  await dienst.setzePasswort(spiegel.dienst_id, passwort);
+  await merkePasswortstand(benutzerId, false, null);
+}
+
 /**
  * Einen Menschen in den Dienst spiegeln, mit seinem Klartextpasswort.
  *
@@ -615,23 +708,30 @@ async function spiegleNutzer({ benutzerId, username, email, passwort }) {
     return;
   }
   const vorhanden = await spiegelZeile(benutzerId);
+  const grund = await eigenesPasswortGrund(benutzerId);
 
   if (vorhanden) {
+    if (grund === 'zweiter_faktor') {
+      // Der Firmenordner hat sein eigenes Passwort, ein neues Passwort der
+      // Anmeldung aendert daran nichts.
+      await trennePasswort(benutzerId);
+      return;
+    }
     const offen = await mitDienst(`Passwort von ${username} setzen`, () =>
-      dienst.setzePasswort(vorhanden.dienst_id, passwort)
+      dienst.setzePasswort(vorhanden.dienst_id, grund ? platzhalterPasswort() : passwort)
     );
-    await db.query(
-      `UPDATE public.firmenordner_nutzer
-          SET passwort_gespiegelt = $2, abgleich_offen = $3, abgeglichen_am = NOW()
-        WHERE user_id = $1`,
-      [benutzerId, offen === null, offen]
-    );
+    await merkePasswortstand(benutzerId, offen === null && !grund, offen);
     return;
   }
 
   let angelegt = null;
   const offen = await mitDienst(`Nutzer ${username} anlegen`, async () => {
-    angelegt = await dienst.legeNutzerAn({ name: username, anzeige: username, email, passwort });
+    angelegt = await dienst.legeNutzerAn({
+      name: username,
+      anzeige: username,
+      email,
+      passwort: grund ? platzhalterPasswort() : passwort,
+    });
   });
   if (!angelegt) {
     // Der Dienst hat den Menschen nicht angenommen. KEINE ZEILE ohne
@@ -644,14 +744,14 @@ async function spiegleNutzer({ benutzerId, username, email, passwort }) {
   await db.query(
     `INSERT INTO public.firmenordner_nutzer
        (user_id, dienst_id, dienst_name, passwort_gespiegelt, abgleich_offen, abgeglichen_am)
-     VALUES ($1, $2, $3, true, NULL, NOW())
+     VALUES ($1, $2, $3, $4, NULL, NOW())
      ON CONFLICT (user_id) DO UPDATE
        SET dienst_id = EXCLUDED.dienst_id,
            dienst_name = EXCLUDED.dienst_name,
-           passwort_gespiegelt = true,
+           passwort_gespiegelt = EXCLUDED.passwort_gespiegelt,
            abgleich_offen = NULL,
            abgeglichen_am = NOW()`,
-    [benutzerId, angelegt.id, angelegt.name]
+    [benutzerId, angelegt.id, angelegt.name, !grund]
   );
   // Und auf die Wurzel, wenn es eine gibt: ein neuer Mensch liest sie vom
   // ersten Tag an, ohne dass jemand ein Recht vergibt.
@@ -683,6 +783,12 @@ async function spiegleBeiAnmeldung({ benutzerId, username, email, passwort }) {
   }
   try {
     const vorhanden = await spiegelZeile(benutzerId);
+    // Gilt das Passwort der Anmeldung dort mit Absicht nicht (J75), gibt es
+    // nichts nachzutragen; ein eigenes Passwort bliebe sonst nicht stehen.
+    if (vorhanden && (await eigenesPasswortGrund(benutzerId)) !== null) {
+      await trennePasswort(benutzerId);
+      return;
+    }
     if (vorhanden && vorhanden.passwort_gespiegelt) {
       return;
     }
@@ -909,7 +1015,7 @@ async function holeNach() {
     // Ein Passwort, das niemand kennt und niemand braucht: der Zugang
     // entsteht erst beim naechsten Setzen. Ohne eines lehnt der Dienst das
     // Anlegen ab, und der Mensch haette gar kein Konto.
-    const platzhalter = crypto.randomBytes(24).toString('base64url');
+    const platzhalter = platzhalterPasswort();
     let angelegt = null;
     const offen = await mitDienst(`Nutzer ${mensch.username} nachtragen`, async () => {
       angelegt = await dienst.legeNutzerAn({
@@ -994,6 +1100,9 @@ async function holeNach() {
 
   // 5. Die Wurzel: jeder aktive Mensch liest, Administratoren schreiben.
   bericht.wurzel = await spiegleWurzelMitglieder();
+
+  // 6. Passwoerter, die im Dienst nicht gelten duerfen und dort noch stehen (J75).
+  await trenneUebrige();
 
   return bericht;
 }
@@ -1672,6 +1781,10 @@ module.exports = {
   nimmRechtZurueck,
   spiegleNutzer,
   spiegleBeiAnmeldung,
+  eigenesPasswortGrund,
+  trennePasswort,
+  trenneUebrige,
+  setzeEigenesPasswort,
   spiegleAktiv,
   spiegleLoeschung,
   holeNach,

@@ -38,6 +38,7 @@ const logger = require('../../utils/logger');
 // Passwort, der sie vergisst.
 const firmenordner = require('../firmenordner/ordnerVerwaltung');
 const { invalidateUserCache } = require('../../middleware/auth');
+const anmeldeSchutz = require('./anmeldeSchutz');
 
 /**
  * Change dashboard admin password
@@ -214,6 +215,10 @@ async function schreibePasswort(userId, newPassword, { changedBy, ipAddress, vom
   // (Selbstwechsel und Setzen durch den Administrator) kommen hier vorbei.
   invalidateUserCache(userId);
 
+  // Ein neues Passwort faengt mit neuen Versuchen an (J75): der Administrator
+  // oder der Weg am Geraet hilft damit sofort.
+  await anmeldeSchutz.hebeAuf(userId);
+
   // ZWEITE PASSWORTABLAGE, und hier ist die Stelle. `istAn()` steht davor,
   // weil der Name des Menschen in dieser Funktion nicht vorliegt und dafuer
   // eine EIGENE Abfrage noetig ist -- auf einem Geraet ohne Firmenordner soll
@@ -285,6 +290,11 @@ async function setzePasswortAmGeraet(username, neuesPasswort) {
       [ziel.id]
     );
     gespiegelt = zeile.rows[0]?.passwort_gespiegelt === true;
+    // Mit zweitem Faktor hat der Firmenordner sein eigenes Passwort (J75):
+    // nichts zu spiegeln ist dann kein Mangel.
+    if (!gespiegelt && (await firmenordner.eigenesPasswortGrund(ziel.id)) !== null) {
+      gespiegelt = null;
+    }
   }
   return { id: ziel.id, username: ziel.username, gespiegelt };
 }

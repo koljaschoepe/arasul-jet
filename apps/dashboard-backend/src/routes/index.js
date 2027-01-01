@@ -83,6 +83,7 @@ router.get('/_meta', (req, res) => {
 });
 
 // --- Core (top-level) ---
+router.use('/auth/zweiter-faktor', require('./zweiterFaktor'));
 router.use('/auth', require('./auth'));
 router.use('/docs', require('./docs'));
 // Die Darstellung der Oberflaeche, je Mensch (Phase H1). Bei den Kern-Wegen

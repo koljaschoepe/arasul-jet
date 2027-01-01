@@ -66,8 +66,11 @@ describe('routes/auth.js', () => {
     expect(quelle).not.toMatch(/maxAge:\s*\d+\s*\*/);
   });
 
-  it('jedes gesetzte Cookie nimmt die Token-Lebensdauer', () => {
-    const maxAges = quelle.match(/maxAge:\s*[^,\n]+/g) || [];
+  it('jedes Cookie der Sitzung nimmt die Token-Lebensdauer', () => {
+    // Das Cookie des bekannten Browsers (J75) gehoert nicht zur Sitzung.
+    const maxAges = (quelle.match(/maxAge:\s*[^,\n]+/g) || []).filter(
+      zeile => !zeile.includes('cookie.dauerMs')
+    );
     expect(maxAges.length).toBeGreaterThan(3);
     for (const zeile of maxAges) {
       expect(zeile).toContain('tokenLebensdauerMs()');

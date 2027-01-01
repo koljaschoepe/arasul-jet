@@ -72,6 +72,9 @@ const AUSLIEFERUNG = [
   // die Zeile ohnehin (ON DELETE CASCADE, Migration 182); sie steht hier,
   // damit der Reset das nicht der Reihenfolge ueberlassen muss.
   ['public.mitarbeiter_ausweise', 'Die Ausweise für Programme außerhalb des Browsers'],
+  // Der zweite Faktor (J75, Migration 224) gehoert zum Konto und faellt mit ihm.
+  ['public.zweiter_faktor_codes', 'Wiederherstellungscodes, nur als Prüfsumme'],
+  ['public.zweiter_faktor', 'Der zweite Faktor je Mensch, verschlüsselt'],
   ['public.app_staende', 'Test- und Livestand je App'],
   // Stufe 2 und nicht Stufe 1 (M5, Migration 199): ein Nachweis, wann welche
   // Fassung live ging oder zurueckfiel, kein Inhalt eines Menschen -- wie
@@ -123,6 +126,7 @@ const AUSLIEFERUNG = [
   ['public.ki_aufrufe', 'Protokoll der Modellaufrufe über die Schnittstelle'],
   ['public.llm_model_switches', 'Wechsel des aktiven Modells'],
   ['public.login_attempts', 'Anmeldeversuche'],
+  ['public.anmelde_sperren', 'Fehlversuche je Konto und Herkunft'],
   ['public.metrics_cpu', 'Messwerte, Prozessor'],
   ['public.metrics_disk', 'Messwerte, Speicherplatz'],
   ['public.metrics_gpu', 'Messwerte, Grafikeinheit'],

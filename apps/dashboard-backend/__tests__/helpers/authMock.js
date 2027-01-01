@@ -179,42 +179,27 @@ function setupAuthMocksSequential(db, options = {}) {
 }
 
 /**
- * Setup mocks for login flow
- *
- * Login flow (4 database queries):
- * 1. Rate limit check (failed_login_attempts)
- * 2. User lookup with password (admin_users)
- * 3. Session creation (active_sessions INSERT)
- * 4. Optional: cleanup/other
+ * Setup mocks for login flow (pattern-based, not order-dependent)
  *
  * @param {Object} db - Mocked database module
  * @param {string} passwordHash - Bcrypt hash of password
  * @param {Object} options - Configuration options
+ * @param {Object|null} options.user - null: das Konto gibt es nicht
+ * @param {boolean} options.accountLocked - diese Herkunft hat keinen Versuch mehr
  */
 function setupLoginMocks(db, passwordHash, options = {}) {
-  const {
-    user = mockUser,
-    accountLocked = false,
-    rateLimited = false
-  } = options;
+  const { user = mockUser, accountLocked = false } = options;
 
   db.query.mockReset();
-
-  // 1. Rate limit / lock check
-  db.query.mockResolvedValueOnce({
-    rows: [{ locked: accountLocked || rateLimited }]
+  db.query.mockImplementation(async query => {
+    if (query.includes('INSERT INTO public.anmelde_sperren')) {
+      return { rows: accountLocked ? [] : [{ fehlversuche: 1 }] };
+    }
+    if (query.includes('FROM admin_users')) {
+      return { rows: user ? [{ ...user, password_hash: passwordHash }] : [] };
+    }
+    return { rows: [], rowCount: 0 };
   });
-
-  // 2. User lookup with password
-  db.query.mockResolvedValueOnce({
-    rows: user ? [{ ...user, password_hash: passwordHash }] : []
-  });
-
-  // 3. Session creation (INSERT)
-  db.query.mockResolvedValueOnce({ rows: [] });
-
-  // 4. Any additional queries
-  db.query.mockResolvedValueOnce({ rows: [] });
 }
 
 /**

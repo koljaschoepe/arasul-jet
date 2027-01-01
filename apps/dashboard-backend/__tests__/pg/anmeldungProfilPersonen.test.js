@@ -190,16 +190,17 @@ beschreibe('Anmeldung, Profil und Personen gegen echtes Postgres', () => {
     expect(rows).toEqual([{ success: false }]);
   });
 
-  test('ein falsches Passwort wird abgewiesen und am Konto gezaehlt', async () => {
+  test('ein falsches Passwort wird abgewiesen und je Konto und Herkunft gezaehlt', async () => {
     const res = await request(app)
       .post('/api/auth/login')
       .send({ username: 'admin', password: 'falsch-falsch' });
     expect(res.status).toBe(401);
 
     const { rows } = await db.query(
-      "SELECT login_attempts FROM admin_users WHERE username = 'admin'"
+      `SELECT s.fehlversuche FROM anmelde_sperren s
+         JOIN admin_users u ON s.konto = 'id:' || u.id WHERE u.username = 'admin'`
     );
-    expect(rows[0].login_attempts).toBe(1);
+    expect(rows).toEqual([{ fehlversuche: 1 }]);
   });
 
   test('die Anmeldung mit Benutzername traegt Token, Sitzung und Profil', async () => {

@@ -5,6 +5,8 @@
 
 const rateLimit = require('express-rate-limit');
 const logger = require('../utils/logger');
+const { irgendeineKennung } = require('../services/auth/bekanntesGeraet');
+const { herkunftVonAdresse } = require('../services/auth/anmeldeSchutz');
 
 /**
  * Check if rate limiting is disabled (for testing)
@@ -31,7 +33,9 @@ function createLimiter(name, windowMs, max, errorMessage, extraOptions = {}) {
     message: buildEnvelope(),
     standardHeaders: true,
     legacyHeaders: false,
-    validate: { trustProxy: false }, // Suppress trust proxy warning (behind Traefik)
+    // trustProxy: behind Traefik. keyGeneratorIpFallback: `loginLimiter` nimmt
+    // die Herkunft aus `anmeldeSchutz`, die IPv6 selbst je /64 zaehlt.
+    validate: { trustProxy: false, keyGeneratorIpFallback: false },
     handler: (req, res) => {
       logger.warn(`${name} rate limit exceeded for IP: ${req.ip}`);
       res.status(429).json(buildEnvelope());
@@ -58,20 +62,33 @@ function createLimiter(name, windowMs, max, errorMessage, extraOptions = {}) {
  * Fehlschlaegen.
  *
  * DIE SCHARFE SPERRE STEHT WOANDERS, und sie weiss mehr als diese hier: fuenf
- * Fehlversuche JE KONTO sperren es fuenfzehn Minuten
- * (`services/postgres/init/002_auth_schema.sql`, `record_login_attempt`). Sie
- * kennt den Namen, den jemand zu raten versucht; diese Drossel kennt nur eine
- * IP, hinter der ein ganzes Haus sitzt. Ihre Aufgabe ist deshalb die andere:
+ * Fehlversuche je Konto UND Herkunft sperren diese Herkunft fuenfzehn Minuten
+ * (`services/auth/anmeldeSchutz.js`, J75). Sie kennt den Namen, den jemand zu
+ * raten versucht; diese Drossel kennt nur eine IP, hinter der ein ganzes Haus
+ * sitzt. Ihre Aufgabe ist deshalb die andere:
  * ein Sprayen ueber VIELE Konten bremsen, das der Kontosperre je einzeln nie
  * auffiele. Dreissig Fehlschlaege je Viertelstunde und IP sind dafuer eng --
  * es sind sechs gesperrte Konten in der Zeit, in der eines gesperrt bleibt.
+ *
+ * Ein Browser, in dem sich schon jemand angemeldet hat, zaehlt fuer sich
+ * (`bekanntesGeraet.js`): das Raten eines anderen hinter derselben Adresse
+ * trifft ihn nicht. Und die Rueckfrage nach dem Code des zweiten Faktors ist
+ * ein 401, aber kein Fehlversuch -- das Passwort war richtig.
  */
 const loginLimiter = createLimiter(
   'Login',
   15 * 60 * 1000,
   30,
   'Too many failed login attempts from this IP, please try again after 15 minutes',
-  { skipSuccessfulRequests: true }
+  {
+    skipSuccessfulRequests: true,
+    requestWasSuccessful: (req, res) =>
+      res.statusCode < 400 || res.locals.fehlerCode === 'ZWEITER_FAKTOR_NOETIG',
+    keyGenerator: req => {
+      const kennung = irgendeineKennung(req.cookies);
+      return kennung ? `browser:${kennung}` : herkunftVonAdresse(req.ip);
+    },
+  }
 );
 
 /**

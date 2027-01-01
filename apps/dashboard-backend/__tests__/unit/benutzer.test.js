@@ -349,8 +349,10 @@ describe('/api/benutzer', () => {
     expect(historie.params[0]).toBe(2);
     expect(historie.params[2]).toBe('admin');
     expect(blacklistAllUserTokens).toHaveBeenCalledWith('2');
-    // Genau eine Abfrage vor der Transaktion, nicht zwei fuer dieselbe Zeile.
-    expect(db.query).toHaveBeenCalledTimes(1);
+    // Die Zeile wird einmal gelesen, nicht zweimal; dazu fallen die Sperren (J75).
+    const texte = db.query.mock.calls.map(c => c[0]);
+    expect(texte).toHaveLength(2);
+    expect(texte[1]).toContain('DELETE FROM public.anmelde_sperren');
   });
 
   test('PUT /:id/passwort auf das eigene Konto ist 400', async () => {
