@@ -50,6 +50,11 @@
 #                                             mit UID 1000 anlegen und dort weiter
 #   ./install.sh --hilfe
 #
+# DIE IMAGES kommen fertig vom Release, wenn es sie fuer diesen Rechner gibt
+# (J70, scripts/lib/fertige-images.sh). Was fehlt, baut das Geraet.
+#   ARASUL_SELBST_BAUEN=ja ./install.sh                alles hier bauen
+#   ARASUL_IMAGES_QUELLE=/pfad/oder/adresse ./install.sh   die Dateien von dort
+#
 # EINE ERSTINSTALLATION PRUEFT ALLES VORHER (J69, scripts/lib/vorabpruefung.sh)
 # und nennt jeden Verstoss mit Abhilfe, bevor sie irgendetwas aendert.
 #
@@ -636,12 +641,12 @@ if [ "$FORTSETZUNG" = true ]; then
 fi
 
 if [ "$AKTUALISIERUNG" = true ]; then
-  sagen "Aktualisierung laeuft. Die Images werden hier gebaut, WAEHREND der alte"
-  sagen "Stapel noch laeuft; abgeschaltet wird erst danach."
+  sagen "Aktualisierung laeuft. Die Images werden geladen oder gebaut, WAEHREND"
+  sagen "der alte Stapel noch laeuft; abgeschaltet wird erst danach."
   echo ""
   exec bash "${WURZEL}/arasul" bootstrap --aktualisierung
 fi
 
-sagen "Bootstrap laeuft. Das dauert, weil die Images am Geraet gebaut werden."
+sagen "Bootstrap laeuft. Das dauert: fertige Images werden geladen, fehlende hier gebaut."
 echo ""
 exec bash "${WURZEL}/arasul" bootstrap

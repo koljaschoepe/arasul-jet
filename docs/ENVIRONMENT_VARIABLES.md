@@ -562,6 +562,15 @@ Gerät von vor 0.11.0 und bleibt, wie es war: eine Aktualisierung trägt nichts 
 | BAU_NEBENEINANDER         | (leer)            | Wie viele Images zugleich gebaut werden. Auf kleinen Servern `1`, sonst entscheidet Docker.                                                                                                                                                |
 | ZUGANG_WARTEN             | 60                | Sekunden, die der Start nach einem Neustart auf das private Netz wartet, bevor der Reverse Proxy ohne es hochfährt.                                                                                                                        |
 
+Die Umgebung von `install.sh`, `./arasul bootstrap` und `./arasul update` kennt
+dazu zwei Schalter für die Images. Sie stehen nicht in der `.env`, sie gelten für
+den einen Aufruf (`scripts/lib/fertige-images.sh`, J70).
+
+| Variable             | Default        | Description                                                                                                                                         |
+| -------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ARASUL_IMAGES_QUELLE | (das Artefakt) | Adresse oder Ordner, aus dem die fertigen Images kommen. Geht der Zeile `quelle` in `arasul-images.txt` vor; Prüfsumme und Digest gelten weiterhin. |
+| ARASUL_SELBST_BAUEN  | (leer)         | `ja`: nichts laden, alle Images hier bauen. Gilt für diesen Ordner, `nein` nimmt es zurück.                                                         |
+
 ### Das Gerät aktualisiert sich selbst (J39)
 
 Diese beiden liest das **Backend** (`services/betrieb/fassungsdienst.js`); die
