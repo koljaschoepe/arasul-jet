@@ -748,7 +748,7 @@ Klartext in der `.env` steht und es keine Datenbank gibt.
 | ------------- | ------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `firmennetz`  | allen IPv4-Adressen                                           | von selbst auf einem Rechner ohne öffentliche Adresse                |
 | `privat`      | der Adresse des privaten Netzes, ohne ein solches `127.0.0.1` | von selbst auf einem Server im Internet, sonst mit `--zugang privat` |
-| `oeffentlich` | allen Adressen                                                | nur ausdrücklich, und erst wenn niemand mehr ein Startpasswort hat   |
+| `oeffentlich` | allen Adressen, IPv6 nur mit eigenem Netz (siehe unten)       | nur ausdrücklich, und erst wenn niemand mehr ein Startpasswort hat   |
 | (kein Wert)   | allen Adressen                                                | Geräte von vor 0.11.0; eine Aktualisierung ändert daran nichts       |
 
 Als Server im Internet gilt ein Rechner mit öffentlicher IPv4, mit öffentlicher
@@ -770,9 +770,21 @@ Ende die zwei Schritte: Passwort wechseln, dann `./arasul zugang oeffentlich`.
 
 Im Zugang `oeffentlich` entscheidet das Backend über Startpasswörter (J75): eine
 Sitzung mit einem Passwort, das ein anderer gesetzt hat, erreicht nur die Wege
-des Wechsels (`services/auth/startpasswort.js`), und der Firmenordner bekommt
-ein solches Passwort nicht. `./arasul zugang oeffentlich` nennt außerdem die
-Zahl der Administratoren ohne zweiten Faktor; das ist ein Hinweis, keine Sperre.
+des Wechsels (`services/auth/oeffentlich.js`), und der Firmenordner bekommt
+ein solches Passwort nicht. Ebenso erreicht ein Administrator ohne zweiten Faktor
+nur die Wege der Einrichtung (J71); `./arasul zugang oeffentlich` nennt ihre
+Zahl. Terminal und `POST /api/auth/setup` sind dort zu, und ohne ein Konto lehnt
+der Befehl ab.
+
+**IPv6 im Zugang `oeffentlich` (J71).** Ohne Netz mit IPv6 reicht Docker diese
+Verbindungen durch `docker-proxy`, und Traefik sieht für jeden Aufrufer dieselbe
+Adresse; die Drosseln der Anmeldung zählen aber je Adresse. `ARASUL_EINGANG=ipv6` gibt
+Traefik deshalb ein eigenes Netz (`compose/eingang/ipv6.yaml`), und die Adresse
+bleibt erhalten. Das braucht Docker 28; fehlt es, hört Arasul öffentlich nur auf
+IPv4 (`zugang_eingang` in `scripts/lib/zugang.sh`).
+
+**Eigene Domain (J71).** `./arasul domain <name>` setzt `ARASUL_DOMAIN`, siehe
+[NETZNAME_UND_ZERTIFIKAT.md](NETZNAME_UND_ZERTIFIKAT.md#eigene-domain-mit-öffentlichem-zertifikat-j71).
 
 Eingriffe außerhalb des Arasul-Ordners (Benutzer anlegen, Härtung von SSH und
 Firewall) geschehen mit Tastatur nur nach einer Rückfrage, ohne Tastatur nach
