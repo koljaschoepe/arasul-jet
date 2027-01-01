@@ -16,6 +16,12 @@ export interface AnmeldeFehler {
   name?: string;
 }
 
+/** Fehler, nach denen nur der Code noch einmal gebraucht wird (J75). */
+export const CODE_FEHLER: ReadonlySet<string> = new Set([
+  'ZWEITER_FAKTOR_FALSCH',
+  'ZWEITER_FAKTOR_GEBREMST',
+]);
+
 const KONTO_IN_ORDNUNG = 'Mit dem Konto ist alles in Ordnung.';
 
 export function anmeldeFehlerText(fehler: AnmeldeFehler, zeitUm = false): string {
@@ -24,7 +30,11 @@ export function anmeldeFehlerText(fehler: AnmeldeFehler, zeitUm = false): string
   }
   switch (fehler.code) {
     case 'ACCOUNT_LOCKED':
-      return 'Dieses Konto ist nach zu vielen falschen Passwörtern für 15 Minuten gesperrt. Danach geht es wieder; sofort hilft der Administrator.';
+      return 'Nach zu vielen Fehlversuchen ist dieses Konto von hier aus für 15 Minuten gesperrt. Danach geht es wieder; sofort hilft der Administrator.';
+    case 'ZWEITER_FAKTOR_FALSCH':
+      return 'Der Code stimmt nicht oder wurde schon benutzt. Nehmen Sie den nächsten aus der App.';
+    case 'ZWEITER_FAKTOR_GEBREMST':
+      return 'Für dieses Konto gab es zu viele falsche Codes. Ein Wiederherstellungscode geht weiterhin, und jeder Browser, in dem Sie sich schon mit Code angemeldet haben.';
     case 'ACCOUNT_DISABLED':
       return 'Dieses Konto ist stillgelegt. Bitte den Administrator ansprechen.';
     case 'ORIGIN_NOT_ALLOWED':

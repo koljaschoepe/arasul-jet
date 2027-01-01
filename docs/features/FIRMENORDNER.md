@@ -216,6 +216,16 @@ Oberfläche oder über `arasul.mjs login`: wer sich anmeldet, hat das Passwort
 gerade bewiesen, und das Gerät spiegelt es dann einmal. Vorher kam er erst
 herein, wenn jemand sein Passwort setzte oder er es wechselte.
 
+**Wann das Passwort der Anmeldung im Dienst nicht gilt (J75).** Der Dienst
+fragt nach Name und Passwort und kennt sonst nichts. Hat ein Mensch einen
+zweiten Faktor, oder trägt er im Zugang `oeffentlich` noch das Startpasswort,
+steht dort deshalb ein Zufallswert und `passwort_gespiegelt = false`
+(`ordnerVerwaltung.eigenesPasswortGrund`). App-Tokens verbundener Rechner
+bleiben. Mit zweitem Faktor erzeugt sich der Mensch unter Einstellungen →
+Zweiter Faktor ein eigenes Passwort für den Dienst; beim Ausschalten gilt wieder
+das der Anmeldung. Antwortet der Dienst gerade nicht, holt `trenneUebrige` es
+nach, nach dem Start und alle fünf Minuten.
+
 ### Der Sync-Klient kommt nicht durch eine Forward-Auth
 
 Er hat das Sitzungs-Cookie nie. Deshalb steht **keine** Forward-Auth vor dem

@@ -41,6 +41,7 @@ aufraeumen() {
   ssh -o ConnectTimeout=10 "$GERAET" \
     "docker exec -i postgres-db psql -U arasul -d arasul_db -tA -v ON_ERROR_STOP=1" <<SQL
 DELETE FROM login_attempts WHERE username = '${SPERRKONTO}';
+DELETE FROM anmelde_sperren WHERE konto IN (SELECT 'id:' || id FROM admin_users WHERE username = '${SPERRKONTO}');
 DELETE FROM admin_users WHERE username = '${SPERRKONTO}';
 SQL
   local rest

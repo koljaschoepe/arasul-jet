@@ -518,6 +518,7 @@ async function loescheBenutzer({ userId, username, role, uebernehmer = null }) {
     // IP-Adresse ist ein personenbezogenes Datum. Ob die
     // Aufbewahrungspflicht (Art. 17 (3) (b)) sie deckt oder ob auch sie zu
     // ersetzen ist, ist eine Rechtsfrage und keine Frage an den Code.
+    await client.query('DELETE FROM public.anmelde_sperren WHERE konto = $1', [`id:${userId}`]);
     await anon('login_attempts', `UPDATE login_attempts SET username = $2 WHERE username = $1`, [
       username,
       ANONYM,

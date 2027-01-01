@@ -538,6 +538,12 @@ if (alsServerGestartet) {
       globalIntervals.push(zeitgeber);
     }
 
+    // Passwoerter, die im Firmenordner nicht gelten duerfen (J75): einmal jetzt
+    // und dann alle fuenf Minuten, falls der Dienst gerade nicht antwortete.
+    const { trenneUebrige } = require('./services/firmenordner/ordnerVerwaltung');
+    globalTimeouts.push(setTimeout(trenneUebrige, 30 * 1000));
+    globalIntervals.push(setInterval(trenneUebrige, 5 * 60 * 1000));
+
     // Der Schluesselwaechter (J37): alle fuenf Minuten nachlesen, ob der
     // Schluessel dieses Geraets noch zur letzten Sicherung passt, und den Admin
     // EINMAL je Pruefung benachrichtigen -- siehe `schluesselWaechter.js`.

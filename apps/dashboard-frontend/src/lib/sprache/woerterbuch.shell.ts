@@ -510,8 +510,6 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Dieses Gerät hat noch nie gesichert.': 'This device has never backed up.',
   'Dieses Konto ist der erste Administrator dieses Geräts. Danach ist diese Seite gesperrt.':
     'This account is the first administrator of this device. After that this page is locked.',
-  'Dieses Konto ist nach zu vielen falschen Passwörtern für 15 Minuten gesperrt. Danach geht es wieder; sofort hilft der Administrator.':
-    'This account is locked for 15 minutes after too many wrong passwords. After that it works again; the administrator can help immediately.',
   'Dieses Konto ist stillgelegt. Bitte den Administrator ansprechen.':
     'This account has been deactivated. Please contact the administrator.',
   Dokument: 'Document',
@@ -1693,4 +1691,51 @@ export const WOERTER_SHELL: Record<string, string> = {
     'Only this flow then sends its content there.',
   'Kein KI-Modell eingerichtet.': 'No AI model set up.',
   'Der KI-Zugang nennt kein Modell für Bilder.': 'The AI access names no model for images.',
+
+  // Zweiter Faktor (J75)
+  'Zweiter Faktor': 'Second factor',
+  'QR-Code für die Authenticator-App': 'QR code for the authenticator app',
+  'Ihre Wiederherstellungscodes': 'Your recovery codes',
+  'Ist das Telefon weg, kommen Sie mit einem davon herein. Jeder gilt einmal. Sie stehen nur jetzt hier: bewahren Sie sie getrennt vom Telefon auf.':
+    'If your phone is gone, one of these lets you in. Each works once. They are shown only now: keep them separate from your phone.',
+  Herunterladen: 'Download',
+  'Ich habe sie gesichert': 'I have saved them',
+  Einrichten: 'Set up',
+  'Sie brauchen eine Authenticator-App auf dem Telefon, zum Beispiel die, die Sie schon für andere Konten nutzen.':
+    'You need an authenticator app on your phone, for example the one you already use for other accounts.',
+  'Mit der App verbinden': 'Connect the app',
+  'Scannen Sie den QR-Code in der App und geben Sie den Code ein, den sie danach zeigt. Erst damit ist der zweite Faktor an.':
+    'Scan the QR code in the app and enter the code it then shows. Only then is the second factor on.',
+  'Oder von Hand eintippen': 'Or type it in',
+  'Code aus der App': 'Code from the app',
+  'Der Zustand ließ sich nicht laden.': 'The status could not be loaded.',
+  'Eingeschaltet seit': 'On since',
+  Wiederherstellungscodes: 'Recovery codes',
+  'Für den Fall, dass das Telefon weg ist. Neue Codes ersetzen die alten.':
+    'In case your phone is gone. New codes replace the old ones.',
+  'Neue Codes': 'New codes',
+  Noch: 'Still',
+  'von 10 übrig.': 'of 10 left.',
+  'Passwort für den Firmenordner': 'Password for the company folder',
+  'Der Firmenordner kennt keinen Code und nimmt Ihr Anmeldepasswort deshalb nicht mehr. Verbundene Rechner arbeiten weiter. Wer sich dort selbst anmeldet, braucht dieses eigene Passwort; ein neues ersetzt das alte.':
+    'The company folder cannot ask for a code, so it no longer accepts your sign-in password. Connected computers keep working. To sign in there yourself, you need this separate password; a new one replaces the old one.',
+  'Passwort erzeugen': 'Generate password',
+  'Es steht nur jetzt hier.': 'It is shown only now.',
+  'Danach genügt zum Anmelden wieder das Passwort.':
+    'After that, the password alone is enough to sign in again.',
+  'Zum Passwort kommt bei der Anmeldung ein Code von Ihrem Telefon. Freiwillig, und empfohlen, wenn das Gerät aus dem Internet erreichbar ist.':
+    'When you sign in, a code from your phone is added to the password. Optional, and recommended if the device can be reached from the internet.',
+  Code: 'Code',
+  'Sechs Ziffern aus Ihrer Authenticator-App. Telefon nicht da? Dann geht hier auch ein Wiederherstellungscode.':
+    'Six digits from your authenticator app. Phone not at hand? A recovery code works here too.',
+  'Nach zu vielen Fehlversuchen ist dieses Konto von hier aus für 15 Minuten gesperrt. Danach geht es wieder; sofort hilft der Administrator.':
+    'After too many failed attempts, this account is locked from here for 15 minutes. After that it works again; the administrator can help right away.',
+  'Für dieses Konto gab es zu viele falsche Codes. Ein Wiederherstellungscode geht weiterhin, und jeder Browser, in dem Sie sich schon mit Code angemeldet haben.':
+    'There were too many wrong codes for this account. A recovery code still works, and so does any browser in which you have already signed in with a code.',
+  'Der Code stimmt nicht oder wurde schon benutzt. Nehmen Sie den nächsten aus der App.':
+    'The code is incorrect or has already been used. Use the next one from the app.',
+  'Der Code stimmt nicht oder wurde schon benutzt.':
+    'The code is incorrect or has already been used.',
+  'Nach dem Code des zweiten Faktors fragt dieser Befehl noch nicht. Schalten Sie ihn zum Verbinden kurz aus. Ist der Rechner verbunden, arbeitet er auch mit zweitem Faktor weiter.':
+    'This command does not ask for the code of the second factor yet. Turn it off briefly to connect. Once the computer is connected, it keeps working with the second factor on.',
 };

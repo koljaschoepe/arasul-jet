@@ -25,6 +25,10 @@ export const SAETZE_BETRIEB: Record<string, string> = {
   '{} Schritte sind nicht durchgelaufen. Die Datenbank ist trotzdem geleert, das lässt sich nicht zurücknehmen.':
     '{} steps did not run through. The database has been emptied anyway, and this cannot be undone.',
 
+  // Zweiter Faktor (J75)
+  'Eingeschaltet seit {}.': 'On since {}.',
+  'Noch {} von 10 übrig.': '{} of 10 left.',
+
   // Gerät
   'Hier läuft Fassung {}.': 'This device runs version {}.',
   'Die Fassung davor (Stand {}.{}.{}) lässt sich wieder holen.':

@@ -247,14 +247,16 @@ async function blacklistToken(token) {
 }
 
 /**
- * Blacklist all user tokens (logout all sessions)
+ * Blacklist all user tokens (logout all sessions). `ausser`: die Kennung (jti)
+ * einer Sitzung, die stehen bleibt.
  */
-async function blacklistAllUserTokens(userId) {
+async function blacklistAllUserTokens(userId, { ausser = null } = {}) {
   try {
     // Get all active sessions for user
     const sessions = await db.query(
-      'SELECT token_jti, expires_at FROM active_sessions WHERE user_id = $1',
-      [userId]
+      `SELECT token_jti, expires_at FROM active_sessions
+        WHERE user_id = $1 AND ($2::text IS NULL OR token_jti <> $2)`,
+      [userId, ausser]
     );
 
     // Blacklist all tokens
@@ -268,7 +270,11 @@ async function blacklistAllUserTokens(userId) {
     }
 
     // Delete all active sessions
-    await db.query('DELETE FROM active_sessions WHERE user_id = $1', [userId]);
+    await db.query(
+      `DELETE FROM active_sessions
+        WHERE user_id = $1 AND ($2::text IS NULL OR token_jti <> $2)`,
+      [userId, ausser]
+    );
 
     // Invalidate all cached tokens for this user
     for (const session of sessions.rows) {

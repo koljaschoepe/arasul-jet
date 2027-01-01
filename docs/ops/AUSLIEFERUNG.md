@@ -768,6 +768,12 @@ Docker-Watchdog die Bindung innerhalb einer Minute nach. Ansehen und ändern:
 `--zugang oeffentlich` installiert deshalb erst einmal `privat` und nennt am
 Ende die zwei Schritte: Passwort wechseln, dann `./arasul zugang oeffentlich`.
 
+Im Zugang `oeffentlich` entscheidet das Backend über Startpasswörter (J75): eine
+Sitzung mit einem Passwort, das ein anderer gesetzt hat, erreicht nur die Wege
+des Wechsels (`services/auth/startpasswort.js`), und der Firmenordner bekommt
+ein solches Passwort nicht. `./arasul zugang oeffentlich` nennt außerdem die
+Zahl der Administratoren ohne zweiten Faktor; das ist ein Hinweis, keine Sperre.
+
 Eingriffe außerhalb des Arasul-Ordners (Benutzer anlegen, Härtung von SSH und
 Firewall) geschehen mit Tastatur nur nach einer Rückfrage, ohne Tastatur nach
 den Schaltern.

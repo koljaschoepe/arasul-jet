@@ -116,6 +116,11 @@ components:
           type: string
           format: password
           example: SecurePassword123!
+        einmalcode:
+          type: string
+          maxLength: 64
+          description: Code of the authenticator app or a recovery code; only with a second factor
+          example: '123456'
 
     LoginResponse:
       type: object
@@ -224,7 +229,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
         '401':
-          description: Invalid credentials
+          description: Invalid credentials, or the code of the second factor is missing (ZWEITER_FAKTOR_NOETIG) or wrong
           content:
             application/json:
               schema:

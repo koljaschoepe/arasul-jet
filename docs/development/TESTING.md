@@ -105,8 +105,9 @@ mit dem **echten Pool** gegen eine Datenbank fährt, deren Schema die volle
 Migrationskette ist. Gemockt ist an der Datenbank nichts.
 
 Sie deckt ab: Einrichtung des ersten Administrators, Anmeldung mit Name und
-E-Mail, Fehlversuche (`record_login_attempt`) bis zur Sperre
-(`is_user_locked`), Sitzung und Token (`active_sessions`, `token_blacklist`),
+E-Mail, Fehlversuche je Konto und Herkunft bis zur Sperre
+(`anmelde_sperren`), den zweiten Faktor und das Startpasswort im öffentlichen
+Betrieb (`zweiterFaktor.test.js`), Sitzung und Token (`active_sessions`, `token_blacklist`),
 `/api/auth/session`, `/api/auth/me`, `/api/auth/verify`,
 Abmelden; das eigene Profil (`/api/profil`, Bild, `/api/darstellung`,
 Passwortwechsel samt `password_history`); die Personen in der Verwaltung

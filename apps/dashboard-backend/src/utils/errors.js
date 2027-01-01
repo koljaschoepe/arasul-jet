@@ -47,6 +47,17 @@ class UnauthorizedError extends ApiError {
   }
 }
 
+/**
+ * Das Passwort stimmt, der Code des zweiten Faktors fehlt oder stimmt nicht
+ * (J75). 401 mit eigenem Code, damit ein Klient nach dem Code fragt statt noch
+ * einmal nach dem Passwort.
+ */
+class ZweiterFaktorError extends ApiError {
+  constructor(message, code = 'ZWEITER_FAKTOR_NOETIG') {
+    super(message, { statusCode: 401, code });
+  }
+}
+
 class TokenExpiredError extends ApiError {
   constructor(message = 'Die Anmeldung ist abgelaufen.') {
     super(message, { statusCode: 401, code: 'TOKEN_EXPIRED' });
@@ -237,6 +248,7 @@ module.exports = {
   ApiError,
   ValidationError,
   UnauthorizedError,
+  ZweiterFaktorError,
   TokenExpiredError,
   InvalidTokenError,
   TokenRevokedError,

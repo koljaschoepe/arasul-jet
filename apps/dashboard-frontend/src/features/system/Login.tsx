@@ -6,7 +6,7 @@ import { useApi } from '../../hooks/useApi';
 import { Button, Input, Label } from '@marken';
 import { AuthCard, AuthError, AUTH_FIELD } from '@/components/ui/AuthCard';
 import { PLATFORM_NAME, SUPPORT_EMAIL, PLATFORM_WEBSITE } from '@/config/branding';
-import { anmeldeFehlerText, type AnmeldeFehler } from './anmeldeFehler';
+import { anmeldeFehlerText, CODE_FEHLER, type AnmeldeFehler } from './anmeldeFehler';
 
 /** So lange wartet die Anmeldung auf das Gerät (wie `useApi` ohne eigenes Signal). */
 const ANMELDE_FRIST_MS = 30_000;
@@ -14,6 +14,7 @@ const ANMELDE_FRIST_MS = 30_000;
 const LoginSchema = z.object({
   username: z.string().min(1),
   password: z.string().min(1),
+  einmalcode: z.string(),
 });
 
 type LoginFormValues = z.infer<typeof LoginSchema>;
@@ -36,12 +37,18 @@ interface LoginProps {
 function Login({ onLoginSuccess, firmenname }: LoginProps) {
   const api = useApi();
   const [error, setError] = useState('');
+  // Zweiter Schritt (J75): Name und Passwort stimmen, es fehlt der Code. Beide
+  // bleiben im Formular und gehen mit dem Code noch einmal mit; das Gerät merkt
+  // sich dazwischen nichts.
+  const [mitCode, setMitCode] = useState(false);
   // P2.9.3: AbortController + mounted-flag so the login fetch does not write
   // localStorage / call onLoginSuccess on an unmounted component if the user
   // closes the tab right after pressing submit.
   const submitAbortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
   useEffect(() => {
+    // Im StrictMode laeuft der Effekt zweimal; ohne das bliebe der Wert `false`.
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       submitAbortRef.current?.abort();
@@ -52,10 +59,11 @@ function Login({ onLoginSuccess, firmenname }: LoginProps) {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(LoginSchema),
-    defaultValues: { username: '', password: '' },
+    defaultValues: { username: '', password: '', einmalcode: '' },
   });
 
   // Focus the username field on mount (replaces the removed autoFocus prop).
@@ -67,7 +75,21 @@ function Login({ onLoginSuccess, firmenname }: LoginProps) {
 
   const username = watch('username');
   const password = watch('password');
-  const canSubmit = Boolean(username && password);
+  const einmalcode = watch('einmalcode').trim();
+  const canSubmit = Boolean(username && password && (!mitCode || einmalcode));
+
+  const codeRef = useRef<HTMLInputElement | null>(null);
+  const { ref: registerCodeRef, ...codeField } = register('einmalcode');
+  useEffect(() => {
+    if (mitCode) codeRef.current?.focus();
+  }, [mitCode]);
+
+  const zurueck = () => {
+    setError('');
+    setValue('einmalcode', '');
+    setValue('password', '');
+    setMitCode(false);
+  };
 
   const onSubmit = async (values: LoginFormValues) => {
     setError('');
@@ -82,10 +104,15 @@ function Login({ onLoginSuccess, firmenname }: LoginProps) {
       abbruch.abort();
     }, ANMELDE_FRIST_MS);
     try {
-      const data = await api.post<LoginResponseData>('/auth/login', values, {
-        showError: false,
-        signal: abbruch.signal,
-      });
+      const data = await api.post<LoginResponseData>(
+        '/auth/login',
+        {
+          username: values.username,
+          password: values.password,
+          ...(mitCode && { einmalcode: values.einmalcode.trim() }),
+        },
+        { showError: false, signal: abbruch.signal }
+      );
       if (!mountedRef.current) return;
       localStorage.setItem('arasul_token', data.token);
       localStorage.setItem('arasul_user', JSON.stringify(data.user));
@@ -93,6 +120,17 @@ function Login({ onLoginSuccess, firmenname }: LoginProps) {
     } catch (err: unknown) {
       if (!mountedRef.current) return;
       if ((err as Error)?.name === 'AbortError' && !zeitUm) return;
+      const code = (err as AnmeldeFehler)?.code;
+      if (code === 'ZWEITER_FAKTOR_NOETIG') {
+        setMitCode(true);
+        return;
+      }
+      if (mitCode) {
+        setValue('einmalcode', '');
+        // Name oder Passwort gelten nicht mehr: dann beginnt es von vorn.
+        if (code === 'UNAUTHORIZED') setMitCode(false);
+        else if (CODE_FEHLER.has(code ?? '')) codeRef.current?.focus();
+      }
       console.error('Login error:', err);
       // Die /auth/login-Antwort fängt der 401-Handler von useApi nicht ab; sie
       // kommt mit Status und Code hier an (`anmeldeFehler.ts`).
@@ -136,7 +174,37 @@ function Login({ onLoginSuccess, firmenname }: LoginProps) {
       <form onSubmit={handleSubmit(onSubmit)}>
         {error && <AuthError id="login-error">{error}</AuthError>}
 
-        <div className="space-y-4">
+        {mitCode && (
+          <div>
+            <Label htmlFor="einmalcode" className="mb-1.5 block text-sm font-medium">
+              Code
+            </Label>
+            {/* Kein `inputMode="numeric"`: ein Wiederherstellungscode hat Buchstaben. */}
+            <Input
+              id="einmalcode"
+              type="text"
+              autoComplete="one-time-code"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={64}
+              aria-describedby={[error && 'login-error', 'einmalcode-hinweis']
+                .filter(Boolean)
+                .join(' ')}
+              className={AUTH_FIELD}
+              {...codeField}
+              ref={el => {
+                registerCodeRef(el);
+                codeRef.current = el;
+              }}
+            />
+            <p id="einmalcode-hinweis" className="mt-1.5 text-xs text-muted-foreground">
+              Sechs Ziffern aus Ihrer Authenticator-App. Telefon nicht da? Dann geht hier auch ein
+              Wiederherstellungscode.
+            </p>
+          </div>
+        )}
+
+        <div className={mitCode ? 'hidden' : 'space-y-4'}>
           <div>
             <Label htmlFor="username" className="mb-1.5 block text-sm font-medium">
               Benutzername oder E-Mail
@@ -187,6 +255,11 @@ function Login({ onLoginSuccess, firmenname }: LoginProps) {
         >
           {isSubmitting ? 'Anmeldung läuft …' : 'Anmelden'}
         </Button>
+        {mitCode && (
+          <Button type="button" variant="ghost" className="mt-2 w-full" onClick={zurueck}>
+            Zurück
+          </Button>
+        )}
       </form>
     </AuthCard>
   );

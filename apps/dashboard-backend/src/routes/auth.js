@@ -6,7 +6,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../database');
-const { PROFIL_SPALTEN, profilVon } = require('../utils/profil');
+const { profilVon } = require('../utils/profil');
 const {
   generateToken,
   blacklistToken,
@@ -15,7 +15,9 @@ const {
   // fest 4 Stunden, waehrend JWT_EXPIRY auf dem Geraet 24h sagt (23.08.2026).
   tokenLebensdauerMs,
 } = require('../utils/jwt');
-const { verifyPassword } = require('../utils/password');
+const { pruefeAnmeldung } = require('../services/auth/anmeldung');
+const { setzeCookie } = require('../services/auth/bekanntesGeraet');
+const { mussErstWechseln } = require('../services/auth/startpasswort');
 const { changeDashboardPassword } = require('../services/auth/passwordService');
 const firmenordner = require('../services/firmenordner/ordnerVerwaltung');
 const { requireAuth, optionalAuth, requireRole } = require('../middleware/auth');
@@ -31,7 +33,6 @@ const { validateBody } = require('../middleware/validate');
 const { LoginBody, ChangePasswordBody, SetupAdminBody } = require('../schemas/auth');
 const { isSetupNeeded, createFirstAdmin } = require('../services/auth/setupService');
 const systemSettings = require('../services/system-settings/systemSettingsService');
-const { UnauthorizedError, ForbiddenError } = require('../utils/errors');
 const { generateCsrfToken, CSRF_COOKIE } = require('../middleware/csrf');
 const logger = require('../utils/logger');
 const { logSecurityEvent } = require('../utils/auditLog');
@@ -53,66 +54,14 @@ router.post(
     const ipAddress = req.ip;
     const userAgent = req.get('user-agent') || 'unknown';
 
-    // Check if user is locked
-    const lockCheck = await db.query('SELECT is_user_locked($1) as locked', [username]);
-
-    if (lockCheck.rows[0].locked) {
-      logger.warn(`Login attempt for locked account: ${username} from ${ipAddress}`);
-      throw new ForbiddenError(
-        'Account is temporarily locked due to too many failed login attempts',
-        'ACCOUNT_LOCKED'
-      );
-    }
-
-    // Get user from database
-    // `username` ist hier Benutzername ODER E-Mail (Phase C1): der Mitarbeiter
-    // bekommt vom Administrator beides und soll sich nicht merken muessen,
-    // welches davon das Anmelde-Merkmal ist.
-    const result = await db.query(
-      `SELECT id, username, password_hash, email, role, is_active, passwort_vom_admin, theme, transparenz_reduziert, sprache,
-              ${PROFIL_SPALTEN}
-         FROM admin_users WHERE username = $1 OR email = $1`,
-      [username]
-    );
-
-    if (result.rows.length === 0) {
-      // Record failed attempt (even for non-existent users to prevent enumeration)
-      await db.query('SELECT record_login_attempt($1, $2, $3, $4)', [
-        username,
-        ipAddress,
-        false,
-        userAgent,
-      ]);
-
-      logger.warn(`Login attempt for non-existent user: ${username} from ${ipAddress}`);
-
-      throw new UnauthorizedError('Benutzername oder Passwort stimmt nicht.');
-    }
-
-    const user = result.rows[0];
-
-    // Check if user is active
-    if (!user.is_active) {
-      logger.warn(`Login attempt for inactive account: ${username} from ${ipAddress}`);
-      throw new ForbiddenError('Dieses Konto ist stillgelegt.', 'ACCOUNT_DISABLED');
-    }
-
-    // Verify password
-    const passwordValid = await verifyPassword(password, user.password_hash);
-
-    if (!passwordValid) {
-      // Record failed attempt
-      await db.query('SELECT record_login_attempt($1, $2, $3, $4)', [
-        username,
-        ipAddress,
-        false,
-        userAgent,
-      ]);
-
-      logger.warn(`Failed login attempt for user: ${username} from ${ipAddress}`);
-
-      throw new UnauthorizedError('Benutzername oder Passwort stimmt nicht.');
-    }
+    const { user, mitCode, cookie } = await pruefeAnmeldung({
+      username,
+      password,
+      einmalcode: req.body.einmalcode,
+      ipAddress,
+      userAgent,
+      cookies: req.cookies,
+    });
 
     // Der Firmenordner bekommt das Passwort, wenn er es noch nicht hat
     // (`spiegleBeiAnmeldung`: nur dann, und es wirft nie).
@@ -123,14 +72,6 @@ router.post(
       passwort: password,
     });
 
-    // Record successful login
-    await db.query('SELECT record_login_attempt($1, $2, $3, $4)', [
-      username,
-      ipAddress,
-      true,
-      userAgent,
-    ]);
-
     // Generate JWT token
     const tokenData = await generateToken(user, ipAddress, userAgent);
 
@@ -139,7 +80,7 @@ router.post(
     logSecurityEvent({
       userId: user.id,
       action: 'login',
-      details: { username },
+      details: { username, zweiterFaktor: mitCode },
       ipAddress,
       requestId: req.headers['x-request-id'],
     });
@@ -163,6 +104,10 @@ router.post(
       path: '/',
     });
 
+    // Diesen Browser merken: er bekommt seinen eigenen Zaehler fuer Fehlversuche
+    // (`services/auth/bekanntesGeraet.js`). Es meldet niemanden an.
+    setzeCookie(res, cookie);
+
     res.json({
       success: true,
       token: tokenData.token,
@@ -174,11 +119,10 @@ router.post(
         email: user.email,
         role: user.role,
         // Das Passwort hat jemand anderes gesetzt (Startpasswort, Phase D1).
-        // Die Oberflaeche verlangt den Wechsel, BEVOR sie die Shell zeigt; das
-        // Backend sperrt deswegen nichts -- es sagt nur, was der Fall ist.
-        // Eine Sperre hier waere die falsche Stelle: sie muesste jeden Weg
-        // einzeln kennen, und der eine Weg, den sie offenlassen muesste, ist
-        // ausgerechnet der Passwortwechsel.
+        // Die Oberflaeche verlangt den Wechsel, BEVOR sie die Shell zeigt. Die
+        // Anmeldung selbst sperrt nicht; im oeffentlichen Betrieb laesst
+        // `requireAuth` bis dahin nur die Wege des Wechsels zu (J75,
+        // `services/auth/startpasswort.js`).
         passwortWechselNoetig: user.passwort_vom_admin === true,
         // Die Darstellung dieses Menschen (Phase H1, `admin_users.theme`).
         // Sie faehrt mit der Anmeldung, mit `/auth/me` und mit `/auth/session`
@@ -564,7 +508,7 @@ router.get(
 
     // Get user info
     const result = await db.query(
-      'SELECT id, username, email FROM admin_users WHERE id = $1 AND is_active = true',
+      'SELECT id, username, email, passwort_vom_admin FROM admin_users WHERE id = $1 AND is_active = true',
       [decoded.userId]
     );
 
@@ -574,6 +518,10 @@ router.get(
     }
 
     const user = result.rows[0];
+
+    if (mussErstWechseln(user)) {
+      return res.status(401).send('Bitte wählen Sie zuerst ein eigenes Passwort.');
+    }
 
     // Set response headers with user info (for downstream services)
     res.set({

@@ -111,10 +111,25 @@ ssh -p 2222 arasul@<jetson-ip>
 Das Skript setzt ein neues Passwort (über den Schreibweg des Backends, also auch im
 Dateidienst des Firmenordners; ohne Terminal liest es das Passwort aus stdin:
 `printf '%s' "$PW" | ./arasul reset-password admin`), entsperrt den Account
-(`login_attempts`/`locked_until`) und invalidiert alle Sessions — danach ist
-der Login sofort wieder möglich. Bei „Falsches Passwort" trotz korrektem
-Passwort ist meist die Account-Sperre nach mehreren Fehlversuchen die Ursache;
-`reset-password` behebt beides.
+(Tabelle `anmelde_sperren`) und invalidiert alle Sessions — danach ist
+der Login sofort wieder möglich. Fehlversuche sperren nur die Adresse oder den
+Browser, von dem sie kamen, und nur für 15 Minuten; an einem anderen Rechner
+geht die Anmeldung weiter.
+
+**Telefon mit der Authenticator-App verloren:**
+
+Mit einem Wiederherstellungscode anmelden (er kommt in dasselbe Feld wie der
+Code) und den zweiten Faktor in den Einstellungen neu einrichten. Ist auch
+keiner mehr da, am Server:
+
+```bash
+./arasul zweiter-faktor aus admin
+```
+
+Danach genügen Benutzername und Passwort. Der Befehl beendet alle Sitzungen
+dieser Person und steht im Sicherheitsprotokoll. Nimmt das Gerät jeden Code der
+App als falsch an, prüfen Sie die Uhr: `timedatectl` am Server, automatische
+Uhrzeit am Telefon. Mehr als 30 Sekunden Abweichung sind zu viel.
 
 > Hinweis: Die Tabelle heißt `admin_users` (nicht `users`); manuelle
 > `UPDATE`-Snippets auf `users` liefen früher ins Leere.

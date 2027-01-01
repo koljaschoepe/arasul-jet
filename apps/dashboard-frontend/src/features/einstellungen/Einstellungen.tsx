@@ -3,8 +3,8 @@
  *
  * Gebaut wie die Verwaltung (Karte jet-rahmen-einheitlich, 07.10.2026): links
  * die Seitenleiste mit dem Titel „Einstellungen", je Bereich eine Seite —
- * Profil, Passwort, Angemeldete Rechner, Erscheinungsbild. Bis dahin standen
- * die vier untereinander, und das Erscheinungsbild ganz unten fand niemand.
+ * Profil, Passwort, Zweiter Faktor (Verwaltung, J75), Angemeldete Rechner,
+ * Erscheinungsbild. Bis dahin standen sie untereinander, und das Erscheinungsbild ganz unten fand niemand.
  * Alles Gerätebezogene steht in der Verwaltung (`features/settings/`), und
  * keine Funktion steht an beiden Orten.
  *
@@ -29,6 +29,7 @@ import {
 import { Bereichsrahmen } from '@/components/Bereichsrahmen';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { ComponentErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useApi } from '@/hooks/useApi';
 import useConfirm from '@/hooks/useConfirm';
@@ -40,7 +41,9 @@ import PasswordManagement from './PasswordManagement';
 import { ProfilFormular } from './ProfilFormular';
 import { RechnerVerbinden } from './RechnerVerbinden';
 import { useAusweise, useAusweisWiderrufen } from './useAusweise';
-import { BEREICHE, type BereichId } from './bereiche';
+import { useZweiterFaktor } from './useZweiterFaktor';
+import { ZweiterFaktor } from './ZweiterFaktor';
+import { bereicheFuerPerson, type BereichId } from './bereiche';
 
 const THEME_WAHLEN: ReadonlyArray<{
   wert: ThemeWahl;
@@ -302,10 +305,6 @@ function AngemeldeteRechner() {
   );
 }
 
-function bereichAus(wert: string | undefined): BereichId {
-  return BEREICHE.find(b => b.id === wert)?.id ?? 'profil';
-}
-
 function Bereich({ id }: { id: BereichId }) {
   switch (id) {
     case 'passwort':
@@ -316,6 +315,12 @@ function Bereich({ id }: { id: BereichId }) {
             beschreibung="Ein neues Passwort gilt sofort, andere Rechner melden sich danach neu an."
           />
           <PasswordManagement />
+        </ComponentErrorBoundary>
+      );
+    case 'zweiter-faktor':
+      return (
+        <ComponentErrorBoundary componentName="Zweiter Faktor">
+          <ZweiterFaktor />
         </ComponentErrorBoundary>
       );
     case 'rechner':
@@ -343,18 +348,23 @@ function Bereich({ id }: { id: BereichId }) {
 export default function Einstellungen() {
   const ansicht = useWorkspaceStore(s => s.ansicht);
   const oeffne = useWorkspaceStore(s => s.oeffne);
-  const bereich = bereichAus(ansicht.bereich);
+  const { user } = useAuth();
+  const { data: zweiterFaktor } = useZweiterFaktor();
+  const bereiche = bereicheFuerPerson(user?.role, zweiterFaktor?.aktiv);
+  const bereich = bereiche.find(b => b.id === ansicht.bereich)?.id ?? 'profil';
 
   const gruppen: SeitenleistenGruppe[] = (['Konto', 'Darstellung'] as const).map(titel => ({
     titel,
-    eintraege: BEREICHE.filter(b => b.gruppe === titel).map(b => ({
-      kennung: b.id,
-      name: b.name,
-      symbol: b.symbol,
-      aktiv: bereich === b.id,
-      kennzeichen: `einstellungen-${b.id}`,
-      aufKlick: () => oeffne({ type: 'settings', bereich: b.id }),
-    })),
+    eintraege: bereiche
+      .filter(b => b.gruppe === titel)
+      .map(b => ({
+        kennung: b.id,
+        name: b.name,
+        symbol: b.symbol,
+        aktiv: bereich === b.id,
+        kennzeichen: `einstellungen-${b.id}`,
+        aufKlick: () => oeffne({ type: 'settings', bereich: b.id }),
+      })),
   }));
   return (
     <div className="h-full min-h-0" data-testid="einstellungen">

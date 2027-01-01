@@ -1,6 +1,6 @@
 /**
- * Die persönlichen Einstellungen (M5): für alle dieselben vier Bereiche, je
- * Bereich eine Seite mit derselben Leiste wie die Verwaltung (07.10.2026), und
+ * Die persönlichen Einstellungen (M5): für alle dieselben Bereiche (den
+ * zweiten Faktor nur für die Verwaltung und wer ihn hat, J75), je Bereich eine Seite mit derselben Leiste wie die Verwaltung (07.10.2026), und
  * der Ausweis für das CLI wird hier nie erzeugt.
  */
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -81,14 +81,27 @@ function zeige(bereich?: string) {
   );
 }
 
+let faktorAn = false;
+
 describe('Einstellungen, persönlich', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mitTheme = 'light';
     rolle = 'admin';
     schmal = false;
+    faktorAn = false;
     vi.mocked(mockApi.get).mockImplementation((path: string) => {
       if (path === '/ausweise') return Promise.resolve({ data: RECHNER });
+      if (path === '/auth/zweiter-faktor') {
+        return Promise.resolve({
+          data: {
+            aktiv: faktorAn,
+            aktivSeit: faktorAn ? '2027-01-01T08:00:00Z' : null,
+            codesUebrig: faktorAn ? 9 : 0,
+            firmenordner: true,
+          },
+        });
+      }
       if (path === '/settings/password-requirements') {
         return Promise.resolve({
           requirements: {
@@ -104,9 +117,12 @@ describe('Einstellungen, persönlich', () => {
     });
   });
 
-  it.each(['admin', 'mitarbeiter'] as const)(
-    '%s sieht dieselbe Leiste: Titel „Einstellungen", vier Bereiche in zwei Gruppen',
-    async r => {
+  it.each([
+    ['admin', ['Zweiter Faktor']],
+    ['mitarbeiter', []],
+  ] as const)(
+    '%s sieht dieselbe Leiste: Titel „Einstellungen", Bereiche in zwei Gruppen',
+    async (r, dazu) => {
       rolle = r;
       zeige();
       const leiste = screen.getByTestId('einstellungen-bereiche');
@@ -116,7 +132,13 @@ describe('Einstellungen, persönlich', () => {
       const namen = Array.from(leiste.querySelectorAll('[data-sidebar="menu-button"]')).map(
         e => e.textContent
       );
-      expect(namen).toEqual(['Profil', 'Passwort', 'Angemeldete Rechner', 'Erscheinungsbild']);
+      expect(namen).toEqual([
+        'Profil',
+        'Passwort',
+        ...dazu,
+        'Angemeldete Rechner',
+        'Erscheinungsbild',
+      ]);
       const gruppen = Array.from(leiste.querySelectorAll('[data-sidebar="group-label"]')).map(
         g => g.textContent
       );
@@ -125,6 +147,13 @@ describe('Einstellungen, persönlich', () => {
       expect(screen.queryByTestId('workspace-abmelden')).not.toBeInTheDocument();
     }
   );
+
+  it('wer den zweiten Faktor hat, behält den Weg dorthin auch ohne Verwaltung', async () => {
+    rolle = 'mitarbeiter';
+    faktorAn = true;
+    zeige('zweiter-faktor');
+    expect(await screen.findByTestId('zweiter-faktor-an')).toHaveTextContent(/seit/);
+  });
 
   it('ohne Bereich steht das Profil da, als eigene Seite', async () => {
     zeige();

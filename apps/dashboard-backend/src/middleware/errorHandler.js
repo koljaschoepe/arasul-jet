@@ -170,6 +170,8 @@ const errorHandler = (err, req, res, next) => {
     if (details && statusCode >= 400 && statusCode < 500) {
       errorBody.details = details;
     }
+    // Fuer Drosseln, die nach der Antwort noch zaehlen (`loginLimiter`).
+    res.locals.fehlerCode = code;
     res.status(statusCode).json({
       error: errorBody,
       timestamp: new Date().toISOString(),

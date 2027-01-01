@@ -81,18 +81,24 @@ Stand: 2026-08-27. Quelle: `apps/dashboard-backend/src/utils/version.js`.
 
 ### Authentication
 
-| Method | Endpoint                    | Description                                                          | Rate Limit    |
-| ------ | --------------------------- | -------------------------------------------------------------------- | ------------- |
-| GET    | `/api/auth/needs-setup`     | Public: is the box still without an admin? Plus `firmenname`, `logo` | 120/min       |
-| POST   | `/api/auth/setup`           | Public, self-closing: create the FIRST admin                         | 10/15min      |
-| POST   | `/api/auth/login`           | Login with username/password (sets cookie)                           | 10/15min      |
-| GET    | `/api/auth/session`         | Public probe: 200 in both cases, `authenticated`                     | 120/min       |
-| POST   | `/api/auth/logout`          | Logout (blacklists token, clears cookie) — auch ohne Sitzung 200     | 30/min        |
-| POST   | `/api/auth/logout-all`      | Invalidate all sessions for current user (auch Mitarbeiter)          | -             |
-| POST   | `/api/auth/change-password` | Change own password (invalidates all sessions) (auch Mitarbeiter)    | 3/15min, user |
-| GET    | `/api/auth/verify`          | Verify token (for Traefik forward-auth)                              | -             |
-| GET    | `/api/auth/me`              | Get current user info (auch Mitarbeiter)                             | -             |
-| GET    | `/api/auth/csrf`            | Re-mint the CSRF token cookie for this session (auch Mitarbeiter)    | -             |
+| Method | Endpoint                                   | Description                                                                    | Rate Limit     |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------------ | -------------- |
+| GET    | `/api/auth/needs-setup`                    | Public: is the box still without an admin? Plus `firmenname`, `logo`           | 120/min        |
+| POST   | `/api/auth/setup`                          | Public, self-closing: create the FIRST admin                                   | 10/15min       |
+| POST   | `/api/auth/login`                          | Login with username/password, `einmalcode` with a second factor                | 30/15min       |
+| GET    | `/api/auth/session`                        | Public probe: 200 in both cases, `authenticated`                               | 120/min        |
+| POST   | `/api/auth/logout`                         | Logout (blacklists token, clears cookie) — auch ohne Sitzung 200               | 30/min         |
+| POST   | `/api/auth/logout-all`                     | Invalidate all sessions for current user (auch Mitarbeiter)                    | -              |
+| POST   | `/api/auth/change-password`                | Change own password (invalidates all sessions) (auch Mitarbeiter)              | 3/15min, user  |
+| GET    | `/api/auth/verify`                         | Verify token (for Traefik forward-auth)                                        | -              |
+| GET    | `/api/auth/me`                             | Get current user info (auch Mitarbeiter)                                       | -              |
+| GET    | `/api/auth/csrf`                           | Re-mint the CSRF token cookie for this session (auch Mitarbeiter)              | -              |
+| GET    | `/api/auth/zweiter-faktor`                 | Der eigene zweite Faktor: an, seit wann, Codes übrig (auch Mitarbeiter)        | -              |
+| POST   | `/api/auth/zweiter-faktor/einrichten`      | Geheimnis und `otpauth://`-Adresse erzeugen (Verwaltung)                       | 10/15min, user |
+| POST   | `/api/auth/zweiter-faktor/aktivieren`      | Mit dem ersten Code einschalten, gibt die Wiederherstellungscodes (Verwaltung) | 10/15min, user |
+| POST   | `/api/auth/zweiter-faktor/codes`           | Neue Wiederherstellungscodes, die alten verfallen (auch Mitarbeiter)           | 10/15min, user |
+| POST   | `/api/auth/zweiter-faktor/ordner-passwort` | Eigenes Passwort für den Firmenordner erzeugen (auch Mitarbeiter)              | 10/15min, user |
+| POST   | `/api/auth/zweiter-faktor/aus`             | Ausschalten (auch Mitarbeiter)                                                 | 10/15min, user |
 
 > Stand: 2026-08-28 · Quelle: `src/routes/auth.js`, `src/middleware/rateLimit.js`
 >
@@ -239,6 +245,45 @@ Mints a fresh CSRF token, sets it as the non-HttpOnly `arasul_csrf` cookie (4 h,
   "timestamp": "2026-01-15T10:00:00.000Z"
 }
 ```
+
+**Zweiter Faktor und Fehlversuche (J75):**
+
+`POST /api/auth/login` nimmt `{ "username", "password", "einmalcode"? }`. Hat
+das Konto einen zweiten Faktor und fehlt der Code, antwortet der Weg nach dem
+richtigen Passwort mit 401 `ZWEITER_FAKTOR_NOETIG`; der Aufrufer schickt alle
+drei Felder noch einmal. `einmalcode` ist der Code der Authenticator-App (TOTP
+nach RFC 6238, sechs Ziffern, 30 Sekunden) oder ein Wiederherstellungscode.
+Jeder Code gilt einmal. Ohne zweiten Faktor wird das Feld nicht beachtet.
+
+Fehlversuche zählen je Konto **und** Herkunft: fünf in 15 Minuten, dann 403
+`ACCOUNT_LOCKED` nur für diese Herkunft. Herkunft ist die Adresse (IPv6 je
+/64) oder ein Browser, in dem sich diese Person schon angemeldet hat; ihn
+erkennt das `httpOnly`-Cookie `arasul_geraet_<id>` (180 Tage, endet mit einem
+neuen Passwort und mit dem Einschalten des zweiten Faktors, meldet niemanden an). Falsche Codes unbekannter Herkünfte
+zählen zusätzlich zusammen, zehn je Stunde und Konto, dann 401
+`ZWEITER_FAKTOR_GEBREMST`; ein bekannter Browser und ein
+Wiederherstellungscode gehen daran vorbei.
+
+Die Wege unter `/api/auth/zweiter-faktor` antworten mit `{ "data": … }` und
+`Cache-Control: no-store`:
+
+| Weg                     | Rumpf                    | `data`                                                 |
+| ----------------------- | ------------------------ | ------------------------------------------------------ |
+| `GET /`                 |                          | `aktiv`, `aktivSeit`, `codesUebrig`, `firmenordner`    |
+| `POST /einrichten`      | `passwort`               | `geheimnis` (Base32), `adresse` (`otpauth://…`)        |
+| `POST /aktivieren`      | `einmalcode`             | `codes` (zehn Wiederherstellungscodes, einmal gezeigt) |
+| `POST /codes`           | `passwort`, `einmalcode` | `codes`                                                |
+| `POST /ordner-passwort` | `passwort`, `einmalcode` | `passwort` (einmal gezeigt)                            |
+| `POST /aus`             | `passwort`, `einmalcode` | `aktiv: false`                                         |
+
+Ein falsches Passwort ist 403 `PASSWORT_FALSCH`, ein falscher Code 403
+`ZWEITER_FAKTOR_FALSCH`, ein zweites Einrichten 409. `aktivieren` beendet alle
+anderen Sitzungen der Person. Ausweise und API-Schlüssel arbeiten weiter, sie
+fragen nie nach einem Code.
+
+**Startpasswort im öffentlichen Betrieb (J75):** Steht das Gerät auf
+`zugang oeffentlich`, erreicht eine Sitzung mit Startpasswort nur die Wege, die
+der Wechsel braucht; alles andere ist 403 `PASSWORT_WECHSEL_NOETIG`.
 
 **GET /api/auth/verify:**
 

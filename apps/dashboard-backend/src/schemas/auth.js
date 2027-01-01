@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { Einmalcode } = require('./zweiterFaktor');
 
 const LoginBody = z
   .object({
@@ -8,6 +9,8 @@ const LoginBody = z
       .min(1, 'Der Benutzername fehlt.')
       .max(64),
     password: z.string({ error: 'Das Passwort fehlt.' }).min(1, 'Das Passwort fehlt.').max(256),
+    // Nur mit zweitem Faktor; fehlt er, antwortet die Anmeldung ZWEITER_FAKTOR_NOETIG.
+    einmalcode: Einmalcode.optional(),
   })
   .strict();
 

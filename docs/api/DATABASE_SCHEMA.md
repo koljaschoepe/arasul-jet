@@ -34,11 +34,14 @@
 > `rueckmeldungen`.
 > Am 22.11.2026 von Hand ergaenzt (Migration 218, J52 M7): der Index
 > `idx_rueckmeldungen_person_zeit` und die Sicht nach Recht.
+> Am 01.01.2027 von Hand ergaenzt (Migration 224, J75): die Tabellen
+> `zweiter_faktor`, `zweiter_faktor_codes` und `anmelde_sperren`, dazu die Spalte
+> `firmenordner_nutzer.passwort_davor_moeglich`.
 
 ## Übersicht
 
-- Tabellen: **64**
-- Spalten gesamt: **817**
+- Tabellen: **67**
+- Spalten gesamt: **818**
 - Foreign Keys: **52**
 - Indexes: **311**
 
@@ -1560,15 +1563,16 @@ was gilt, steht hier.
 > Die Spiegelung eines Menschen aus `admin_users` in den Dateidienst
 > (Migration 183, J33 vom 22.09.2026). **Kein Passwort.**
 
-| Column                | Type                     | Nullable | Default |
-| --------------------- | ------------------------ | -------- | ------- |
-| `user_id`             | bigint                   | ⛔       |         |
-| `dienst_id`           | text                     | ⛔       |         |
-| `dienst_name`         | text                     | ⛔       |         |
-| `passwort_gespiegelt` | boolean                  | ⛔       | `false` |
-| `abgleich_offen`      | text                     | ✅       |         |
-| `angelegt_am`         | timestamp with time zone | ⛔       | `now()` |
-| `abgeglichen_am`      | timestamp with time zone | ✅       |         |
+| Column                    | Type                     | Nullable | Default |
+| ------------------------- | ------------------------ | -------- | ------- |
+| `user_id`                 | bigint                   | ⛔       |         |
+| `dienst_id`               | text                     | ⛔       |         |
+| `dienst_name`             | text                     | ⛔       |         |
+| `passwort_gespiegelt`     | boolean                  | ⛔       | `false` |
+| `abgleich_offen`          | text                     | ✅       |         |
+| `angelegt_am`             | timestamp with time zone | ⛔       | `now()` |
+| `abgeglichen_am`          | timestamp with time zone | ✅       |         |
+| `passwort_davor_moeglich` | boolean                  | ⛔       | `false` |
 
 **Primary key:** `user_id`
 **Unique:** `dienst_id`
@@ -2865,3 +2869,55 @@ ohne ihn zu entschlüsseln.
 **Primary key:** `(quelle, app_id, stand, host, ergebnis)`
 
 `quelle` ist `app` (Aufruf durch den Proxy) oder `plattform` (das Backend selbst, derzeit externe Modelle; dann `app_id` und `stand` leer). `ergebnis` ist `erlaubt` oder `abgewiesen`. Kein Fremdschlüssel auf `apps`: der Nachweis überlebt die App.
+
+---
+
+## `zweiter_faktor`
+
+> Der zweite Faktor je Mensch. Aktiv erst, wenn `aktiv_seit` gesetzt ist. (Migration 224, J75)
+
+| Column            | Type                     | Nullable | Default |
+| ----------------- | ------------------------ | -------- | ------- |
+| `user_id`         | bigint                   | ⛔       |         |
+| `geheimnis`       | bytea                    | ⛔       |         |
+| `aktiv_seit`      | timestamp with time zone | ✅       |         |
+| `letzter_zaehler` | bigint                   | ⛔       | `0`     |
+| `angelegt_am`     | timestamp with time zone | ⛔       | `now()` |
+
+**Primary key:** `user_id`, Fremdschlüssel auf `admin_users` (ON DELETE CASCADE).
+
+`geheimnis` ist ein AES-256-GCM-Blob aus `utils/tokenCrypto.js`, nie Klartext.
+`letzter_zaehler` ist der Zeitschritt des zuletzt angenommenen Codes; nur ein
+späterer gilt.
+
+---
+
+## `zweiter_faktor_codes`
+
+> Wiederherstellungscodes als SHA-256, je einmal gültig; ein benutzter fällt weg. (Migration 224, J75)
+
+| Column       | Type   | Nullable | Default |
+| ------------ | ------ | -------- | ------- |
+| `user_id`    | bigint | ⛔       |         |
+| `pruefsumme` | text   | ⛔       |         |
+
+**Primary key:** `(user_id, pruefsumme)`, Fremdschlüssel auf `zweiter_faktor` (ON DELETE CASCADE).
+
+---
+
+## `anmelde_sperren`
+
+> Fehlversuche der Anmeldung je Konto und Herkunft; nach einem Tag weggeräumt. (Migration 224, J75)
+
+| Column         | Type                     | Nullable | Default |
+| -------------- | ------------------------ | -------- | ------- |
+| `konto`        | text                     | ⛔       |         |
+| `herkunft`     | text                     | ⛔       |         |
+| `fehlversuche` | integer                  | ⛔       | `1`     |
+| `zuletzt`      | timestamp with time zone | ⛔       | `now()` |
+
+**Primary key:** `(konto, herkunft)`. Index `idx_anmelde_sperren_zuletzt` auf `zuletzt`.
+
+`konto` ist `id:<user_id>` oder `name:<eingetippter Name>`, wenn es das Konto
+nicht gibt. `herkunft` ist `ip:…`, `browser:…` oder `codes-fremd`. Kein
+Fremdschlüssel; beim Löschen einer Person räumt `benutzerService` mit auf.
