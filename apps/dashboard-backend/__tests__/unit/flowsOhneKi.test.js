@@ -3,8 +3,10 @@
  *
  * Der Runner mit der ECHTEN Entscheidung, wohin gerechnet wird (`modellWeg`,
  * nur die Datenbank ist eine Attrappe), auf einem Geraet ohne lokale KI und ohne
- * Zugang. Daneben: ein Flow mit KI-Schritt scheitert davor, und mit KI aendert
- * sich nichts.
+ * Zugang. Daneben: ein Flow mit KI-Schritt scheitert davor.
+ *
+ * Seit J77 geht ein Flow ohne KI-Schritt auch MIT Zugang an keinen Anbieter, und
+ * mit lokaler KI haengt er nicht an ihr: sie schreibt nur den Satz zum Schluss.
  */
 
 jest.mock('axios');
@@ -18,6 +20,7 @@ const {
   brauchtModell,
   ergebnisOhneModell,
   HINWEIS_OHNE_MODELL,
+  HINWEIS_OHNE_ANTWORT,
 } = require('../../src/services/flows/modellbedarf');
 
 const FREIGEBEN = { name: 'freigeben', typ: 'werkzeug', werkzeug: 'freigabe_anfordern' };
@@ -47,7 +50,7 @@ afterAll(() => {
 });
 
 /** Ein Lauf im Speicher; `aufrufe` haelt fest, welche Werkzeuge liefen. */
-function starte(flow, lauf = {}, bisher = []) {
+function starte(flow, lauf = {}, bisher = [], deps = {}) {
   const schritte = [...bisher];
   const ende = {};
   const aufrufe = [];
@@ -93,6 +96,7 @@ function starte(flow, lauf = {}, bisher = []) {
         grenzen: { werkzeug_runden: 3, zeitlimit_s: 60, max_aufrufe: 10, max_tiefe: 2 },
         ...flow,
       }),
+      ...deps,
     }
   );
   return { fertig, schritte, aufrufe, runLoop, resolveModel, store };
@@ -201,21 +205,110 @@ describe('ohne jede KI', () => {
   });
 });
 
-describe('mit KI ändert sich nichts', () => {
-  it('lokal schreibt das Modell den Satz zum Schluss', async () => {
+const ZUGANG = { name: 'Probe', basis_url: 'https://ki.example/v1', modell_text: 'text-1' };
+const hinweise = r => r.steps.filter(s => s.kind === 'hinweis').map(s => s.output);
+
+describe('mit externem Zugang (J77)', () => {
+  // Ein gestoerter Anbieter: wer ihn fragt, scheitert.
+  const gestoert = () => jest.fn(async () => ({ result: '', runden: 0, error: 'HTTP 503' }));
+
+  it('geht ein Flow ohne KI-Schritt an keinen Anbieter', async () => {
+    zugang = ZUGANG;
+    const waehleWeg = jest.fn(modellWeg.waehle);
+    const l = starte({ schritte: [FREIGEBEN] }, {}, [], { waehleWeg });
+    const r = await l.fertig;
+    expect(r).toMatchObject({ status: 'fertig', result: ERTEILT });
+    expect(hinweise(r)).toEqual([HINWEIS_OHNE_MODELL]);
+    expect(l.runLoop).not.toHaveBeenCalled();
+    expect(waehleWeg).not.toHaveBeenCalled();
+    expect(l.resolveModel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['ohne lokale KI', ''],
+    ['mit lokaler KI', 'lokale-ki'],
+  ])('auch nicht an einen, der am Flow eingestellt ist, %s', async (_was, profil) => {
+    process.env.COMPOSE_PROFILES = profil;
+    const l = starte({ schritte: [FREIGEBEN], extern: { anbieter: 'Probe', modell: null } });
+    expect((await l.fertig).result).toBe(ERTEILT);
+    expect(l.runLoop).not.toHaveBeenCalled();
+    expect(l.resolveModel).not.toHaveBeenCalled();
+  });
+
+  it('ein bestätigtes Ergebnis fragt ihn nicht noch einmal', async () => {
+    zugang = ZUGANG;
+    const waehleWeg = jest.fn(modellWeg.waehle);
+    const l = starte(
+      { schritte: [SCHREIBEN], art: 'ergebnis_bestaetigen' },
+      {
+        appId: 'urlaub',
+        stand: 'live',
+        existingRunId: 7,
+        fortsetzenAb: { schritt: 0, name: 'x', ende: true, ergebnis: 'Schon geschrieben.' },
+      },
+      [],
+      { waehleWeg }
+    );
+    expect(await l.fertig).toMatchObject({ status: 'fertig', result: 'Schon geschrieben.' });
+    expect(waehleWeg).not.toHaveBeenCalled();
+  });
+
+  it('ein Flow ohne Schritte geht weiter dorthin, und scheitert mit ihm', async () => {
+    zugang = ZUGANG;
+    const gut = starte({ werkzeuge: [] });
+    expect((await gut.fertig).result).toBe('Ein Satz vom Modell.');
+    expect(gut.runLoop.mock.calls[0][0].model).toBe('text-1');
+    expect((await starte({ werkzeuge: [] }, {}, [], { runLoop: gestoert() }).fertig).status).toBe(
+      'fehler'
+    );
+  });
+});
+
+describe('mit lokaler KI', () => {
+  beforeEach(() => {
     process.env.COMPOSE_PROFILES = 'lokale-ki';
+  });
+
+  it('schreibt das Modell den Satz zum Schluss', async () => {
     const l = starte({ schritte: [FREIGEBEN] });
     const r = await l.fertig;
     expect(r.result).toBe('Ein Satz vom Modell.');
     expect(l.runLoop.mock.calls[0][0]).toMatchObject({ model: 'lokal-standard', extern: null });
-    expect(r.steps.some(s => s.kind === 'hinweis')).toBe(false);
+    expect(hinweise(r)).toEqual([]);
   });
 
-  it('extern ebenso, über den Zugang des Geräts', async () => {
-    zugang = { name: 'Probe', basis_url: 'https://ki.example/v1', modell_text: 'text-1' };
-    const l = starte({ schritte: [FREIGEBEN] });
-    expect((await l.fertig).result).toBe('Ein Satz vom Modell.');
-    expect(l.runLoop.mock.calls[0][0].model).toBe('text-1');
-    expect(l.resolveModel).not.toHaveBeenCalled();
+  it('ohne irgendein Modell läuft die Freigabe trotzdem', async () => {
+    const l = starte({ schritte: [FREIGEBEN] }, {}, [], { resolveModel: async () => null });
+    const r = await l.fertig;
+    expect(r).toMatchObject({ status: 'fertig', result: ERTEILT });
+    expect(hinweise(r)).toEqual([HINWEIS_OHNE_MODELL]);
+  });
+
+  it('auch wenn das genannte Modell nicht am Gerät liegt', async () => {
+    const runLoop = jest.fn(async () => ({ result: '', runden: 0, error: 'HTTP 404' }));
+    const l = starte({ schritte: [FREIGEBEN, EINTRAGEN] }, {}, [], { runLoop });
+    const r = await l.fertig;
+    expect(r.status).toBe('fertig');
+    expect(r.result).toContain(ERTEILT);
+    expect(hinweise(r)).toEqual([HINWEIS_OHNE_ANTWORT]);
+    expect(runLoop).toHaveBeenCalledTimes(1);
+  });
+
+  it('ein abgebrochener Lauf wird dadurch nicht fertig', async () => {
+    const abbruch = new AbortController();
+    const runLoop = jest.fn(async () => {
+      abbruch.abort();
+      return { result: 'Abgebrochen.', runden: 0, aborted: true };
+    });
+    const l = starte({ schritte: [FREIGEBEN] }, { signal: abbruch.signal }, [], { runLoop });
+    expect((await l.fertig).status).toBe('abgebrochen');
+  });
+
+  it('ein Flow mit KI-Schritt scheitert ohne Modell wie bisher', async () => {
+    const l = starte({ schritte: [FREIGEBEN, SCHREIBEN] }, {}, [], {
+      resolveModel: async () => null,
+    });
+    await expect(l.fertig).rejects.toThrow('Kein Modell verfügbar');
+    expect(l.aufrufe).toEqual([]);
   });
 });

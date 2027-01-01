@@ -274,6 +274,8 @@ sleep 2
 als_kunde "cd arasul && ./arasul domain $D"; rc=$?
 pruefe "./arasul domain $D" "$(ja [ "$rc" -eq 0 ])" "Rueckgabe $rc"
 [ "$rc" -eq 0 ] || tail -30 "$T/acme/pebble.log"
+# Der Befehl zieht das Backend mit dem neuen Namen nach und wartet nicht darauf.
+pruefe "  Arasul antwortet" "$(antwortet "$V4" 120)"
 curl -fsS --cacert "$T/acme/ca.crt" -o "$T/acme/wurzel.pem" https://203.0.113.1:15000/roots/0
 # Ab hier ohne -k: nur ein gueltiges Zertifikat fuer den Namen kommt durch.
 unter() { curl -s --cacert "$T/acme/wurzel.pem" --resolve "$D:443:$V4" --resolve "$D:8443:$V4" --max-time 20 -H "Origin: https://$D" "$@"; }

@@ -421,6 +421,8 @@ beschreibe('Zweiter Faktor und Anmeldeschutz gegen echtes Postgres', () => {
     const login = await anmelden({ username: 'mia@firma.test', password: 'Eigenes-Passwort-7' });
     expect(login.body.user.zweiterFaktorNoetig).toBe(false);
     expect((await mit(request(app).get('/api/ausweise'), login.body.token)).status).toBe(200);
+    // Die Forward-Auth vor den Seiten der Verwaltung laesst ihn nicht durch (J77).
+    expect((await mit(request(app).get('/api/auth/verify'), login.body.token)).status).toBe(403);
     await rolle('admin');
     expect((await mit(request(app).get('/api/ausweise'), login.body.token)).status).toBe(403);
   });

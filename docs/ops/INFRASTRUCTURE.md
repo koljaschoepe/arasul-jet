@@ -115,7 +115,7 @@ go through `/api/models`, embeddings through `/v1/embeddings`.
 
 **Authentication middlewares**:
 
-- `forward-auth`: JWT verification via `http://dashboard-backend:3001/api/auth/verify` (cookie or Authorization header)
+- `forward-auth`: JWT verification via `http://dashboard-backend:3001/api/auth/verify` (cookie or Authorization header), administrators only
 - `basicAuth-traefik`: htpasswd hash for Traefik dashboard
 - Hashes generated at bootstrap (`./arasul bootstrap`) or manually via `scripts/security/generate-htpasswd.sh`
 

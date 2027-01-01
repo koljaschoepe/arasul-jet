@@ -7,6 +7,9 @@
  *   POST /starten?flow=<name>&datum=<text>&unsicher=<text>  startet, antwortet { lauf }
  *   GET  /lauf?lauf=<id>          { status, freigabe, hinweise, ergebnis, fehler } aus dem Geraet
  *   POST /v1/chat/completions     ein FESTES Modell (seit 04.10.2026)
+ *   GET  /zaehler                 { aufrufe }: wie oft dieses Modell gefragt wurde (J77)
+ *   POST /stellen?anbieter=weg|da&modell=da|fehlt   der Anbieter faellt aus; die
+ *                                 lokale KI (`/api/chat` wie bei Ollama) hat ihr Modell oder nicht
  *
  * WARUM EIN FESTES MODELL. Die Abnahme liess bis zum 04.10.2026 das echte
  * Modell ein JSON wiedergeben, und es gab es nicht jedes Mal gleich wieder
@@ -90,6 +93,11 @@ function lies(anfrage) {
   });
 }
 
+// Was der Anbieter sah, und wie es um ihn und die lokale KI steht (J77).
+let aufrufe = 0;
+let anbieterDa = true;
+let modellDa = false;
+
 /** Die feste Antwort auf den letzten Auftrag (siehe Kopf). */
 function festeAntwort(nachrichten) {
   const inhalt = (Array.isArray(nachrichten) ? nachrichten : [])
@@ -135,7 +143,41 @@ const server = http.createServer(async (anfrage, antwort) => {
     return;
   }
 
+  if (pfad === '/zaehler') {
+    sende(antwort, 200, { aufrufe });
+    return;
+  }
+
+  if (pfad === '/stellen' && anfrage.method === 'POST') {
+    anbieterDa = url.searchParams.get('anbieter') !== 'weg';
+    modellDa = url.searchParams.get('modell') === 'da';
+    sende(antwort, 200, { anbieterDa, modellDa });
+    return;
+  }
+
+  // Die lokale KI, wie Ollama sie spricht: ein fehlendes Modell ist dort ein 404.
+  if (pfad === '/api/tags' || pfad === '/api/ps') {
+    sende(antwort, 200, { models: [] });
+    return;
+  }
+  if (pfad === '/api/chat' && anfrage.method === 'POST') {
+    const { model, messages } = JSON.parse((await lies(anfrage)) || '{}');
+    if (!modellDa) {
+      sende(antwort, 404, { error: `model '${model}' not found` });
+      return;
+    }
+    const content = `Satz vom Modell: ${festeAntwort(messages)}`;
+    sende(antwort, 200, { model, message: { role: 'assistant', content }, done: true });
+    return;
+  }
+
   if (pfad === '/v1/chat/completions' && anfrage.method === 'POST') {
+    aufrufe += 1;
+    if (!anbieterDa) {
+      await lies(anfrage);
+      sende(antwort, 503, { error: { message: 'Probe: der Anbieter ist gestoert' } });
+      return;
+    }
     let leib = {};
     try {
       leib = JSON.parse(await lies(anfrage));

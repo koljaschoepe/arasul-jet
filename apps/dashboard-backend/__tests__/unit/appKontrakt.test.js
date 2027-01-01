@@ -482,7 +482,8 @@ describe('Der Fingerabdruck des Kontraktes', () => {
     // und angepasste Saetze zu Modellen und Bildern. Additiv, die Zahl bleibt
     // bei 17: ein Kit, das nur bis 17 zaehlt, spielte sonst nichts mehr ein.
     // J73 (31.12.2026): `ki.felder.flows_ohne_ki` und zwei Regeln dazu, additiv.
-    expect(abdruck).toBe('e61c5d8422496818d655239bf98b62abed3d02fdc14aa57e2681cc7035746caf');
+    // J77 (01.01.2027): dieselbe Regel sagt, dass auch bei `extern` nichts hinausgeht.
+    expect(abdruck).toBe('9c4dc45e52cc2f5677029ea39ec7b6fd71de6ada406fb26816f9a36bed3e57cd');
   });
 
   /**

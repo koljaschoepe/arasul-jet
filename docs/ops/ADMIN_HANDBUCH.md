@@ -321,8 +321,8 @@ Sitzungen enden.
 **Firmenordner:** Er kann keinen Code abfragen und nimmt mit zweitem Faktor Ihr
 Anmeldepasswort nicht mehr. Verbundene Rechner arbeiten weiter. Wer sich dort
 selbst anmeldet, erzeugt unter **Einstellungen → Zweiter Faktor** ein eigenes
-Passwort dafür. Einen weiteren Rechner verbinden Sie, solange der zweite Faktor
-aus ist; danach schalten Sie ihn wieder ein.
+Passwort dafür. Einen weiteren Rechner verbinden Sie, ohne den zweiten Faktor
+auszuschalten: das Ara-Kit fragt ab Version 0.118.0 am Terminal nach dem Code.
 
 Schlüssel für Apps und für das Ara-Kit arbeiten unverändert weiter.
 
@@ -964,6 +964,10 @@ Fehlt der Zugang, laufen Apps weiter, auch Freigaben und Abläufe ohne KI-Schrit
 etwa ein Urlaubsantrag. KI-Schritte sagen: „Kein KI-Modell eingerichtet." Welcher
 Flow ohne KI läuft, steht auf der Seite der App. Die betroffenen Apps nennt der Hinweis auf der Startseite. Die Suche
 nach ähnlichen Inhalten (Einbettungen) geht nur mit lokaler KI.
+
+Mit Zugang gilt dasselbe: Freigaben und Abläufe ohne KI-Schritt schicken nichts an
+den Anbieter und laufen auch, wenn er gestört ist. An ihrem Ende steht, was die
+Schritte ergeben haben, etwa wer wann freigegeben hat.
 
 > **Was die Apps an das Modell geben, verlässt dann das Haus,** auch Texte aus
 > Belegen und Bilder. Klären Sie vorher den Vertrag zur Auftragsverarbeitung mit

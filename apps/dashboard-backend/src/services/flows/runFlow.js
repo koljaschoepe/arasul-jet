@@ -45,6 +45,7 @@ const modelService = require('../llm/modelService');
 const modellWeg = require('../llm/modellWeg');
 const logger = require('../../utils/logger');
 const { ValidationError } = require('../../utils/errors');
+const { lokaleKiAn } = require('../../utils/bausteine');
 
 /**
  * Prüft die Argumente gegen die Deklaration und liefert die einzusetzenden
@@ -155,7 +156,7 @@ async function runFlow(
     tracker = changeTracker,
     resolveModel = () => modelService.getDefaultModel(),
     waehleWeg = modellWeg.waehle,
-    modellVorhanden = modellWeg.vorhanden,
+    lokaleKi = lokaleKiAn,
     pruefe = pruefungService.pruefeUndKorrigiere,
     felderNachFreigabe = freigabeAnfragen.felderNachFreigabe,
     uebergebe = abschlussService.uebergebe,
@@ -205,14 +206,17 @@ async function runFlow(
   //
   //    Fehlt jede KI, scheitert der Lauf HIER mit einem Satz, vor dem ersten
   //    Schritt und vor der ersten Freigabe -- es sei denn, er braucht keine
-  //    (J73, `modellbedarf`). Ein Lauf, der nur noch auf die Bestaetigung seines
-  //    Ergebnisses wartete (`ende`), hat alles Gerechnete schon hinter sich.
-  const ohneModell =
-    (Boolean(fortsetzenAb?.ende) || !brauchtModell(flow)) &&
-    !(await modellVorhanden({ flowExtern: flow.extern || null }));
-  const extern = ohneModell ? null : await waehleWeg({ flowExtern: flow.extern || null });
-  const model = ohneModell ? null : extern?.modell || flow.modell || (await resolveModel());
-  if (!model && !ohneModell) {
+  //    (`modellbedarf`). Dann fragt er nach keinem Anbieter (J77); nur die lokale
+  //    KI schreibt noch den Satz zum Schluss, mit `model` null schreibt ihn
+  //    niemand. Ein Lauf, der nur noch auf die Bestaetigung seines Ergebnisses
+  //    wartete (`ende`), hat alles Gerechnete schon hinter sich.
+  const nurNochEnde = Boolean(fortsetzenAb?.ende);
+  const brauchtKi = !nurNochEnde && brauchtModell(flow);
+  const extern = brauchtKi ? await waehleWeg({ flowExtern: flow.extern || null }) : null;
+  const rechnetHier = !nurNochEnde && !flow.extern && lokaleKi();
+  const model =
+    brauchtKi || rechnetHier ? extern?.modell || flow.modell || (await resolveModel()) : null;
+  if (!model && brauchtKi) {
     throw new ValidationError('Kein Modell verfügbar, bitte im Model Store eines laden.');
   }
 
@@ -615,7 +619,7 @@ async function runFlow(
             vorabQuelleLaufId,
             fortsetzung: Boolean(fortsetzenAb),
             schrittPlan,
-            ohneModell,
+            brauchtKi,
             felderNachFreigabe,
           })
         : await runLoop({

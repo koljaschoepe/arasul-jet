@@ -498,8 +498,9 @@ router.get(
 );
 
 // GET /api/auth/verify - Forward Auth endpoint for Traefik
-// Used to protect the Traefik dashboard
-// Note: This endpoint intentionally returns 401 (not thrown errors) because
+// Used to protect the Traefik dashboard. Only administrators pass (J77): the
+// role comes from the database on every call, not from the token.
+// Note: This endpoint intentionally returns 401/403 (not thrown errors) because
 // Traefik forward-auth interprets non-2xx as "deny access"
 router.get(
   '/verify',
@@ -549,6 +550,11 @@ router.get(
     const sperre = sperreVon(user);
     if (sperre) {
       return res.status(401).send(sperre.message);
+    }
+
+    if (user.role !== 'admin') {
+      logger.debug(`Forward auth: ${user.username} is not an administrator`);
+      return res.status(403).send('Diese Seite ist Administratoren vorbehalten.');
     }
 
     // Set response headers with user info (for downstream services)

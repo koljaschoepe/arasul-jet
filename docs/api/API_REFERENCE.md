@@ -296,6 +296,7 @@ Faktor erreicht dort nur `GET /api/auth/zweiter-faktor`, `einrichten` und
 **GET /api/auth/verify:**
 
 Used by Traefik forward-auth middleware to protect gated routes (the Traefik dashboard).
+Administrators only: `401` without a valid session, `403` for any other role (J77).
 Returns user info headers on success:
 
 - `X-User-Id`: User ID
@@ -1408,7 +1409,9 @@ nur auf einem Gerät ohne lokale KI.** Mit lokaler KI bleibt jeder Aufruf am
 Gerät, auch wenn sie ausfällt oder überlastet ist: dann scheitert der Aufruf.
 Die Reihenfolge steht an einer Stelle (`services/llm/modellWeg.js`): Einstellung
 am Flow (D4), sonst lokale KI, sonst dieser Zugang, sonst `503` mit einem Satz,
-der sagt, was fehlt.
+der sagt, was fehlt. Ein Flow ohne KI-Schritt geht an keinen Anbieter, weder an
+diesen noch an einen am Flow eingestellten (J77,
+[FLOWS.md](../features/FLOWS.md#ohne-lokale-ki-und-wenn-eine-rolle-scheitert-j67)).
 
 | Method | Endpoint                 | Description                                         |
 | ------ | ------------------------ | --------------------------------------------------- |
@@ -3839,7 +3842,8 @@ Gerät älter und rechnet lokal.
 
 `flows_ohne_ki` (J73, seit 0.12.2, additiv) ist keine Lage, sondern eine Fähigkeit
 der Fassung: ein Flow ohne KI-Schritt läuft auch bei `ohne` bis zum Ende, samt
-Freigabe. Fehlt das Feld, bricht das Gerät dort jeden Lauf ab. Welcher Flow KI
+Freigabe. Fehlt das Feld, bricht das Gerät dort jeden Lauf ab. Seit 0.15.1 (J77)
+schickt ein solcher Flow auch bei `extern` nichts an den Anbieter. Welcher Flow KI
 braucht, steht in [FLOWS.md](../features/FLOWS.md#ohne-lokale-ki-und-wenn-eine-rolle-scheitert-j67).
 
 `kontrakt` ist die **Kontraktversion**. Sie zählt hoch, wenn sich etwas ändert,
