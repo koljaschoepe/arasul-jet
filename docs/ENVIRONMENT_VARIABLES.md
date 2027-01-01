@@ -337,8 +337,10 @@ Das **Backend** liest den angesteckten Datenträger nur, schreibt nie darauf.
 
 ### Die Kopie außerhalb des Geräts (Phase C9)
 
-Ein USB-Datenträger oder eine SMB-Freigabe im Kundennetz. **Kein Cloud-Ziel:**
-das Gerät steht beim Kunden, die Daten bleiben dort.
+Ein USB-Datenträger oder eine SMB-Freigabe im Kundennetz. Das Ziel über SFTP
+oder S3 (J76) hat **keine** Variable: ein Admin trägt es in der Verwaltung ein,
+und sein Zugang liegt verschlüsselt bei den Sicherungen
+([`BACKUP_SYSTEM.md`](ops/BACKUP_SYSTEM.md), Abschnitt 5c).
 
 | Variable           | Default               | Description                                                                                   |
 | ------------------ | --------------------- | --------------------------------------------------------------------------------------------- |

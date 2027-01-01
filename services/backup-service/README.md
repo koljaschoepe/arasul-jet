@@ -5,7 +5,8 @@ of an Alpine container, dumps PostgreSQL, and puts the dumps, the app packages,
 the flow definitions, the Firmenordner, the configuration and the WAL segments
 into one **Stand** per night (restic: encrypted, only changed blocks are
 written, kept 7 days / 12 weeks / 60 months) — on the box, and on a device
-**outside** the box (USB or SMB, no cloud target) when one is mounted. The
+**outside** the box (USB or SMB) when one is mounted, and on an SFTP or S3
+target when an admin has entered one (`ausser-haus.sh`, J76). The
 dated tar folders from before M5 stay readable and untouched.
 
 ## Overview
@@ -13,7 +14,7 @@ dated tar folders from before M5 stay readable and untouched.
 | Property        | Value                                                                                                                                                                                      |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Base image      | `alpine:3.19`                                                                                                                                                                              |
-| Tools installed | `postgresql16-client`, `docker-cli`, `gzip`, `tar`, `curl`, `bash`, `openssl`, `findutils`, `jq`, `restic`, `util-linux-misc` (ionice)                                                     |
+| Tools installed | `postgresql16-client`, `docker-cli`, `gzip`, `tar`, `curl`, `bash`, `openssl`, `findutils`, `jq`, `restic`, `openssh-client`, `util-linux-misc` (ionice)                                   |
 | Compose entry   | [`compose/compose.monitoring.yaml`](../../compose/compose.monitoring.yaml) (build) + [`compose/compose.secrets.yaml`](../../compose/compose.secrets.yaml) (postgres-password secret mount) |
 | Schedule        | Cron-driven inside the container (see `entrypoint.sh`)                                                                                                                                     |
 | Backup target   | Mounted host volume — see `BACKUP_DIR` env var (defaults to `/home/arasul/arasul/arasul-jet/data/backups`)                                                                                 |
@@ -28,6 +29,8 @@ backup-service/
 │                        Klartext pruefen, einzeln zurueckholen. Bibliothek und Befehl
 ├── backup.sh            Die naechtliche Sicherung: ein Stand mit postgres, apps,
 │                        flows, firmenordner, config, WAL -- hier und ausserhalb
+├── ausser-haus.sh       Das Ziel ueber SFTP oder S3 (J76): pruefen, eintragen,
+│                        uebertragen, auflisten; ohne Ziel tut es nichts
 ├── wiederherstellen.sh  Der Weg zurueck: Datenbank, App-Pakete, Flow-Dateien
 └── restore-drill.sh     Der woechentliche Test: die neueste Sicherung in eine
                          Wegwerf-Datenbank und nachzaehlen

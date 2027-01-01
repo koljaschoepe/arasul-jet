@@ -1632,7 +1632,7 @@ die Lizenz `LICENSE_GRACE_PERIOD_DAYS` (30) Tage weiter (`graceMode: true`,
 `nurLesen: true`, `abgelaufen: true`, Firma und Laufzeit -- und **jeder
 schreibende Weg** unter `/api` und `/v1` antwortet `403 NUR_LESEN`
 (`middleware/nurLesen.js`), ausser `/api/auth/*`, `POST /api/license/activate`,
-`POST /api/backup/sicherung`, `/api/ausweise` und `PUT /api/darstellung`. Die
+`POST /api/backup/sicherung`, `POST /api/backup/ziel/schluessel`, `/api/ausweise` und `PUT /api/darstellung`. Die
 Forward-Auth der Apps (`GET /api/apps/:id/zugang`) laesst dann nur Anfragen mit
 `X-Forwarded-Method` GET, HEAD oder OPTIONS durch. Eine abgelaufene Datei
 erneut einzuspielen wird mit 400 abgelehnt ("verlängert nichts"). Kein Weg des
@@ -1899,6 +1899,13 @@ zweite hat eine eigene: `ausserhalb`.
 | POST   | `/api/backup/wiederherstellung/app/:id`          | Nur die Daten **einer** App zurück (J35)                   |
 | POST   | `/api/backup/wiederherstellung/bereich/:kennung` | Nur die Dateien **eines** Bereichs des Firmenordners (M5)  |
 | POST   | `/api/backup/test`                               | Wiederherstellungstest gegen eine Wegwerf-Datenbank        |
+| POST   | `/api/backup/ziel/pruefen`                       | Ziel außer Haus: verbinden, nichts behalten (J76)          |
+| PUT    | `/api/backup/ziel`                               | Ziel eintragen, danach gleich übertragen                   |
+| POST   | `/api/backup/ziel/entfernen`                     | Ziel vergessen; was dort liegt, bleibt                     |
+| POST   | `/api/backup/ziel/uebertragen`                   | Jetzt übertragen, im Hintergrund (`202`)                   |
+| POST   | `/api/backup/ziel/staende`                       | Die Stände am Ziel, auch die eines anderen Servers         |
+| POST   | `/api/backup/ziel/schluessel`                    | Der Wiederherstellungscode, bis er als verwahrt gilt       |
+| POST   | `/api/backup/ziel/schluessel/bestaetigt`         | Er liegt bei der Firma                                     |
 
 Gesichert werden fünf Dinge, und die Frage dahinter ist jedes Mal dieselbe: was
 bekommt der Kunde nach einem Geräteverlust nicht zurück, wenn es fehlt? Seit M5
@@ -2024,7 +2031,7 @@ Backend alle fünf Minuten höchstens **eine** kritische Meldung je Prüfung in
 
 `ausserhalb` beantwortet die Frage „wann lag zuletzt eine Kopie **außerhalb**
 des Geräts" — auf einem USB-Datenträger oder einer SMB-Freigabe im Kundennetz.
-Kein Cloud-Ziel. Hat es noch nie eine gegeben, ist die Antwort leer und sagt
+Das Ziel über SFTP oder S3 steht im Feld `ziel`. Hat es noch nie eine gegeben, ist die Antwort leer und sagt
 das; `letzterVersuch` nennt dann den Grund (`kein_ziel`, `nicht_eingehaengt`,
 `nicht_beschreibbar`, `abgeschaltet`, `fehler`):
 
@@ -2130,7 +2137,7 @@ Zurückholen auf demselben Weg rückgängig. Misslingt er, wird nichts angefasst
 neueste Stand **von vor** dem Stand davor. Jede Antwort trägt `vorher: {
 erfolg, id, zeitpunkt }`.
 
-**GET /api/backup/staende?quelle=lokal|extern** (M5, nur `admin`) — die Stände
+**GET /api/backup/staende?quelle=lokal|extern|ziel** (M5, nur `admin`) — die Stände
 zum Zurückholen, neueste zuerst. `quelle` wie unten; `extern` ohne Datenträger
 ist ein `409`.
 
@@ -2369,6 +2376,91 @@ Rumpf und `ausgabe`.
 `GET /api/backup/sicherungen` nennt seit J35 bei jeder Zeile der Art
 `app-datenbanken` auch `datenbank` — welche es ist, aus dem Dateinamen, denn
 nach dem Entfernen einer App gibt es keine Zeile mehr, die es sagte.
+
+**Das Ziel außer Haus: `/api/backup/ziel/…`** (J76, nur `admin`) — SFTP oder S3,
+von der Firma selbst eingetragen. Ohne Ziel bleibt jede andere Antwort, wie sie
+ist. Zugangsdaten gehen nur hinein; keine Antwort und kein Protokoll nennt sie.
+
+```json
+{
+  "ziel": {
+    "art": "sftp",
+    "host": "ablage.example.de",
+    "port": 22,
+    "benutzer": "firma",
+    "pfad": "sicherung",
+    "passwort": "…",
+    "fingerabdruck": "SHA256:…"
+  },
+  "passwort": "das des angemeldeten Admins"
+}
+```
+
+Statt `passwort` im `ziel` geht `ssh_schluessel` (privater Schlüssel ohne
+Passphrase). Für S3: `art: "s3"`, `endpunkt` (`https://…`), `bucket`, `region`
+(darf leer sein), `pfad`, `zugangs_id`, `geheimnis`.
+
+- **`POST /ziel/pruefen`** (`{ ziel }`) antwortet immer mit `200`:
+  `{ "erfolg": true, "staende": 0, "neuester": null }` oder
+  `{ "erfolg": false, "art": "…", "text": "…", "fingerabdruck": null }`. Bei SFTP
+  ohne `fingerabdruck` meldet sich das Gerät nicht an; die Antwort ist `art:
+"hostschluessel_bestaetigen"` mit dem Fingerabdruck zum Vergleichen.
+- **`PUT /ziel`** (`{ ziel, passwort }`) prüft noch einmal, behält und überträgt.
+  `wartet: true` heißt: am Ziel liegen Stände zum selben Schlüssel, die dieses
+  Gerät nicht kennt. Dann wird nichts übertragen, bis zurückgeholt ist oder
+  `POST /ziel/uebertragen` mit `{ "fortsetzen": true }` kommt.
+- **`POST /ziel/staende`** (`{ "wiederherstellungscode": "…" }`, der Code ist
+  freiwillig) antwortet wie `GET /api/backup/staende`. Zurückgeholt wird mit
+  `quelle: "ziel"` über die Endpunkte oben, bei einem anderen Server mit
+  demselben Code.
+- **`POST /ziel/schluessel`** (`{ passwort }`) gibt `{ "code": "ABCD-…" }`, nach
+  `…/bestaetigt` ein `409`. Beides geht auch nach Ablauf der Lizenz.
+- **`POST /ziel/entfernen`** verlangt `{ passwort }`.
+
+`GET /api/backup/status` trägt dazu das Feld `ziel`:
+
+```json
+{
+  "eingerichtet": true,
+  "seit": "2027-01-01T10:00:00+00:00",
+  "ziel": {
+    "art": "sftp",
+    "host": "ablage.example.de",
+    "port": 22,
+    "benutzer": "firma",
+    "pfad": "sicherung",
+    "fingerabdruck": "SHA256:…",
+    "anmeldung": "passwort"
+  },
+  "status": "fehler",
+  "laeuftSeit": null,
+  "letzte": {
+    "zeitpunkt": "2027-01-02T02:04:00+00:00",
+    "stand": "2027-01-02T02:00:00Z",
+    "dauerSekunden": 41
+  },
+  "staende": 2,
+  "fehler": {
+    "art": "nicht_erreichbar",
+    "text": "Das Ziel antwortet nicht. …",
+    "zeitpunkt": "…",
+    "seit": "…"
+  },
+  "veraltet": false,
+  "aufraeumenOffen": false,
+  "schluesselVerwahrt": true
+}
+```
+
+`status`: `neu`, `laeuft`, `ok`, `fehler`, `wartet`; ohne Ziel nur
+`{ "eingerichtet": false }`. `fehler.art` und `art` der Prüfung: `angaben`,
+`hostschluessel`, `hostschluessel_bestaetigen`, `anmeldung`, `nicht_erreichbar`,
+`ordner`, `voll`, `abgelehnt`, `zeitlimit`, `repo_unlesbar`, `code_passt_nicht`,
+`schluessel_fehlt`, `zugang_unlesbar`, `kein_stand`, `abgebrochen`, `fehler`.
+
+**Fehler:** `400` bei Angaben, die nicht passen. `403 PASSWORT_FALSCH`. `409` mit
+`details.art`, wenn das Ziel nicht mitmacht, keines eingerichtet ist oder schon
+eine Übertragung läuft.
 
 ---
 

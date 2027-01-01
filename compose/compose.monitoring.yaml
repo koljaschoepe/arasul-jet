@@ -192,8 +192,9 @@ services:
       TZ: ${TZ:-Europe/Berlin}
       BACKUP_REPORT_PATH: ${BACKUP_REPORT_PATH:-/backups/backup_report.json}
       # Das Ziel ausserhalb des Geraets (Phase C9): ein USB-Datentraeger oder
-      # eine SMB-Freigabe im Kundennetz, eingehaengt vom Betriebssystem. KEIN
-      # Cloud-Ziel. `auto` heisst: kopieren, wenn dort wirklich etwas
+      # eine SMB-Freigabe im Kundennetz, eingehaengt vom Betriebssystem. Ein
+      # Ziel ueber SFTP oder S3 (J76) steht nicht hier, das traegt ein Admin in
+      # der Verwaltung ein (ausser-haus.sh). `auto` heisst: kopieren, wenn dort wirklich etwas
       # eingehaengt ist -- das Skript prueft die Geraetenummer des
       # Dateisystems, damit ein leerer Ordner nicht als "ausserhalb" zaehlt.
       BACKUP_EXTERN_AN: ${BACKUP_EXTERN_AN:-auto}
