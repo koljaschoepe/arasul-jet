@@ -17,6 +17,7 @@ jest.mock('../../src/utils/logger', () => ({
 // nicht mit (es hängt an der DB). Deshalb hier mocken.
 jest.mock('../../src/services/flows/runFlow', () => ({ runFlow: jest.fn() }));
 jest.mock('../../src/services/flows/runStore', () => ({
+  merkeKiWeg: jest.fn(async () => {}),
   createRun: jest.fn(),
   finishRun: jest.fn(),
   cancelRun: jest.fn(),
@@ -91,6 +92,7 @@ describe('starten', () => {
     // BIGSERIAL), die Route wandelt ihren Pfad-Parameter in die Zahl 8.
     // Ohne Normalisierung fände abbrechen(8) den unter "8" abgelegten Lauf nie.
     const store = {
+      merkeKiWeg: jest.fn(async () => {}),
       createRun: jest.fn(async () => ({ id: '8' })),
       finishRun: jest.fn(),
       cancelRun: jest.fn(async () => ({ id: 8, status: 'abgebrochen' })),
@@ -111,6 +113,7 @@ describe('starten', () => {
 
   it('setzt den Lauf bei einem Hintergrund-Fehler auf "fehler"', async () => {
     const store = {
+      merkeKiWeg: jest.fn(async () => {}),
       createRun: jest.fn(async () => ({ id: 10 })),
       finishRun: jest.fn(async () => ({})),
     };
@@ -129,6 +132,7 @@ describe('starten', () => {
 describe('abbrechen', () => {
   it('setzt DB-Status UND das Abbruch-Signal des laufenden Laufs', async () => {
     const store = {
+      merkeKiWeg: jest.fn(async () => {}),
       createRun: jest.fn(async () => ({ id: 11 })),
       finishRun: jest.fn(),
       cancelRun: jest.fn(async () => ({ id: 11, status: 'abgebrochen' })),

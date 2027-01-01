@@ -92,11 +92,17 @@ describe('runFlowLoop — Ablauf', () => {
     };
     const schnellesTool = fakeTool('flott', async () => 'sofort'); // schneller als der Handler
     axios.post
-      .mockResolvedValueOnce(antwort({ toolCalls: [{ function: { name: 'flott', arguments: {} } }] }))
+      .mockResolvedValueOnce(
+        antwort({ toolCalls: [{ function: { name: 'flott', arguments: {} } }] })
+      )
       .mockResolvedValueOnce(antwort({ content: 'ok' }));
 
     await runFlowLoop({
-      model: 'm', systemPrompt: 's', userInput: 'u', tools: [schnellesTool], onEvent: langsamerHandler,
+      model: 'm',
+      systemPrompt: 's',
+      userInput: 'u',
+      tools: [schnellesTool],
+      onEvent: langsamerHandler,
     });
     expect(reihenfolge).toEqual(['start-fertig', 'result']);
   });
@@ -104,10 +110,16 @@ describe('runFlowLoop — Ablauf', () => {
   it('reicht den Kontext an das Werkzeug durch', async () => {
     const tool = fakeTool('dateien_lesen');
     axios.post
-      .mockResolvedValueOnce(antwort({ toolCalls: [{ function: { name: 'dateien_lesen', arguments: {} } }] }))
+      .mockResolvedValueOnce(
+        antwort({ toolCalls: [{ function: { name: 'dateien_lesen', arguments: {} } }] })
+      )
       .mockResolvedValueOnce(antwort({ content: 'ok' }));
     await runFlowLoop({
-      model: 'm', systemPrompt: 's', userInput: 'u', tools: [tool], context: { roots: ['/a'] },
+      model: 'm',
+      systemPrompt: 's',
+      userInput: 'u',
+      tools: [tool],
+      context: { roots: ['/a'] },
     });
     expect(tool.execute.mock.calls[0][1]).toMatchObject({ roots: ['/a'] });
   });
@@ -198,7 +210,10 @@ describe('runFlowLoop — ein Schema ist kein Aufruf', () => {
     // gemeint, wie er dasteht.
     const tool = schickt({ titel: 'A-1', properties: { titel: 'falsch' } });
     await runFlowLoop({ model: 'm', systemPrompt: 's', userInput: 'u', tools: [tool] });
-    expect(tool.execute.mock.calls[0][0]).toEqual({ titel: 'A-1', properties: { titel: 'falsch' } });
+    expect(tool.execute.mock.calls[0][0]).toEqual({
+      titel: 'A-1',
+      properties: { titel: 'falsch' },
+    });
   });
 
   it('packt nicht aus, wenn unter `properties` keiner der Namen steht', async () => {
@@ -216,7 +231,11 @@ describe('runFlowLoop — Grenzen', () => {
       antwort({ toolCalls: [{ function: { name: 'dateien_suchen', arguments: {} } }] })
     );
     const r = await runFlowLoop({
-      model: 'm', systemPrompt: 's', userInput: 'u', tools: [tool], maxRunden: 3,
+      model: 'm',
+      systemPrompt: 's',
+      userInput: 'u',
+      tools: [tool],
+      maxRunden: 3,
     });
     expect(r.truncated).toBe(true);
     expect(r.runden).toBe(3);
@@ -227,7 +246,11 @@ describe('runFlowLoop — Grenzen', () => {
     const controller = new AbortController();
     controller.abort(); // schon vor dem ersten Aufruf abgebrochen
     const r = await runFlowLoop({
-      model: 'm', systemPrompt: 's', userInput: 'u', tools: [], signal: controller.signal,
+      model: 'm',
+      systemPrompt: 's',
+      userInput: 'u',
+      tools: [],
+      signal: controller.signal,
     });
     expect(r.aborted).toBe(true);
     expect(r.truncated).toBe(true);
@@ -243,9 +266,17 @@ describe('runFlowLoop — Grenzen', () => {
     let t = 1000;
     const now = jest.fn(() => t);
     const r = await runFlowLoop({
-      model: 'm', systemPrompt: 's', userInput: 'u', tools: [tool],
-      maxRunden: 50, zeitlimitS: 10,
-      now: () => { const v = t; t += 6000; return v; }, // +6s je Abfrage → nach 2 Abfragen > 10s
+      model: 'm',
+      systemPrompt: 's',
+      userInput: 'u',
+      tools: [tool],
+      maxRunden: 50,
+      zeitlimitS: 10,
+      now: () => {
+        const v = t;
+        t += 6000;
+        return v;
+      }, // +6s je Abfrage → nach 2 Abfragen > 10s
     });
     void now;
     expect(r.truncated).toBe(true);
@@ -259,7 +290,9 @@ describe('runFlowLoop — Fehlertoleranz', () => {
       throw new Error('intern geplatzt');
     });
     axios.post
-      .mockResolvedValueOnce(antwort({ toolCalls: [{ function: { name: 'kaputt', arguments: {} } }] }))
+      .mockResolvedValueOnce(
+        antwort({ toolCalls: [{ function: { name: 'kaputt', arguments: {} } }] })
+      )
       .mockResolvedValueOnce(antwort({ content: 'trotzdem weiter' }));
     const r = await runFlowLoop({ model: 'm', systemPrompt: 's', userInput: 'u', tools: [tool] });
     expect(r.result).toBe('trotzdem weiter');
@@ -269,7 +302,9 @@ describe('runFlowLoop — Fehlertoleranz', () => {
 
   it('meldet ein vom Modell erfundenes Werkzeug als Text zurück', async () => {
     axios.post
-      .mockResolvedValueOnce(antwort({ toolCalls: [{ function: { name: 'gibtsnicht', arguments: {} } }] }))
+      .mockResolvedValueOnce(
+        antwort({ toolCalls: [{ function: { name: 'gibtsnicht', arguments: {} } }] })
+      )
       .mockResolvedValueOnce(antwort({ content: 'ok' }));
     await runFlowLoop({ model: 'm', systemPrompt: 's', userInput: 'u', tools: [] });
     const toolMsg = axios.post.mock.calls[1][1].messages.find(m => m.role === 'tool');
@@ -303,10 +338,16 @@ describe('GPU-Sperre', () => {
   });
 
   it('gibt die Sperre auch bei einem Fehler wieder frei', async () => {
-    await expect(withGpuLock(async () => { throw new Error('x'); })).rejects.toThrow('x');
+    await expect(
+      withGpuLock(async () => {
+        throw new Error('x');
+      })
+    ).rejects.toThrow('x');
     // Danach ist der Mutex wieder frei.
     let lief = false;
-    await withGpuLock(async () => { lief = true; });
+    await withGpuLock(async () => {
+      lief = true;
+    });
     expect(lief).toBe(true);
     expect(_gpuMutex._locked).toBe(false);
   });
@@ -329,7 +370,9 @@ describe('resolveArguments', () => {
   });
 
   it('weist eine ungültige Auswahl ab', () => {
-    expect(() => resolveArguments(decl, { thema: 'x', stil: 'mittel' })).toThrow(/erlaubten Auswahlen/);
+    expect(() => resolveArguments(decl, { thema: 'x', stil: 'mittel' })).toThrow(
+      /erlaubten Auswahlen/
+    );
   });
 
   it('lässt einen fehlenden optionalen Platzhalter unersetzt', () => {
@@ -349,6 +392,7 @@ describe('runFlow — Orchestrierung', () => {
 
   function makeDeps(overrides = {}) {
     const store = {
+      merkeKiWeg: jest.fn(async () => {}),
       createRun: jest.fn(async () => ({ id: 42, status: 'laeuft' })),
       startStep: jest.fn(async () => ({ id: 7 })),
       finishStep: jest.fn(async () => ({})),
@@ -395,7 +439,9 @@ describe('runFlow — Orchestrierung', () => {
     await runFlow({ flowName: 'notiz', args: { thema: 'x' }, userId: 1 }, deps);
     expect(deps.runLoop.mock.calls[0][0].model).toBe('default-model');
 
-    const deps2 = makeDeps({ loadFlow: jest.fn(async () => ({ ...baseFlow, modell: 'llama-spezial' })) });
+    const deps2 = makeDeps({
+      loadFlow: jest.fn(async () => ({ ...baseFlow, modell: 'llama-spezial' })),
+    });
     await runFlow({ flowName: 'notiz', args: { thema: 'x' }, userId: 1 }, deps2);
     expect(deps2.runLoop.mock.calls[0][0].model).toBe('llama-spezial');
     expect(deps2.resolveModel).not.toHaveBeenCalled();
@@ -407,6 +453,7 @@ describe('runFlow — Orchestrierung', () => {
     // (start→execute→result, dann der nächste). Dieser Test hält genau das fest:
     // zwei `dateien_suchen` in einer Runde ergeben zwei sauber abgeschlossene Schritte.
     const echterStore = {
+      merkeKiWeg: jest.fn(async () => {}),
       createRun: jest.fn(async () => ({ id: 1 })),
       startStep: jest.fn(async () => ({ id: Math.floor(Math.random() * 1e6) })),
       finishStep: jest.fn(async () => ({})),
@@ -445,7 +492,14 @@ describe('runFlow — Orchestrierung', () => {
         ...baseFlow,
         werkzeuge: ['subagent'],
         ordner: ['/vertraege'],
-        rollen: [{ name: 'leser', prompt: 'p', werkzeuge: [], ergebnis: { felder: ['x'], max_zeichen: 2000 } }],
+        rollen: [
+          {
+            name: 'leser',
+            prompt: 'p',
+            werkzeuge: [],
+            ergebnis: { felder: ['x'], max_zeichen: 2000 },
+          },
+        ],
       })),
     });
     await runFlow({ flowName: 'recherche', args: { thema: 'x' }, userId: 1 }, deps);
@@ -464,6 +518,7 @@ describe('runFlow — Orchestrierung', () => {
     // ein verbotenes Rohfeld. Der Orchestrator darf das Rohfeld nie sehen; im
     // Protokoll (recordSubagent → startStep/finishStep) muss es aber auftauchen.
     const echterStore = {
+      merkeKiWeg: jest.fn(async () => {}),
       createRun: jest.fn(async () => ({ id: 1 })),
       startStep: jest.fn(async () => ({ id: 55 })),
       finishStep: jest.fn(async () => ({})),
@@ -478,7 +533,11 @@ describe('runFlow — Orchestrierung', () => {
     // Rollen-Runde (der zweite Modell-Aufruf): liefert das JSON der Rolle.
     axios.post
       .mockResolvedValueOnce(
-        antwort({ toolCalls: [{ function: { name: 'subagent', arguments: { rolle: 'leser', auftrag: 'lies' } } }] })
+        antwort({
+          toolCalls: [
+            { function: { name: 'subagent', arguments: { rolle: 'leser', auftrag: 'lies' } } },
+          ],
+        })
       )
       .mockResolvedValueOnce(
         antwort({ content: JSON.stringify({ fazit: 'kurz', roh: 'GEHEIMER SEITENINHALT' }) })
@@ -492,7 +551,14 @@ describe('runFlow — Orchestrierung', () => {
       loadFlow: jest.fn(async () => ({
         ...baseFlow,
         werkzeuge: ['subagent'],
-        rollen: [{ name: 'leser', prompt: 'Lies.', werkzeuge: [], ergebnis: { felder: ['fazit'], max_zeichen: 2000 } }],
+        rollen: [
+          {
+            name: 'leser',
+            prompt: 'Lies.',
+            werkzeuge: [],
+            ergebnis: { felder: ['fazit'], max_zeichen: 2000 },
+          },
+        ],
       })),
     });
     await runFlow({ flowName: 'recherche', args: { thema: 'x' }, userId: 1 }, deps);
@@ -500,7 +566,9 @@ describe('runFlow — Orchestrierung', () => {
     // Der Subagent-Schritt wurde als kind='subagent' mit Rohdaten gespeichert.
     const subStart = echterStore.startStep.mock.calls.find(c => c[0].kind === 'subagent');
     expect(subStart).toBeDefined();
-    const subFinish = echterStore.finishStep.mock.calls.find(c => /GEHEIMER SEITENINHALT/.test(c[0].rawOutput || ''));
+    const subFinish = echterStore.finishStep.mock.calls.find(c =>
+      /GEHEIMER SEITENINHALT/.test(c[0].rawOutput || '')
+    );
     expect(subFinish).toBeDefined(); // Rohdaten IM Protokoll
     // Aber der Orchestrator-Modellaufruf (der dritte) sah das Rohfeld NICHT.
     const orchestratorMessages = JSON.stringify(axios.post.mock.calls[2][1].messages);
@@ -517,7 +585,9 @@ describe('runFlow — Orchestrierung', () => {
   });
 
   it('zieht Abzüge vor/nach dem Lauf und speichert die Änderungen (Schreib-Werkzeug)', async () => {
-    const aenderungen = [{ pfad: 'a.txt', art: 'neu', vorher: null, nachher: 'hi', gekuerzt: false }];
+    const aenderungen = [
+      { pfad: 'a.txt', art: 'neu', vorher: null, nachher: 'hi', gekuerzt: false },
+    ];
     const deps = makeDeps({
       loadFlow: jest.fn(async () => ({
         ...baseFlow,
@@ -543,7 +613,11 @@ describe('runFlow — Orchestrierung', () => {
 
   it('meldet keine leere Änderungs-Liste live, speichert sie aber (leer)', async () => {
     const deps = makeDeps({
-      loadFlow: jest.fn(async () => ({ ...baseFlow, werkzeuge: ['dateien_schreiben'], ordner: ['/a'] })),
+      loadFlow: jest.fn(async () => ({
+        ...baseFlow,
+        werkzeuge: ['dateien_schreiben'],
+        ordner: ['/a'],
+      })),
     });
     const evts = [];
     await runFlow(
@@ -557,7 +631,11 @@ describe('runFlow — Orchestrierung', () => {
   it('speichert die Änderungen auch, wenn der Lauf mit Fehler endet', async () => {
     const aenderungen = [{ pfad: 'x', art: 'geloescht', vorher: 'alt', nachher: null }];
     const deps = makeDeps({
-      loadFlow: jest.fn(async () => ({ ...baseFlow, werkzeuge: ['dateien_schreiben'], ordner: ['/a'] })),
+      loadFlow: jest.fn(async () => ({
+        ...baseFlow,
+        werkzeuge: ['dateien_schreiben'],
+        ordner: ['/a'],
+      })),
       runLoop: jest.fn(async () => {
         throw new Error('Modell weg');
       }),
@@ -572,7 +650,11 @@ describe('runFlow — Orchestrierung', () => {
 
   it('lässt den Lauf nicht scheitern, wenn die Änderungs-Übersicht wirft', async () => {
     const deps = makeDeps({
-      loadFlow: jest.fn(async () => ({ ...baseFlow, werkzeuge: ['dateien_schreiben'], ordner: ['/a'] })),
+      loadFlow: jest.fn(async () => ({
+        ...baseFlow,
+        werkzeuge: ['dateien_schreiben'],
+        ordner: ['/a'],
+      })),
     });
     // Zweiter Abzug (Ende) wirft — der Lauf ist trotzdem 'fertig'.
     deps.tracker.snapshot
@@ -654,6 +736,7 @@ describe('Gedankengang (Phase D4)', () => {
 
   it('der Runner schreibt ihn als Schritt der Art `modell` mit', async () => {
     const store = {
+      merkeKiWeg: jest.fn(async () => {}),
       createRun: jest.fn(async () => ({ id: 5 })),
       startStep: jest.fn(async () => ({ id: 11 })),
       finishStep: jest.fn(async () => ({})),
@@ -691,7 +774,11 @@ describe('Gedankengang (Phase D4)', () => {
     );
 
     const gedanke = store.startStep.mock.calls.find(([p]) => p.kind === 'modell');
-    expect(gedanke[0]).toMatchObject({ kind: 'modell', name: 'Gedankengang', modell: 'default-model' });
+    expect(gedanke[0]).toMatchObject({
+      kind: 'modell',
+      name: 'Gedankengang',
+      modell: 'default-model',
+    });
     expect(store.finishStep).toHaveBeenCalledWith(
       expect.objectContaining({ output: 'Erst nachfragen.' })
     );
@@ -829,6 +916,7 @@ describe('Ein Flow rechnet extern (Phase D4)', () => {
   it('der Runner reicht den Zugang aus dem Flow bis in die Schleife durch', async () => {
     const deps = {
       store: {
+        merkeKiWeg: jest.fn(async () => {}),
         createRun: jest.fn(async () => ({ id: 3 })),
         startStep: jest.fn(async () => ({ id: 1 })),
         finishStep: jest.fn(async () => ({})),
@@ -864,6 +952,7 @@ describe('Ein Flow rechnet extern (Phase D4)', () => {
   it('der Einreicher steht im Kontext, auch in dem der Rollen (Protokoll, J35)', async () => {
     const deps = {
       store: {
+        merkeKiWeg: jest.fn(async () => {}),
         createRun: jest.fn(async () => ({ id: 3 })),
         startStep: jest.fn(async () => ({ id: 1 })),
         finishStep: jest.fn(async () => ({})),

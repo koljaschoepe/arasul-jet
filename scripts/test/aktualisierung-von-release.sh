@@ -24,8 +24,8 @@
 set -uo pipefail
 
 # Fassung und Pruefsumme gehoeren zusammen: beide aus dem Release abschreiben.
-VON='0.15.1'
-VON_SHA256='f26f81dc8ccb2959e1e6f7d1650bb8665f28b2f455147311f3fd22de36bcd28b'
+VON='0.16.0'
+VON_SHA256='424dc84a5070103212e7f8caf263cf1f09bda8de7fe1b49a61b6e61e62e8a434'
 NACH='99.0.0'
 ADRESSE="https://github.com/koljaschoepe/arasul-jet/releases/download/v${VON}/arasul-${VON}.tar.gz"
 

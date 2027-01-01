@@ -107,6 +107,17 @@ async function createRun(
 }
 
 /**
+ * Festhalten, wo der Lauf rechnet (J79, Migration 225). Einmal, beim Start:
+ * daran haelt sich die Wiederaufnahme nach einer Freigabe.
+ */
+async function merkeKiWeg({ runId, kiWeg }, { db = database } = {}) {
+  await db.query('UPDATE flow_runs SET ki_weg = $2::jsonb WHERE id = $1', [
+    runId,
+    JSON.stringify(kiWeg),
+  ]);
+}
+
+/**
  * Den Titel eines Laufs setzen, wenn er noch keinen hat (M5, Kontrakt 14):
  * aus den erkannten Feldern, wenn die App beim Start keinen mitgab. Was die App
  * nannte, bleibt.
@@ -541,6 +552,7 @@ async function getRunAlle({ runId, includeRaw = false }, { db = database } = {})
 
 module.exports = {
   titelSetzen,
+  merkeKiWeg,
   createRun,
   getRunAlle,
   listRunsAlle,

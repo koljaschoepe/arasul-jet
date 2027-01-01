@@ -26,6 +26,8 @@
 #      hat das), sonst wird der Punkt mit Begruendung uebersprungen.
 #   7. Ein anderer Schluessel bekommt ein anderes Repo, das alte bleibt.
 #   8. Das Image bringt mit, was gebraucht wird.
+#   9. Eine Liste, die laenger ist als ein Argument sein darf, kommt ganz in
+#      `staende.json` und ins Manifest (J79).
 #
 # Braucht restic (>= 0.16), jq, GNU find/stat/coreutils. Am Mac:
 #   brew install restic jq findutils coreutils gnu-tar
@@ -375,6 +377,35 @@ pruefe "restore-drill.sh: cleanup (laeuft auch vorher) laesst den Stand stehen" 
 pruefe "backup.sh schreibt kein tar mehr je Nacht" "$(ja bash -c "! grep -qE '^[^#]*tar -c' '$DIENST/backup.sh'")"
 pruefe "backup.sh loescht keine Tagesordner mehr" \
   "$(ja bash -c "! grep -qE '^[^#]*find /backups/(postgres|apps|flows|config|firmenordner|wal-archive)[^|]*-delete' '$DIENST/backup.sh'")"
+
+# --- 9. Viele Staende --------------------------------------------------------------
+# Die beiden Schreiber aus backup.sh, mit einer langen Liste statt eines Repos.
+# 1,5 MB: das ist auch am Mac mehr, als ein Aufruf an Argumenten nimmt.
+lange_liste() {
+  jq -nc '[range(4000) | {id: "stand-\(.)", kurz: "s\(.)", zeit: "2027-01-01T00:00:00Z", pfade: ["/arasul/apps"],
+    vorher: false, fuer: null, original: null,
+    inhalt: {apps: ["belege", "urlaub", "wartung", "angebote"], app_datenbanken: ["arasul_app_belege_live", "arasul_app_urlaub_live"],
+             bereiche: ["Buchhaltung", "Vertrieb", "Technik", "Personal"]}}]'
+}
+(
+  eval "$(sed -n '/^schreibe_manifest() {/,/^}/p; /^schreibe_staende_json() {/,/^}/p' "$DIENST/backup.sh")"
+  stand_liste_mit_inhalt() { lange_liste; }
+  apps_als_json() { echo '[{"id":"belege"}]'; }
+  abdruck_des_schluessels() { echo probe; }
+  # shellcheck disable=SC2034 # gelesen von den beiden Funktionen aus backup.sh
+  TIMESTAMP=probe STAND_DB_QUELLE="$TMP/gibt-es-nicht" STAND_REPO="$REPO" STAENDE_JSON="$TMP/staende.json"
+  # shellcheck disable=SC2034 # dito
+  STAND_LOKAL_ID=stand-3999 STAND_LOKAL_GESCHRIEBEN=7 STAND_LOKAL_GELESEN=9 STAND_HINWEIS='' STAND_LOKAL_PLATZ='' EXTERN_PLATZ='' APP_DBS=''
+  jq -nc '{staende: [range(4000) | {id: "stand-\(.)", geschrieben: ., gelesen: 1, fuellung: ("x" * 300)}]}' >"$STAENDE_JSON"
+  schreibe_staende_json
+  mkdir -p "$TMP/manifest"
+  schreibe_manifest "$TMP/manifest" "$REPO"
+) 2>"$TMP/viele.log"
+pruefe "4000 Staende stehen in staende.json, mit Inhalt und den Zahlen von vorher" \
+  "$(ja [ "$(jq -c '[(.staende | length), .staende[41].geschrieben, .staende[3999].geschrieben, .staende[0].inhalt.apps[0]]' "$TMP/staende.json" 2>&1)" = '[4000,41,7,"belege"]' ])" \
+  "$(tail -c 200 "$TMP/viele.log")"
+pruefe "... und im Manifest des Datentraegers" \
+  "$(ja [ "$(jq -c '[(.staende | length), .staende[0].inhalt.bereiche[0]]' "$TMP/manifest/MANIFEST.json" 2>&1)" = '[4000,"Buchhaltung"]' ])"
 
 echo
 echo "gruen ${gruen}, rot ${rot}"

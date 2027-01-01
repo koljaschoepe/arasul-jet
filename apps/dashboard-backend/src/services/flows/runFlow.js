@@ -132,7 +132,7 @@ async function runFlow(
     vorabQuelleLaufId = null,
     // Ein Lauf, der auf eine Freigabe wartete und nach einem Neustart ab dem
     // angehaltenen Schritt weitergeht (M5): `{ schritt, name }` aus
-    // `flow_runs.fortsetzung`. Setzt `existingRunId` voraus.
+    // `flow_runs.fortsetzung`, dazu `kiWeg`, wo er begann (J79). Setzt `existingRunId` voraus.
     fortsetzenAb = null,
   },
   deps = {}
@@ -156,6 +156,7 @@ async function runFlow(
     tracker = changeTracker,
     resolveModel = () => modelService.getDefaultModel(),
     waehleWeg = modellWeg.waehle,
+    waehleWeiter = modellWeg.waehleWeiter,
     lokaleKi = lokaleKiAn,
     pruefe = pruefungService.pruefeUndKorrigiere,
     felderNachFreigabe = freigabeAnfragen.felderNachFreigabe,
@@ -212,10 +213,22 @@ async function runFlow(
   //    wartete (`ende`), hat alles Gerechnete schon hinter sich.
   const nurNochEnde = Boolean(fortsetzenAb?.ende);
   const brauchtKi = !nurNochEnde && brauchtModell(flow);
-  const extern = brauchtKi ? await waehleWeg({ flowExtern: flow.extern || null }) : null;
-  const rechnetHier = !nurNochEnde && !flow.extern && lokaleKi();
+  //
+  //    Wartete der Lauf auf eine Freigabe, entscheidet, wo er BEGANN, nicht, was
+  //    seither eingetragen wurde (`waehleWeiter`, J79). Rechnet er hier weiter,
+  //    obwohl am Flow jetzt ein Anbieter steht, ist `flow.modell` dessen Modell:
+  //    es gilt das, mit dem er begann.
+  const flowExtern = flow.extern || null;
+  const begonnen = fortsetzenAb?.kiWeg ?? null;
+  const extern = !brauchtKi
+    ? null
+    : fortsetzenAb
+      ? await waehleWeiter({ flowExtern, begonnen })
+      : await waehleWeg({ flowExtern });
+  const rechnetHier = !nurNochEnde && !flowExtern && lokaleKi();
+  const modellHier = flowExtern ? begonnen?.modell || flow.modellHier : flow.modell;
   const model =
-    brauchtKi || rechnetHier ? extern?.modell || flow.modell || (await resolveModel()) : null;
+    brauchtKi || rechnetHier ? extern?.modell || modellHier || (await resolveModel()) : null;
   if (!model && brauchtKi) {
     throw new ValidationError('Kein Modell verfügbar, bitte im Model Store eines laden.');
   }
@@ -260,6 +273,14 @@ async function runFlow(
   const run = existingRunId
     ? { id: existingRunId }
     : await store.createRun({ userId, flowName, appId, stand, arguments: werte });
+  // Vor dem ersten Schritt: haelt der Lauf gleich an, steht schon fest, wohin er
+  // danach darf. Scheitert das, scheitert der Lauf.
+  if (!fortsetzenAb) {
+    await store.merkeKiWeg({
+      runId: run.id,
+      kiWeg: modellWeg.merkmal({ extern, modell: model }),
+    });
+  }
 
   // 5a. Wiederaufnahme nach einer Freigabe (M5). Die Schritte VOR dem
   //     angehaltenen stehen mit ihren Ausgaben im Protokoll dieses Laufs; sie

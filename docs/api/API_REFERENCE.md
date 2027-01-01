@@ -3936,7 +3936,8 @@ Gerät älter und rechnet lokal.
 `flows_ohne_ki` (J73, seit 0.12.2, additiv) ist keine Lage, sondern eine Fähigkeit
 der Fassung: ein Flow ohne KI-Schritt läuft auch bei `ohne` bis zum Ende, samt
 Freigabe. Fehlt das Feld, bricht das Gerät dort jeden Lauf ab. Seit 0.15.1 (J77)
-schickt ein solcher Flow auch bei `extern` nichts an den Anbieter. Welcher Flow KI
+schickt ein solcher Flow auch bei `extern` nichts an den Anbieter. Seit 0.16.1 (J79)
+bleibt ein wartender Lauf bei der KI, mit der er begann. Welcher Flow KI
 braucht, steht in [FLOWS.md](../features/FLOWS.md#ohne-lokale-ki-und-wenn-eine-rolle-scheitert-j67).
 
 `kontrakt` ist die **Kontraktversion**. Sie zählt hoch, wenn sich etwas ändert,

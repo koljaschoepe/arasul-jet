@@ -339,8 +339,8 @@ ziel_setzen() {
     ziel_probe || return 1
     if [ "$ZIEL_ANZAHL" -gt 0 ]; then
         lokal=$(stand_liste "$(stand_repo "$ZIEL_BACKUPS" "$ZIEL_GERAETESCHLUESSEL")" "$ZIEL_GERAETESCHLUESSEL") || lokal='[]'
-        bekannt=$(jq -n --argjson l "${lokal:-[]}" --argjson z "$ZIEL_LISTE" \
-            '($l | map(.id)) as $ids | any($z[]; .original as $o | any($ids[]; . == $o))')
+        bekannt=$(printf '%s\n%s' "${lokal:-[]}" "$ZIEL_LISTE" | jq -s \
+            '(.[0] | map(.id)) as $ids | any(.[1][]; .original as $o | any($ids[]; . == $o))')
         [ "$bekannt" = true ] || wartet=true
     fi
     { ziel_nimm_sperre && ziel_speichere; } || { ziel_gescheitert fehler; return 1; }

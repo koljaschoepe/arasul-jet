@@ -569,6 +569,9 @@ apps_als_json() {
           })'
 }
 
+# DIE LISTE DER STAENDE GEHT NIE ALS ARGUMENT AN jq: Linux nimmt je Argument
+# hoechstens 128 KB, mit Inhalt sind das einige hundert Staende.
+#
 # Das Manifest auf dem Datentraeger: was WIRKLICH im Repo steht (die Staende)
 # und welche Apps es kennt.
 schreibe_manifest() {
@@ -587,12 +590,12 @@ schreibe_manifest() {
         --arg zeitpunkt "$(date -Iseconds)" \
         --arg abdruck "$(abdruck_des_schluessels)" \
         --arg repo "$(basename "$repo")" \
-        --argjson staende "${staende:-[]}" \
+        --slurpfile staende <(printf '%s' "${staende:-[]}") \
         --argjson apps "${apps_json:-[]}" \
         --argjson dateien "${dateien_json:-[]}" \
         --argjson bytes "$(( $(stand_groesse_kb "$repo") * 1024 ))" \
         '{zeitpunkt:$zeitpunkt, abdruck:$abdruck, repo:$repo, apps:$apps, dateien:$dateien, bytes:$bytes,
-          staende:($staende | map({id, kurz, zeit, vorher, fuer, inhalt}))}' \
+          staende:($staende[0] | map({id, kurz, zeit, vorher, fuer, inhalt}))}' \
         > "${wurzel}/.MANIFEST.neu" && mv -f "${wurzel}/.MANIFEST.neu" "${wurzel}/MANIFEST.json"
 }
 
@@ -715,7 +718,8 @@ rm -rf "$STAND_DB_QUELLE"
 # auflistet, ist zurueckholbar). Die Byte-Zahlen je Stand kennt nur der Lauf,
 # der ihn angelegt hat; sie werden aus der vorigen Fassung uebernommen.
 STAENDE_JSON=/backups/staende.json
-if [ -n "$STAND_REPO" ] && stand_oeffnet "$STAND_REPO" "$BACKUP_ENCRYPT_KEY_FILE"; then
+schreibe_staende_json() {
+    local VORHER LISTE
     VORHER=$(cat "$STAENDE_JSON" 2>/dev/null || echo '{}')
     # Je Stand, was darin steht (Apps, App-Datenbanken, Bereiche des
     # Firmenordners): danach waehlt die Oberflaeche beim Zurueckholen.
@@ -725,8 +729,8 @@ if [ -n "$STAND_REPO" ] && stand_oeffnet "$STAND_REPO" "$BACKUP_ENCRYPT_KEY_FILE
         --arg zeitpunkt "$(date -Iseconds)" \
         --arg repo "$(basename "$STAND_REPO")" \
         --arg abdruck "$(abdruck_des_schluessels)" \
-        --argjson liste "${LISTE:-[]}" \
-        --argjson vorher "$(jq -c '.' <<<"$VORHER" 2>/dev/null || echo '{}')" \
+        --slurpfile liste <(printf '%s' "${LISTE:-[]}") \
+        --slurpfile vorher <(jq -c '.' <<<"$VORHER" 2>/dev/null || echo '{}') \
         --arg neu "$STAND_LOKAL_ID" \
         --argjson geschrieben "${STAND_LOKAL_GESCHRIEBEN:-0}" \
         --argjson gelesen "${STAND_LOKAL_GELESEN:-0}" \
@@ -736,7 +740,8 @@ if [ -n "$STAND_REPO" ] && stand_oeffnet "$STAND_REPO" "$BACKUP_ENCRYPT_KEY_FILE
         --arg hinweis "$STAND_HINWEIS" \
         --argjson entfallen "$(printf '%s' "${STAND_LOKAL_PLATZ}${EXTERN_PLATZ}" | jq -R . | jq -sc 'map(select(length>0))')" \
         --argjson tage "$STAND_TAGE" --argjson wochen "$STAND_WOCHEN" --argjson monate "$STAND_MONATE" \
-        '(($vorher.staende // []) | map({key: .id, value: .}) | from_entries) as $alt
+        '($vorher[-1] // {}) as $vorher | $liste[0] as $liste
+         | (($vorher.staende // []) | map({key: .id, value: .}) | from_entries) as $alt
          | {zeitpunkt:$zeitpunkt, repo:$repo, abdruck:$abdruck, bytes:$bytes,
             aufbewahrung:{tage:$tage, wochen:$wochen, monate:$monate},
             hinweis:(if $hinweis=="" then null else $hinweis end),
@@ -748,6 +753,9 @@ if [ -n "$STAND_REPO" ] && stand_oeffnet "$STAND_REPO" "$BACKUP_ENCRYPT_KEY_FILE
             neuester:(if $neu=="" then ($vorher.neuester // null)
                       else {id:$neu, app_datenbanken:$app_dbs, apps:($apps | map(.id))} end)}' \
         > "${STAENDE_JSON}.neu" && mv -f "${STAENDE_JSON}.neu" "$STAENDE_JSON"
+}
+if [ -n "$STAND_REPO" ] && stand_oeffnet "$STAND_REPO" "$BACKUP_ENCRYPT_KEY_FILE"; then
+    schreibe_staende_json || echo "[$TIMESTAMP] [WARNING] Die Liste der Staende liess sich nicht schreiben"
 fi
 STAENDE_ANZAHL=$(jq '.staende | length' "$STAENDE_JSON" 2>/dev/null || echo 0)
 STAENDE_BYTES=$(jq '.bytes // 0' "$STAENDE_JSON" 2>/dev/null || echo 0)

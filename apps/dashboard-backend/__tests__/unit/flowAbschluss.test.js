@@ -274,6 +274,7 @@ describe('runFlow mit Abschluss-Route', () => {
   function deps(flowDef) {
     return {
       store: {
+        merkeKiWeg: jest.fn(async () => {}),
         createRun: jest.fn(async () => ({ id: 7 })),
         startStep: jest.fn(async () => ({ id: 1 })),
         finishStep: jest.fn(async () => ({})),

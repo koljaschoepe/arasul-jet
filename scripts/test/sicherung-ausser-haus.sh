@@ -172,6 +172,12 @@ UsePAM no
 LogLevel VERBOSE
 Subsystem sftp internal-sftp
 EOC
+  # Ab OpenSSH 9.8 weist sshd eine Adresse nach abgebrochenen Anmeldungen eine
+  # Zeit lang ab, und die Strafen summieren sich. Dieser Test bricht mit Absicht
+  # viele ab (ssh-keyscan, eingefrorene Sitzungen), alle von 127.0.0.1. Ein
+  # aelteres sshd kennt die Zeile nicht.
+  "$SSHD" -t -f "$Z/ssh/sshd.conf" -o PerSourcePenalties=no 2>/dev/null &&
+    echo "PerSourcePenalties no" >>"$Z/ssh/sshd.conf"
   "$SSHD" -D -e -f "$Z/ssh/sshd.conf" 2>>"$Z/ssh/sshd.log" &
   SSHD_PID=$!
   for _ in $(seq 50); do
@@ -477,4 +483,8 @@ pruefe "nach jedem Lauf ist der entschluesselte Zugang weg" \
 
 echo
 echo "$gruen gruen, $rot rot"
+if [ "$rot" != 0 ] && [ -s "$Z/ssh/sshd.log" ]; then
+  echo "Was das sshd des Ziels zu abgewiesenen Verbindungen sagt:"
+  grep -iE 'penalt|drop connection|not allowed|maxstartups|fatal|error' "$Z/ssh/sshd.log" | sort | uniq -c | sort -rn | head -20
+fi
 [ "$rot" = 0 ]

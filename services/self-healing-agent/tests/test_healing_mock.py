@@ -568,6 +568,46 @@ class TestSelfHealingEngine(unittest.TestCase):
                 self.engine.run_healing_cycle()
             mock_a.assert_called_once_with('dashboard-backend', container)
 
+    def _runde(self, health, streak, jetzt, status='running'):
+        """Eine Runde mit einem Backend in diesem Zustand; ob Kategorie A griff."""
+        container = MagicMock()
+        container.attrs = {
+            'State': {'Health': {'Status': health, 'FailingStreak': streak}},
+            'Config': {'Healthcheck': {'Retries': 3}},
+        }
+        dienste = {'dashboard-backend': {'status': status, 'health': health, 'container': container}}
+        with patch.object(self.engine, 'get_metrics', return_value=None), \
+             patch.object(self.engine, 'check_disk_usage'), \
+             patch.object(self.engine, 'check_service_health', return_value=dienste), \
+             patch.object(self.engine, 'update_heartbeat'), \
+             patch.object(self.engine, 'wartung_laeuft', return_value=False), \
+             patch('healing_engine.time.time', return_value=jetzt), \
+             patch.object(self.engine, 'handle_category_a_service_down') as mock_a:
+            self.engine.run_healing_cycle()
+        return mock_a.called
+
+    def test_ein_neustart_von_hand_ist_kein_ausfall(self):
+        """Docker meldet `unhealthy`, sobald es anhaelt, ohne gescheiterte Probe."""
+        self.assertFalse(self._runde('unhealthy', 0, 1000, 'exited'))
+        self.assertFalse(self._runde('starting', 0, 1010))
+        self.assertFalse(self._runde('healthy', 0, 1020))
+        # Ein zweiter Neustart, lange danach, faengt die Geduld neu an.
+        self.assertFalse(self._runde('unhealthy', 1, 5000))
+
+    def test_ein_gescheiterter_healthcheck_wird_sofort_geheilt(self):
+        self.assertTrue(self._runde('unhealthy', 3, 1000))
+
+    def test_wer_angehalten_bleibt_wird_geheilt(self):
+        self.assertFalse(self._runde('unhealthy', 0, 1000, 'exited'))
+        self.assertFalse(self._runde('unhealthy', 0, 1050, 'exited'))
+        self.assertTrue(self._runde('unhealthy', 0, 1061, 'exited'))
+
+    def test_wer_nie_gesund_wird_wird_geheilt(self):
+        """Eine Absturzschleife: zwischendurch `starting`, nie `healthy`."""
+        self.assertFalse(self._runde('unhealthy', 0, 1000, 'exited'))
+        self.assertFalse(self._runde('starting', 0, 1030))
+        self.assertTrue(self._runde('unhealthy', 0, 1070, 'restarting'))
+
     def test_handle_category_a_deploy_is_not_an_outage(self):
         """Ein laufender Deploy darf keinen CRITICAL-Fehlalarm erzeugen."""
         container = MagicMock()

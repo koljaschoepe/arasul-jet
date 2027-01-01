@@ -166,7 +166,11 @@ const server = http.createServer(async (anfrage, antwort) => {
       sende(antwort, 404, { error: `model '${model}' not found` });
       return;
     }
-    const content = `Satz vom Modell: ${festeAntwort(messages)}`;
+    // Der Satz zum Schluss nennt, wer ihn schrieb; eine Rolle bekommt ihr JSON nackt.
+    const fest = festeAntwort(messages);
+    const content = messages?.some(n => /<<<[\s\S]*?>>>/.test(String(n?.content || '')))
+      ? fest
+      : `Satz vom Modell: ${fest}`;
     sende(antwort, 200, { model, message: { role: 'assistant', content }, done: true });
     return;
   }
