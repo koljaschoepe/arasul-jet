@@ -58,6 +58,11 @@ OEFFENTLICH = {
         'gesetzt wird es nur vom Admin, und nur als gepruefte PNG, JPEG oder WebP (Migration 207)'
     ),
     'GET /api/ausgang/regeln': 'Regeln fuer den Ausgangs-Proxy, gesichert ueber seinen Token (HMAC aus dem Geraetegeheimnis, J38)',
+    'POST /api/werksreset/weitergabe/stand': (
+        'waehrend des Loeschens gibt es keine Anmeldung mehr; es gilt die Kennung, '
+        'die der Start einmal ausgab (J81)'
+    ),
+    'POST /api/werksreset/weitergabe/abgeholt': 'wie /stand, dieselbe Kennung (J81)',
     'POST /api/ausgang/ereignisse': 'Zaehler vom Ausgangs-Proxy, gesichert ueber denselben Token (J38)',
 }
 
