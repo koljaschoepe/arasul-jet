@@ -2545,10 +2545,14 @@ vier Töpfe steht, liefert die Vorschau `durchfuehrbar: false` und die Ausführu
 antwortet mit `409 CONFLICT`. Ein Werksreset, der etwas stehen lässt, behauptet
 sonst eine Vollständigkeit, die er nicht hat.
 
-| Method | Endpoint                   | Auth  | Description                                     |
-| ------ | -------------------------- | ----- | ----------------------------------------------- |
-| GET    | `/api/werksreset/vorschau` | Admin | Zählt vorher ab, was eine Stufe entfernen würde |
-| POST   | `/api/werksreset`          | Admin | Führt den Werksreset aus                        |
+| Method | Endpoint                              | Auth    | Description                                                      |
+| ------ | ------------------------------------- | ------- | ---------------------------------------------------------------- |
+| GET    | `/api/werksreset/vorschau`            | Admin   | Zählt vorher ab, was eine Stufe entfernen würde                  |
+| POST   | `/api/werksreset`                     | Admin   | Führt den Werksreset aus                                         |
+| GET    | `/api/werksreset/weitergabe`          | Admin   | Vor Rückgabe oder Verkauf: was geht, was bleibt, ob es hier geht |
+| POST   | `/api/werksreset/weitergabe`          | Admin   | Löscht alles, am Host; Antwort `202` mit einer Kennung           |
+| POST   | `/api/werksreset/weitergabe/stand`    | Kennung | Der Stand und am Ende der gemessene Bericht                      |
+| POST   | `/api/werksreset/weitergabe/abgeholt` | Kennung | Der Bericht ist angekommen, die letzten Dienste dürfen gehen     |
 
 **GET /api/werksreset/vorschau?stufe=auslieferung&modelle=false**
 
@@ -2560,6 +2564,7 @@ sonst eine Vollständigkeit, die er nicht hat.
   "tabellen": [{ "name": "arasul.flow_runs", "zweck": "Flow-Läufe", "zeilen": 412 }],
   "zeilenGesamt": 412,
   "ordner": [{ "pfad": "/arasul/flows", "zweck": "Flow-Definitionen", "eintraege": 8 }],
+  "bleibt": ["Firmenordner mit allen Dateien", "Zertifikate, Geheimnisse und Sicherungsschlüssel"],
   "unbekannteTabellen": [],
   "durchfuehrbar": true
 }
@@ -2599,7 +2604,46 @@ ersatzweise `MDNS_NAME` oder der Hostname des Containers). Ein festes Wort wie
 Bei Abweichung: `400 VALIDATION_ERROR`.
 
 Die Antwort ist der Bericht: geleerte Tabellen mit Zeilenzahl, geleerte Ordner,
-Ergebnis für die Modelle (falls `modelleLoeschen`), dazu die Dauer.
+Ergebnis für die Modelle (falls `modelleLoeschen`), dazu die Dauer. `bleibt` nennt in
+Vorschau und Bericht alles, was nach dieser Stufe noch auf dem Gerät oder außerhalb
+liegt (Quelle: `src/services/werksreset/umfang.js`).
+
+**Alles löschen vor Rückgabe oder Verkauf (J81)**
+
+`GET /api/werksreset/weitergabe?modelle=false` antwortet mit
+`{ geraetename, modelleLoeschen, geht: [], bleibt: [], moeglich, grund }`. `moeglich`
+ist `false`, wenn das Skript am Host von hier nicht erreichbar ist; `grund` nennt dann
+den Befehl am Gerät.
+
+```json
+{
+  "bestaetigung": "arasul",
+  "passwort": "…",
+  "kopienVerstanden": true,
+  "modelleLoeschen": false
+}
+```
+
+`POST /api/werksreset/weitergabe` prüft erst den Gerätenamen (`400`), dann das eigene
+Passwort, und startet `scripts/setup/factory-reset.sh --weitergabe` am Host. Es teilt
+sich die Bremse mit dem Werksreset. `409`, wenn es schon läuft oder gerade eine Fassung
+eingespielt wird. Bei abgelaufener Lizenz geht dieser Weg trotzdem. Die Antwort
+`202 { "kennung": "<64 hex>" }` ist der einzige Ausweis für die beiden folgenden
+Aufrufe: Datenbank und Anmeldung gibt es kurz darauf nicht mehr.
+
+`POST /api/werksreset/weitergabe/stand` mit `{ "kennung": "…" }`:
+
+```json
+{
+  "status": "fertig",
+  "schritt": "Das Gerät ist leer",
+  "punkte": [{ "ok": true, "was": "Firmenordner", "gemessen": "12 Dateien gelöscht" }]
+}
+```
+
+`status` ist `laeuft`, `fertig` oder `unvollstaendig`. Nach
+`POST …/weitergabe/abgeholt` (oder nach zehn Minuten) gehen Backend und Proxy, und das
+Gerät antwortet nicht mehr. Eine unbekannte Kennung: `404`.
 
 ---
 

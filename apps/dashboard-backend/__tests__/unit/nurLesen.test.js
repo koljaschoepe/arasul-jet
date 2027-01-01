@@ -50,6 +50,7 @@ describe('nurLesen', () => {
     ['post', '/api/v1/external/deploy'],
     ['post', '/api/backup/wiederherstellung'],
     ['put', '/api/backup/ziel'],
+    ['post', '/api/werksreset'],
     ['delete', '/api/license'],
     ['post', '/v1/chat/completions'],
   ])('im Zustand haelt %s %s mit 403 NUR_LESEN an', async (methode, pfad) => {
@@ -68,6 +69,7 @@ describe('nurLesen', () => {
     ['post', '/api/backup/ziel/schluessel'],
     ['post', '/api/ausweise'],
     ['put', '/api/darstellung'],
+    ['post', '/api/werksreset/weitergabe'],
   ])('im Zustand bleibt %s %s offen', async (methode, pfad) => {
     licenseService.istNurLesen.mockResolvedValue(true);
     const res = await request(baueApp())[methode](pfad).send({});

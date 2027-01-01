@@ -121,3 +121,6 @@ arasul-abnahme-code
 apps/werkstatt/dist/
 apps/dashboard-backend/mitgeliefert/
 apps/dashboard-frontend/dist-demo/
+
+# Der Bericht des Loeschens vor der Weitergabe (factory-reset.sh, J81)
+/WEITERGABE-BERICHT.txt

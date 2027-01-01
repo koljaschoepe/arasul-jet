@@ -4,7 +4,9 @@
  * Ein Gerät, das ausgeliefert und zurückgenommen wird, braucht einen Weg zurück
  * in den Zustand, in dem es das Haus verlassen hat. Bis heute gab es den nicht.
  *
- * Zwei Stufen:
+ * Zwei Stufen, beide im laufenden Betrieb. Den dritten Weg, der vor Rueckgabe
+ * oder Verkauf alles loescht, geht `weitergabe.js` (J81); was welcher Weg liegen
+ * laesst, steht in `umfang.js`.
  *
  *   `inhalte`      Alles, was der Nutzer erzeugt hat, ist weg. Die Einrichtung
  *                  bleibt: Zugang, Flows, Einstellungen, Modelle.
@@ -33,6 +35,8 @@ const logger = require('../../utils/logger');
 const { escapeIdentifier } = require('../../utils/sqlIdentifier');
 const { ValidationError, ConflictError, InternalError } = require('../../utils/errors');
 const { INHALTE, AUSLIEFERUNG, MODELLE, alleBekanntenTabellen } = require('./tabellen');
+const { bleibt } = require('./umfang');
+const { lokaleKiAn } = require('../../utils/bausteine');
 const systemSettingsService = require('../system-settings/systemSettingsService');
 const { cacheService } = require('../core/cacheService');
 
@@ -164,6 +168,7 @@ async function vorschau({ stufe, modelleLoeschen = false } = {}) {
     tabellen: mitZahlen,
     zeilenGesamt: mitZahlen.reduce((s, t) => s + (t.zeilen ?? 0), 0),
     ordner: ordnerStand,
+    bleibt: bleibt(stufe, { modelleLoeschen, lokaleKi: lokaleKiAn() }),
     unbekannteTabellen: unbekannt,
     durchfuehrbar: unbekannt.length === 0,
   };
@@ -361,6 +366,7 @@ async function ausfuehren({ stufe, bestaetigung, modelleLoeschen = false, ausgel
     tabellen: geleert,
     zeilenGesamt: Object.values(geleert).reduce((s, n) => s + n, 0),
     ordner: ordnerErgebnis,
+    bleibt: bleibt(stufe, { modelleLoeschen, lokaleKi: lokaleKiAn() }),
     ...nebenwirkungen,
   };
 
@@ -439,7 +445,6 @@ async function raeumeUmsysteme({ stufe, modelleLoeschen }) {
  * `llm_installed_models` wird ohnehin geleert, wenn diese Option gewaehlt ist.
  */
 async function loescheAlleModelle() {
-  const { lokaleKiAn } = require('../../utils/bausteine');
   if (!lokaleKiAn()) {
     return { entfernt: 0, namen: [], fehler: [] };
   }

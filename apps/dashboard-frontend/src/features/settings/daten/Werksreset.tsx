@@ -6,6 +6,7 @@ import { useKiLage } from '../kizugang/useKiZugang';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatZahl } from '@/utils/formatting';
+import { Liste } from './Weitergabe';
 
 /**
  * Werksreset (Plan 023 B5).
@@ -45,6 +46,8 @@ interface Vorschau {
   tabellen: TabellenStand[];
   zeilenGesamt: number;
   ordner: OrdnerStand[];
+  /** Was nach dieser Stufe noch auf dem Gerät oder außerhalb liegt. */
+  bleibt: string[];
   unbekannteTabellen: string[];
   durchfuehrbar: boolean;
 }
@@ -62,6 +65,7 @@ interface Bericht {
   tabellen: Record<string, number>;
   modelle?: Nebenwirkung;
   ordner?: { pfad: string; fehler?: string }[];
+  bleibt: string[];
 }
 
 /**
@@ -85,12 +89,12 @@ const STUFEN: { id: Stufe; titel: string; text: string }[] = [
   {
     id: 'inhalte',
     titel: 'Inhalte zurücksetzen',
-    text: 'Alle Flow-Läufe mit ihren Schritten, offene Freigaben und die Aufträge an die Sprachmodelle sind danach weg. Apps, Personen, Einstellungen, Firmenordner und Modelle bleiben.',
+    text: 'Alle Flow-Läufe mit ihren Schritten, offene Freigaben und die Aufträge an die Sprachmodelle sind danach weg. Apps, Personen, Einstellungen, Firmenordner, Sicherungen und Modelle bleiben.',
   },
   {
     id: 'auslieferung',
     titel: 'Auslieferungszustand',
-    text: 'Zusätzlich die gesamte Einrichtung: Personen und Zugangsdaten, Apps mit ihren Datenbanken, Freigaben, Schlüssel, Protokolle und Messwerte. Die Dateien im Firmenordner bleiben liegen. Danach läuft wieder die Ersteinrichtung.',
+    text: 'Zusätzlich die gesamte Einrichtung: Personen und Zugangsdaten, Apps mit ihren Datenbanken, Freigaben, Schlüssel, Protokolle und Messwerte. Leer ist das Gerät danach nicht: Firmenordner, Sicherungen und Zertifikate bleiben. Danach läuft wieder die Ersteinrichtung.',
   },
 ];
 
@@ -153,7 +157,7 @@ export function Werksreset() {
       if (stufe === 'auslieferung' && offen.length === 0) {
         setTimeout(() => {
           void logout();
-        }, 6000);
+        }, 20_000);
       }
     } finally {
       setLaeuft(false);
@@ -269,6 +273,8 @@ export function Werksreset() {
               </div>
             )}
 
+            <Liste titel="Bleibt" punkte={vorschau.bleibt} />
+
             <div className="flex flex-col gap-2">
               <Label htmlFor="werksreset-bestaetigung">
                 Zum Bestätigen den Gerätenamen eintippen: <strong>{vorschau.geraetename}</strong>
@@ -329,6 +335,7 @@ export function Werksreset() {
                       </ul>
                     </>
                   )}
+                  <Liste titel="Bleibt" punkte={bericht.bleibt} />
                 </AlertDescription>
               </Alert>
             );

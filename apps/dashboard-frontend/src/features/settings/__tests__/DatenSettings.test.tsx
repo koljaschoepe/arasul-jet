@@ -111,6 +111,7 @@ describe('DatenSettings', () => {
     const gefahr = screen.getByTestId('daten-gefahr');
     expect(within(gefahr).getByTestId('person-loeschen')).toBeInTheDocument();
     expect(within(gefahr).getByTestId('werksreset')).toBeInTheDocument();
+    expect(within(gefahr).getByTestId('weitergabe')).toBeInTheDocument();
     // Die Auskunft steht NICHT im abgesetzten Teil.
     expect(within(gefahr).queryByTestId('auskunft')).not.toBeInTheDocument();
   });

@@ -1,7 +1,7 @@
 /**
  * Werksreset, Plan 023 B5.
  *
- * Zwei Endpunkte, beide nur für Administratoren. Die Vorschau ist kein Beiwerk,
+ * Zwei Endpunkte fuer die beiden Stufen, beide nur für Administratoren. Die Vorschau ist kein Beiwerk,
  * sie ist der Nachweis: sie sagt vorher, welche Tabelle wie viele Zeilen
  * verliert, und sie meldet, wenn der Reset etwas nicht einordnen kann.
  *
@@ -12,13 +12,21 @@
 const express = require('express');
 const router = express.Router();
 const { requireAuth, requireRole } = require('../../middleware/auth');
-const { createUserRateLimiter } = require('../../middleware/rateLimit');
+const { createUserRateLimiter, probeLimiter } = require('../../middleware/rateLimit');
 const { validateBody, validateQuery } = require('../../middleware/validate');
 const { asyncHandler } = require('../../middleware/errorHandler');
 const { logSecurityEvent } = require('../../utils/auditLog');
 const logger = require('../../utils/logger');
 const werksreset = require('../../services/werksreset/werksreset');
-const { WerksresetBody, WerksresetVorschauQuery } = require('../../schemas/werksreset');
+const weitergabe = require('../../services/werksreset/weitergabe');
+const { bestaetigeMitProtokoll } = require('../../services/auth/passwortBestaetigung');
+const {
+  WerksresetBody,
+  WerksresetVorschauQuery,
+  WeitergabeVorschauQuery,
+  WeitergabeBody,
+  WeitergabeKennungBody,
+} = require('../../schemas/werksreset');
 
 // Fünf Aufrufe je Stunde und Nutzer. Der Gerätename als Bestätigung schützt
 // gegen den Fehlgriff, nicht gegen eine übernommene Sitzung, die den Endpunkt in
@@ -84,6 +92,71 @@ router.post(
     }).catch(err => logger.warn(`[werksreset] Prüfeintrag nicht geschrieben: ${err.message}`));
 
     res.json(bericht);
+  })
+);
+
+/*
+ * Der dritte Weg (J81): alles loeschen vor Rueckgabe oder Verkauf. Eigene Pfade
+ * statt einer dritten Stufe, damit sich niemand mit einem Wort vertut, das zwei
+ * Buchstaben neben dem gemeinten steht.
+ */
+
+// GET /api/werksreset/weitergabe?modelle=true — was geht, was bleibt.
+router.get(
+  '/weitergabe',
+  requireAuth,
+  requireRole('admin'),
+  vorschauLimiter,
+  validateQuery(WeitergabeVorschauQuery),
+  asyncHandler(async (req, res) => {
+    res.json(await weitergabe.vorschau({ modelleLoeschen: req.query.modelle === 'true' }));
+  })
+);
+
+// POST /api/werksreset/weitergabe — startet das Loeschen am Host.
+router.post(
+  '/weitergabe',
+  requireAuth,
+  requireRole('admin'),
+  werksresetLimiter,
+  validateBody(WeitergabeBody),
+  asyncHandler(async (req, res) => {
+    const { bestaetigung, passwort, modelleLoeschen } = req.body;
+    await weitergabe.pruefe({ bestaetigung });
+    await bestaetigeMitProtokoll({
+      userId: req.user.id,
+      passwort,
+      action: 'weitergabe',
+      ipAddress: req.ip,
+    });
+    const { kennung } = await weitergabe.starte({
+      bestaetigung,
+      modelleLoeschen,
+      ausgeloestVon: req.user.username,
+    });
+    res.status(202).json({ kennung });
+  })
+);
+
+// POST /api/werksreset/weitergabe/stand — ohne Anmeldung, die gibt es dann nicht
+// mehr. Als POST, damit die Kennung in keinem Zugriffsprotokoll steht.
+router.post(
+  '/weitergabe/stand',
+  probeLimiter,
+  validateBody(WeitergabeKennungBody),
+  asyncHandler(async (req, res) => {
+    res.json(await weitergabe.stand(req.body.kennung));
+  })
+);
+
+// POST /api/werksreset/weitergabe/abgeholt — das Ergebnis steht im Browser.
+router.post(
+  '/weitergabe/abgeholt',
+  probeLimiter,
+  validateBody(WeitergabeKennungBody),
+  asyncHandler(async (req, res) => {
+    await weitergabe.abgeholt(req.body.kennung);
+    res.json({ ok: true });
   })
 );
 

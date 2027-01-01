@@ -11,6 +11,8 @@ import ErrorBoundary, { RouteErrorBoundary } from './components/ui/ErrorBoundary
 import NichtGefunden from './components/ui/NichtGefunden';
 import PasswortWechseln from './features/system/PasswortWechseln';
 import ZweiterFaktorPflicht from './features/system/ZweiterFaktorPflicht';
+import { WeitergabeBericht } from './features/system/WeitergabeBericht';
+import { useWeitergabeStore } from './stores/weitergabeStore';
 
 // PHASE 3: State Management - Contexts and Hooks
 import { DownloadProvider } from './contexts/DownloadContext';
@@ -71,6 +73,7 @@ function AppContent(): React.JSX.Element | null {
   const toast = useToast();
   const { user, isAuthenticated, loading: authLoading, login, logout, checkAuth } = useAuth();
   const istAdmin = user?.role === 'admin';
+  const weitergabe = useWeitergabeStore(s => s.kennung);
 
   // First-run onboarding: null = still checking, true = box has no admin yet
   // (show CreateAdmin instead of Login), false = normal login. Der Name des
@@ -191,6 +194,12 @@ function AppContent(): React.JSX.Element | null {
   const handleLogout = useCallback(async () => {
     await logout();
   }, [logout]);
+
+  // Das Gerät löscht sich gerade vor der Weitergabe (J81). Vor allem anderen:
+  // die Anmeldung, nach der die nächsten Zeilen fragen, gibt es dann nicht mehr.
+  if (weitergabe) {
+    return <WeitergabeBericht kennung={weitergabe} />;
+  }
 
   // Show login screen if not authenticated
   if (!isAuthenticated) {
