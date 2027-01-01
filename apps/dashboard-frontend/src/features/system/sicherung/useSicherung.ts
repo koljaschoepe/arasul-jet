@@ -47,6 +47,8 @@ export interface SicherungStatus {
     klartextDateien?: number | null;
     inhalt?: { apps: string[] } | null;
   };
+  /** Das Ziel über SFTP oder S3 (J76); fehlt bei einem älteren Backend. */
+  ziel?: ZielZustand;
   /** Passt der Schlüssel dieses Geräts zur letzten Sicherung? (J37) */
   schluessel?: Schluesselstand;
   wiederherstellungstest: {
@@ -59,6 +61,27 @@ export interface SicherungStatus {
   laeuftGerade: string | null;
   /** Die Stände der Sicherung (M5); `null`, solange es keinen gibt. */
   staende?: Staende | null;
+}
+
+/** Wie es um das Ziel außer Haus steht (`services/betrieb/ausserHaus.js`, J76). */
+export interface ZielZustand {
+  eingerichtet: boolean;
+  ziel?: {
+    art: 'sftp' | 's3';
+    host?: string;
+    port?: number;
+    benutzer?: string;
+    endpunkt?: string;
+    bucket?: string;
+    pfad?: string;
+  };
+  status?: 'neu' | 'laeuft' | 'ok' | 'fehler' | 'wartet';
+  letzte?: { zeitpunkt: string; stand: string | null; dauerSekunden: number | null } | null;
+  staende?: number | null;
+  fehler?: { art: string; text: string; zeitpunkt: string; seit: string } | null;
+  veraltet?: boolean;
+  aufraeumenOffen?: boolean;
+  schluesselVerwahrt?: boolean;
 }
 
 /** Was `backup.sh` über die Stände hinterlegt (M5). */
@@ -116,7 +139,7 @@ export interface ExternInhalt {
   tage: string[];
 }
 
-export type Quelle = 'lokal' | 'extern';
+export type Quelle = 'lokal' | 'extern' | 'ziel';
 
 /**
  * Ein Stand zum Zurückholen (`GET /api/backup/staende`, Auftrag
@@ -214,10 +237,10 @@ export interface LaufErgebnis {
   ausgabe?: string;
 }
 
-const SICHERUNG_STATUS_KEY = ['backup', 'status'] as const;
+export const SICHERUNG_STATUS_KEY = ['backup', 'status'] as const;
 const SICHERUNG_LISTE_KEY = ['backup', 'sicherungen'] as const;
 const EXTERN_INHALT_KEY = ['backup', 'extern-inhalt'] as const;
-const STAENDE_KEY = ['backup', 'staende'] as const;
+export const STAENDE_KEY = ['backup', 'staende'] as const;
 
 /**
  * So lange darf ein Lauf im Sicherungs-Container brauchen: dieselben 30
@@ -237,6 +260,11 @@ export function useSicherungStatus() {
       return res.data;
     },
     staleTime: 30_000,
+    // Eine Übertragung läuft ohne diese Seite: nachsehen, bis sie fertig ist.
+    refetchInterval: q => {
+      const ziel = q.state.data?.ziel?.status;
+      return ziel === 'laeuft' || ziel === 'neu' ? 10_000 : false;
+    },
   });
 }
 

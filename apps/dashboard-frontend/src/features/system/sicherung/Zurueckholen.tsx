@@ -54,6 +54,7 @@ import {
   type Stand,
   type VorherStand,
 } from './useSicherung';
+import { useZielStaendeLesen } from './useZiel';
 import { fehlertext } from '@/utils/fehlertext';
 
 type Was = 'app' | 'bereich' | 'geraet';
@@ -69,19 +70,25 @@ function fehlerText(fehler: unknown): string {
   return fehlertext(fehler);
 }
 
-/** Die Quelle wählen: Datenträger oder dieses Gerät. Nur, wenn einer steckt. */
+/** Die Quelle wählen. Nur, wenn es neben diesem Gerät noch eine gibt. */
 function QuellWahl({
   wert,
   onWahl,
   datentraegerName,
+  mitZiel,
 }: {
   wert: Quelle;
   onWahl: (q: Quelle) => void;
-  datentraegerName: string;
+  /** `null`: es steckt keiner. */
+  datentraegerName: string | null;
+  mitZiel: boolean;
 }) {
   const optionen: { id: Quelle; text: string }[] = [
     { id: 'lokal', text: 'Dieses Gerät' },
-    { id: 'extern', text: `Datenträger „${datentraegerName}“` },
+    ...(datentraegerName !== null
+      ? [{ id: 'extern' as const, text: `Datenträger „${datentraegerName}“` }]
+      : []),
+    ...(mitZiel ? [{ id: 'ziel' as const, text: 'Ziel außer Haus' }] : []),
   ];
   return (
     <div className="flex flex-col gap-1.5">
@@ -144,6 +151,43 @@ function CodeFeld({ wert, onAenderung }: { wert: string; onAenderung: (v: string
   );
 }
 
+/**
+ * Die Stände am Ziel lesen (J76). Auf einem leeren Server mit dem
+ * Wiederherstellungscode des früheren: dann stehen dessen Stände da.
+ */
+function ZielLesen({ code, onCode }: { code: string; onCode: (v: string) => void }) {
+  const lesen = useZielStaendeLesen();
+  return (
+    <div className="flex flex-col gap-2" data-testid="zurueck-ziel-lesen">
+      <CodeFeld wert={code} onAenderung={onCode} />
+      <div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => lesen.mutate(code)}
+          disabled={lesen.isPending}
+          data-testid="zurueck-ziel-lesen-knopf"
+        >
+          {lesen.isPending && <Loader2 className="size-4 animate-spin" />}
+          Stände am Ziel lesen
+        </Button>
+      </div>
+      {lesen.error && (
+        <p className="text-sm text-destructive" role="alert">
+          {fehlerText(lesen.error)}
+        </p>
+      )}
+      {lesen.data?.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          Mit diesem Schlüssel liegt am Ziel noch kein Stand. Für die Sicherung eines früheren
+          Servers geben Sie dessen Wiederherstellungscode ein.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Eine Liste von Sätzen mit Haken oder Kreuz. */
 function Satzliste({ saetze }: { saetze: { gut: boolean; text: string }[] }) {
   return (
@@ -183,7 +227,11 @@ export function Zurueckholen() {
   const traeger = status?.ausserhalb?.datentraeger;
   const angesteckt = Boolean(traeger?.angesteckt && extern?.angesteckt);
   const [gewaehlteQuelle, setQuelle] = useState<Quelle>('lokal');
-  const quelle: Quelle = angesteckt ? gewaehlteQuelle : 'lokal';
+  const mitZiel = Boolean(status?.ziel?.eingerichtet);
+  const quelle: Quelle =
+    (gewaehlteQuelle === 'extern' && angesteckt) || (gewaehlteQuelle === 'ziel' && mitZiel)
+      ? gewaehlteQuelle
+      : 'lokal';
 
   const { data: staende = [], isLoading } = useStaende(quelle);
   const holeApp = useAppZurueckholen();
@@ -396,14 +444,24 @@ export function Zurueckholen() {
       beschreibung="Eine App, einen Bereich des Firmenordners oder das ganze Gerät auf einen früheren Stand. Vorher sichert Arasul den jetzigen Stand."
     >
       <div className="flex flex-col gap-5" data-testid="zurueckholen">
-        {angesteckt && (
+        {(angesteckt || mitZiel) && (
           <QuellWahl
             wert={quelle}
             onWahl={q => {
               setQuelle(q);
               setStandId('');
             }}
-            datentraegerName={traeger?.name ?? 'Datenträger'}
+            datentraegerName={angesteckt ? (traeger?.name ?? 'Datenträger') : null}
+            mitZiel={mitZiel}
+          />
+        )}
+        {quelle === 'ziel' && (
+          <ZielLesen
+            code={code}
+            onCode={v => {
+              setCode(v);
+              setStandId('');
+            }}
           />
         )}
 
@@ -546,7 +604,12 @@ export function Zurueckholen() {
                   },
                   {
                     beschriftung: 'Quelle',
-                    wert: quelle === 'extern' ? 'Datenträger' : 'dieses Gerät',
+                    wert:
+                      quelle === 'extern'
+                        ? 'Datenträger'
+                        : quelle === 'ziel'
+                          ? 'Ziel außer Haus'
+                          : 'dieses Gerät',
                   },
                 ]}
               />
