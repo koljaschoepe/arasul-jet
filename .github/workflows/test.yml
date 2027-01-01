@@ -1167,27 +1167,28 @@ jobs:
   # `scripts/test/fertige-images-abnahme.sh`.
   # ----------------------------------------------------------------------------
   fertige-images-bauen:
-    name: Fertige Images bauen (amd64)
+    name: Fertige Images bauen (amd64, ${{ matrix.fassung }})
     needs: changes
     if: needs.changes.outputs.spark == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        fassung: ['99.0.0', '99.0.1', '99.0.2']
     steps:
       - uses: actions/checkout@v7
 
-      - name: Drei Fassungen bauen
+      - name: Images bauen
         run: |
-          for fassung in 99.0.0 99.0.1 99.0.2; do
-            bash scripts/deploy/images-bauen.sh --fassung "$fassung" --ausgabe "/tmp/images/$fassung"
-          done
-          cat /tmp/images/99.0.0/arasul-images.txt
+          bash scripts/deploy/images-bauen.sh --fassung "${{ matrix.fassung }}" --ausgabe /tmp/images
+          cat /tmp/images/arasul-images.txt
 
       - uses: actions/upload-artifact@v4
-        with: { name: fertige-images-99.0.0, path: /tmp/images/99.0.0, retention-days: 1, compression-level: 0 }
-      - uses: actions/upload-artifact@v4
-        with: { name: fertige-images-99.0.1, path: /tmp/images/99.0.1, retention-days: 1, compression-level: 0 }
-      - uses: actions/upload-artifact@v4
-        with: { name: fertige-images-99.0.2, path: /tmp/images/99.0.2, retention-days: 1, compression-level: 0 }
+        with:
+          name: fertige-images-${{ matrix.fassung }}
+          path: /tmp/images
+          retention-days: 1
+          compression-level: 0
 
   fertige-images:
     name: Fertige Images (installieren, Update, zurueck, ${{ matrix.speicher }})

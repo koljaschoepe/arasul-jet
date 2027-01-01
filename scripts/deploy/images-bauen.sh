@@ -68,21 +68,29 @@ export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 # shellcheck disable=SC2086
 docker compose -f docker-compose.yml -f "${TMP}/namen.yaml" build --parallel $EIGENE_DIENSTE
 
-LISTE="${AUSGABE}/${FERTIGE_IMAGES_LISTE}"
-{
-  echo '# Fertige Images dieser Fassung (docs/ops/AUSLIEFERUNG.md, "Fertige Images").'
-  echo '# image <architektur> <dienst> <bytes> <sha256 der datei> <config-digest> <manifest-digest> <datei>'
-  echo "fassung ${FASSUNG}"
-} > "${TMP}/liste"
-for dienst in $EIGENE_DIENSTE; do
+# Ein Image als Datei; die Zeile fuer die Liste landet in ${TMP}/<dienst>.zeile.
+packen() { # <dienst>
+  local dienst="$1" name datei gebaut digests bytes tar
   name="arasul-platform-${dienst}:${FASSUNG}"
   datei="arasul-image-${dienst}-${FASSUNG}-${ART}.tgz"
+  tar="${TMP}/${dienst}.tar"
   gebaut="$(docker image inspect --format '{{.Architecture}}' "$name")"
-  [ "$gebaut" = "$ART" ] || { echo "${name} ist fuer ${gebaut} gebaut, nicht fuer ${ART}." >&2; exit 1; }
-  docker save -o "${TMP}/image.tar" "$name"
-  # Beide Digests stehen im Archiv selbst; welchen Docker spaeter als Id nennt,
-  # haengt von seiner Speicherart ab.
-  digests="$(python3 - "${TMP}/image.tar" <<'PY'
+  if [ "$gebaut" != "$ART" ]; then
+    echo "${name} ist fuer ${gebaut} gebaut, nicht fuer ${ART}." >&2
+    return 1
+  fi
+  docker save -o "$tar" "$name" || return 1
+  digests="$(python3 "${TMP}/digests.py" "$tar")" || return 1
+  gzip -nc "$tar" > "${AUSGABE}/${datei}" || return 1
+  rm -f "$tar"
+  bytes="$(wc -c < "${AUSGABE}/${datei}" | tr -d ' ')"
+  echo "image ${ART} ${dienst} ${bytes} $(_image_summe "${AUSGABE}/${datei}") ${digests} ${datei}" > "${TMP}/${dienst}.zeile"
+  echo "  ${datei}  $((bytes / 1000000)) MB"
+}
+
+# Beide Digests stehen im Archiv selbst; welchen Docker spaeter als Id nennt,
+# haengt von seiner Speicherart ab.
+cat > "${TMP}/digests.py" <<'PY'
 import json, re, sys, tarfile
 
 with tarfile.open(sys.argv[1]) as archiv:
@@ -98,12 +106,21 @@ for digest in (config, manifest):
         raise SystemExit(f"Kein Digest: {digest}")
 print(config, manifest)
 PY
-)"
-  gzip -nc "${TMP}/image.tar" > "${AUSGABE}/${datei}"
-  rm -f "${TMP}/image.tar"
-  bytes="$(wc -c < "${AUSGABE}/${datei}" | tr -d ' ')"
-  echo "image ${ART} ${dienst} ${bytes} $(_image_summe "${AUSGABE}/${datei}") ${digests} ${datei}" >> "${TMP}/liste"
-  echo "  ${datei}  $((bytes / 1000000)) MB"
+
+laeufe=()
+for dienst in $EIGENE_DIENSTE; do
+  packen "$dienst" &
+  laeufe+=("$!")
 done
-mv "${TMP}/liste" "$LISTE"
+for lauf in "${laeufe[@]}"; do
+  wait "$lauf" || { echo "Ein Image liess sich nicht packen, siehe oben." >&2; exit 1; }
+done
+
+LISTE="${AUSGABE}/${FERTIGE_IMAGES_LISTE}"
+{
+  echo '# Fertige Images dieser Fassung (docs/ops/AUSLIEFERUNG.md, "Fertige Images").'
+  echo '# image <architektur> <dienst> <bytes> <sha256 der datei> <config-digest> <manifest-digest> <datei>'
+  echo "fassung ${FASSUNG}"
+  for dienst in $EIGENE_DIENSTE; do cat "${TMP}/${dienst}.zeile"; done
+} > "$LISTE"
 echo "  ${LISTE}"

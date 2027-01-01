@@ -49,7 +49,7 @@ ende() {
   if [ "$rot" -ne 0 ]; then
     local protokoll
     for protokoll in "$ORT"/arasul-*/data/updates/fassung/lauf.log; do
-      [ -f "$protokoll" ] && { echo "--- $protokoll"; tail -150 "$protokoll"; }
+      [ -f "$protokoll" ] && { echo "--- $protokoll"; tail -700 "$protokoll"; }
     done
     echo; echo "Fertige Images: ROT, ${rot} Pruefung(en)."; exit 1
   fi

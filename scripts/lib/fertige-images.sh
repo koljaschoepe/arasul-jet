@@ -71,7 +71,7 @@ _image_holen() { # <adresse> <datei> <sha256> <name> <config> <manifest>
 # zu laden war, ist kein Fehler, sondern der Anlass zu bauen.
 fertige_images_laden() { # <wurzel> <dienst>...
   local wurzel="$1" liste fassung quelle art ordner dienst satz name
-  local groesse summe config manifest datei hier grund fehlversuche=0 start=$SECONDS mb=0
+  local groesse summe config manifest datei hier grund rc fehlversuche=0 start=$SECONDS mb=0
   shift
   IMAGES_GELADEN=''
   IMAGES_ZU_BAUEN="$*"
@@ -114,8 +114,10 @@ fertige_images_laden() { # <wurzel> <dienst>...
       # weitere Zeitgrenzen abzuwarten hilft niemandem.
       grund="die Quelle antwortet nicht"
     else
-      _image_holen "${quelle}/${datei}" "${ordner}/image" "$summe" "$name" "$config" "$manifest"
-      case $? in
+      # `|| rc=$?`: der Bootstrap laeuft unter `set -e`.
+      rc=0
+      _image_holen "${quelle}/${datei}" "${ordner}/image" "$summe" "$name" "$config" "$manifest" || rc=$?
+      case $rc in
         0) fehlversuche=0; mb=$((mb + groesse / 1000000)) ;;
         1) fehlversuche=$((fehlversuche + 1)); grund="nicht zu laden" ;;
         *) fehlversuche=0; grund="Pruefsumme oder Digest stimmt nicht, verworfen" ;;

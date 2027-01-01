@@ -97,7 +97,7 @@ if [ "$VM_UBUNTU" = noble ]; then
 
   als_root "systemd-run -q --unit=versuch -p StandardOutput=file:/root/versuch.log -p StandardError=file:/root/versuch.log bash -c '$BEFEHL AbnahmeCi2026x'"
   frist=$((SECONDS + 600))
-  until als_root 'grep -q "Building custom Docker images" /root/versuch.log' || [ "$SECONDS" -ge "$frist" ]; do sleep 5; done
+  until als_root 'grep -q "Wird hier gebaut" /root/versuch.log' || [ "$SECONDS" -ge "$frist" ]; do sleep 5; done
   sleep 20
   als_root 'systemctl kill -s KILL versuch; cat /root/versuch.log' | tail -15
   pruefe "Abbruch mitten im Bau, die .env steht" "$(ja als_kunde 'test -s arasul/.env')"

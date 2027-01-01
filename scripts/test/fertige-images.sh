@@ -10,7 +10,9 @@
 #
 # Rueckgabe 0, wenn jede Probe steht.
 # =============================================================================
-set -uo pipefail
+# MIT `-e`, wie im Bootstrap: dort beendete ein nicht geladenes Image im ersten
+# Lauf der CI die ganze Aktualisierung, statt dass das Geraet es baute.
+set -euo pipefail
 WURZEL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/lib/fertige-images.sh
 source "${WURZEL}/scripts/lib/fertige-images.sh"
@@ -38,7 +40,7 @@ docker() {
     "rmi "*) grep -v "^$2 " "$T/images" > "$T/neu"; mv "$T/neu" "$T/images" ;;
   esac
 }
-latest() { docker image inspect --format x "arasul-platform-$1:latest" 2>/dev/null; }
+latest() { docker image inspect --format x "arasul-platform-$1:latest" 2>/dev/null || true; }
 
 neu() { # frisches Geraet mit drei Diensten, zu allen gibt es eine Datei
   rm -rf "$T/geraet" "$T/quelle"; mkdir -p "$T/geraet" "$T/quelle"
@@ -65,7 +67,7 @@ gleich "gestartet wird das geladene" "sha256:c-zwei" "$(latest zwei)"
 gleich "kein Rest auf der Platte" "arasul-images.txt" "$(ls -A "$T/geraet")"
 
 : > "$T/docker"; rm -rf "$T/quelle"; echo "arasul-platform-eins:latest sha256:fremd" >> "$T/images"; laden
-gleich "der Weg zurueck laedt nichts und braucht keine Quelle" "0" "$(grep -c '^load' "$T/docker")"
+gleich "der Weg zurueck laedt nichts und braucht keine Quelle" "0" "$(grep -c '^load' "$T/docker" || true)"
 gleich "und startet wieder das Image dieser Fassung" "sha256:c-eins" "$(latest eins)"
 
 neu; sed -i.bak 's/sha256:c-eins/sha256:m-eins/' "$T/quelle/eins.tgz"

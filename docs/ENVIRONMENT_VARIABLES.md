@@ -566,10 +566,10 @@ Die Umgebung von `install.sh`, `./arasul bootstrap` und `./arasul update` kennt
 dazu zwei Schalter für die Images. Sie stehen nicht in der `.env`, sie gelten für
 den einen Aufruf (`scripts/lib/fertige-images.sh`, J70).
 
-| Variable             | Default        | Description                                                                                                                                           |
-| -------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ARASUL_IMAGES_QUELLE | (das Artefakt) | Adresse oder Ordner, aus dem die fertigen Images kommen. Geht der Zeile `quelle` in `arasul-images.txt` vor; Prüfsumme und Digest gelten weiterhin.   |
-| ARASUL_SELBST_BAUEN  | (leer)         | `ja`: nichts laden, alle Images hier bauen.                                                                                                           |
+| Variable             | Default        | Description                                                                                                                                         |
+| -------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ARASUL_IMAGES_QUELLE | (das Artefakt) | Adresse oder Ordner, aus dem die fertigen Images kommen. Geht der Zeile `quelle` in `arasul-images.txt` vor; Prüfsumme und Digest gelten weiterhin. |
+| ARASUL_SELBST_BAUEN  | (leer)         | `ja`: nichts laden, alle Images hier bauen.                                                                                                         |
 
 ### Das Gerät aktualisiert sich selbst (J39)
 
