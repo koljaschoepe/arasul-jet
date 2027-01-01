@@ -634,7 +634,8 @@ Ohne Anmeldung, per SSH am Gerät (so spielt das Ara-Kit sie ein):
 ```
 
 `entfernen` nimmt die Lizenz wieder vom Gerät, wie **DELETE /api/license**:
-danach steht es auf „Ohne Lizenz“.
+danach steht es auf „Ohne Lizenz“. Ist die Lizenz samt Nachfrist abgelaufen,
+bleibt das Gerät auch ohne die Datei nur zum Lesen bereit (nächster Abschnitt).
 
 #### Das Abo (seit 30.11.2026)
 
@@ -664,7 +665,11 @@ Gerät gebunden. Das Gerät prüft die Datei selbst und meldet nichts nach auße
   nach Zeitplan, das Terminal bleibt zu. Apps nehmen nur noch lesende Anfragen
   an; ein Versuch zu schreiben endet mit „Das Gerät steht nur zum Lesen
   bereit“ (HTTP 403, Code `NUR_LESEN`). Ihre Daten bleiben immer zugänglich.
-  Eine neue Lizenzdatei hebt den Zustand sofort auf.
+  Eine neue Lizenzdatei hebt den Zustand sofort auf. Die alte Datei zu
+  entfernen ändert nichts daran: das Gerät merkt sich, bis wann sein Abo galt.
+  Das gilt auch für ein Abo, das Sie vor dem Ende entfernen: bis zum Ende der
+  Nachfrist steht das Gerät auf „Ohne Lizenz“, danach nur zum Lesen bereit.
+  Ein Gerät, das nie ein Abo hatte, ist davon nicht betroffen.
 
 Wie Arasul die Datei ausstellt und wo der Schlüssel dafür liegt:
 `docs/ops/LIZENZ_SCHLUESSEL.md`.

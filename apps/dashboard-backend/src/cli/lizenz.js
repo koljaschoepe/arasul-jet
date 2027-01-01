@@ -28,7 +28,9 @@
  *                      (seit 25.09.2026, Installationsdurchlauf am Orin):
  *                      dasselbe wie `DELETE /api/license` -- Datei und Cache
  *                      weg, danach community. `entfernt: false` heisst, es
- *                      lag keine Datei da; das ist kein Fehler.
+ *                      lag keine Datei da; das ist kein Fehler. War die
+ *                      Lizenz samt Nachfrist abgelaufen, steht dazu
+ *                      `"nurLesen":true` da: das Geraet bleibt nur lesend (J74).
  *
  * Ein Fehler bei `fingerabdruck` oder `status` ist {"fehler":"..."} mit
  * Rueckgabe 1, ein unbekannter Befehl dasselbe mit Rueckgabe 2; bei
@@ -116,7 +118,12 @@ async function main(befehl) {
       action: 'license_remove',
       details: { quelle: 'lizenz-geraet.sh', entfernt, tier: license.tier },
     });
-    return antworte({ ok: true, entfernt, stufe: license.tier });
+    return antworte({
+      ok: true,
+      entfernt,
+      stufe: license.tier,
+      ...(license.nurLesen ? { nurLesen: true } : {}),
+    });
   }
 
   return antworte(

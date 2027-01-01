@@ -44,7 +44,10 @@
  * Das Geraet faellt dann NICHT auf `community` zurueck (das waere wieder
  * Schreiben mit drei Konten), sondern meldet `nurLesen: true`, und
  * `middleware/nurLesen.js` haelt jeden schreibenden Weg an. Die Daten bleiben
- * immer zugaenglich. Kein Aufruf nach aussen, an keiner Stelle dieses
+ * immer zugaenglich. DAS HAENGT NICHT AN DER DATEI (J74): das Geraet merkt sich
+ * die Laufzeit seiner Lizenz in der Datenbank (`lizenzStand.js`) und bleibt nur
+ * lesend, auch wenn die Datei fehlt oder nicht mehr zu ihm passt. Erst eine
+ * gueltige Lizenz hebt es auf. Kein Aufruf nach aussen, an keiner Stelle dieses
  * Dienstes: geprueft wird nur gegen den oeffentlichen Schluessel am Geraet
  * und die Uhr des Geraets.
  */
@@ -53,6 +56,7 @@ const crypto = require('crypto');
 const fs = require('fs').promises;
 const path = require('path');
 const logger = require('../../utils/logger');
+const lizenzStand = require('./lizenzStand');
 
 // Die Lizenzdatei liegt in einem EIGENEN MOUNT (`data/lizenz`, J32 vom
 // 23.09.2026). Bis dahin stand sie unter `/arasul/config/license.key`, und
@@ -129,6 +133,37 @@ function tag(datum) {
   return `${zwei(d.getUTCDate())}.${zwei(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
 }
 
+/** Das Ende der Nachfrist zu einem Ablaufdatum. */
+function nachfristEnde(ablauf) {
+  return new Date(ablauf.getTime() + GRACE_PERIOD_DAYS * 86400_000);
+}
+
+/**
+ * Das Ergebnis fuer eine Lizenz, deren Nachfrist vorbei ist (J63): nicht
+ * gueltig, aber auch nicht `community` zum Schreiben.
+ */
+function nurLesenErgebnis({ art, firma, giltAb, giltBis }) {
+  const ablauf = new Date(giltBis);
+  const ende = nachfristEnde(ablauf);
+  return {
+    valid: false,
+    error:
+      `Die Lizenz ist am ${tag(ablauf)} abgelaufen, die Nachfrist endete am ` +
+      `${tag(ende)}. Das Gerät steht nur zum Lesen bereit: Daten ansehen ` +
+      'und exportieren geht, anlegen und ändern erst mit einer neuen Lizenz.',
+    tier: 'community',
+    features: FEATURE_TIERS.community,
+    nurLesen: true,
+    abgelaufen: true,
+    art,
+    customer: firma ?? undefined,
+    issuedAt: giltAb ?? undefined,
+    expiresAt: ablauf.toISOString(),
+    expiredAt: ablauf.toISOString(),
+    nachfristBis: ende.toISOString(),
+  };
+}
+
 /** Wo es das Abo und die groessere Stufe gibt; steht in den Meldungen der Riegel. */
 const PREIS_SEITE = 'https://www.arasul.de/preis';
 
@@ -138,6 +173,7 @@ class LicenseService {
     this._cacheExpiry = 0;
     this._cacheKennung = null;
     this._hardwareFingerprint = null;
+    this._stand = null;
   }
 
   /**
@@ -247,21 +283,73 @@ class LicenseService {
     if (this._cachedLicense && Date.now() < this._cacheExpiry && this._cacheKennung === kennung) {
       return this._cachedLicense;
     }
-    this._cacheKennung = kennung;
 
     let licenseData;
     try {
       licenseData = (await fs.readFile(LICENSE_FILE, 'utf8')).trim();
     } catch {
-      return this._cacheResult({
-        valid: false,
-        error: 'No license file found',
-        tier: 'community',
-        features: FEATURE_TIERS.community,
-      });
+      /* keine Datei */
     }
+    const ausDatei = licenseData
+      ? await this._pruefeLizenz(licenseData)
+      : {
+          valid: false,
+          error: 'No license file found',
+          tier: 'community',
+          features: FEATURE_TIERS.community,
+        };
+    return this._cacheResult(await this._mitStand(ausDatei), kennung);
+  }
 
-    return this._cacheResult(await this._pruefeLizenz(licenseData));
+  /**
+   * Die Datei und das, was das Geraet sich gemerkt hat (J74). Eine gueltige
+   * Lizenz gilt, und eine abgelaufene haelt das Geraet an; beide werden
+   * gemerkt. Liegt keine solche da, zaehlt die gemerkte: ist ihre Nachfrist
+   * vorbei, bleibt das Geraet nur lesend. Ohne gemerkte bleibt es beim
+   * Ergebnis der Datei, also `community` wie bei jedem frischen Geraet.
+   *
+   * Antwortet die Datenbank nicht, gilt der zuletzt in diesem Prozess gelesene
+   * Stand, und das Ergebnis kommt nicht in den Cache (`fluechtig`).
+   */
+  async _mitStand(ausDatei) {
+    if (ausDatei.valid || ausDatei.nurLesen) {
+      await this._merkeStand(ausDatei);
+      return ausDatei;
+    }
+    let fluechtig = false;
+    try {
+      this._stand = await lizenzStand.hole();
+    } catch (error) {
+      fluechtig = true;
+      logger.warn(`Gemerkte Lizenz nicht lesbar: ${error.message}`);
+    }
+    const vorbei = this._stand && new Date() > nachfristEnde(this._stand.giltBis);
+    const ergebnis = vorbei ? nurLesenErgebnis(this._stand) : ausDatei;
+    return fluechtig ? { ...ergebnis, fluechtig } : ergebnis;
+  }
+
+  /**
+   * Merkt sich die Lizenz. Ein Abo ab dem ersten Tag; jede andere Lizenz erst
+   * nach ihrem Ablauf, denn eine laufende Testlizenz soll sich spurlos wieder
+   * entfernen lassen (J32). Ein Fehler haelt die Lizenz nicht auf: die naechste
+   * Pruefung, spaetestens nach fuenf Minuten, versucht es wieder.
+   */
+  async _merkeStand({ art, customer, issuedAt, expiresAt, valid, graceMode }) {
+    if (art !== 'abo' && valid && !graceMode) {
+      return;
+    }
+    const stand = {
+      art,
+      firma: customer === undefined || customer === null ? null : String(customer),
+      giltAb: issuedAt === undefined || issuedAt === null ? null : String(issuedAt),
+      giltBis: new Date(expiresAt),
+    };
+    this._stand = stand;
+    try {
+      await lizenzStand.merke(stand);
+    } catch (error) {
+      logger.warn(`Lizenz nicht gemerkt: ${error.message}`);
+    }
   }
 
   /** Aenderungszeit und Groesse der Lizenzdatei, oder `fehlt`. */
@@ -356,10 +444,24 @@ class LicenseService {
         }
       }
 
+      const expiresAt = new Date(license.expires_at);
+      const abgelaufen = () =>
+        nurLesenErgebnis({
+          art: abo ? 'abo' : 'lizenz',
+          firma: license.customer,
+          giltAb: license.issued_at,
+          giltBis: expiresAt,
+        });
+
       // Check hardware fingerprint -- die Datei einer FREMDEN FIRMA ist an
       // deren Geraet gebunden und besteht hier nicht.
       const fingerprint = await this.getHardwareFingerprint();
       if (license.hardware_id && license.hardware_id !== fingerprint) {
+        // Eine abgelaufene bleibt abgelaufen, auch wenn sich die Kennung des
+        // Geraets geaendert hat (J74).
+        if (new Date() > nachfristEnde(expiresAt)) {
+          return abgelaufen();
+        }
         return abgelehnt(
           `Die Lizenz gehört zu einem anderen Gerät${
             license.customer ? ` (ausgestellt für ${license.customer})` : ''
@@ -373,33 +475,18 @@ class LicenseService {
 
       // Check expiry
       const now = new Date();
-      const expiresAt = new Date(license.expires_at);
       if (Number.isNaN(expiresAt.getTime())) {
         return abgelehnt(
           'Die Lizenz nennt kein gültiges Ablaufdatum. Das Gerät bleibt ohne Lizenz.'
         );
       }
-      const graceDeadline = new Date(expiresAt.getTime() + GRACE_PERIOD_DAYS * 86400_000);
+      const graceDeadline = nachfristEnde(expiresAt);
 
       // NACH DER NACHFRIST: NUR LESEN (Beschluss 30.11.2026). Die Lizenz ist
       // echt, nur abgelaufen; das Geraet faellt nicht auf community, sondern
       // haelt jedes Schreiben an (`middleware/nurLesen.js`).
       if (now > graceDeadline) {
-        return abgelehnt(
-          `Die Lizenz ist am ${tag(expiresAt)} abgelaufen, die Nachfrist endete am ` +
-            `${tag(graceDeadline)}. Das Gerät steht nur zum Lesen bereit: Daten ansehen ` +
-            'und exportieren geht, anlegen und ändern erst mit einer neuen Lizenz.',
-          {
-            nurLesen: true,
-            abgelaufen: true,
-            art: abo ? 'abo' : 'lizenz',
-            customer: license.customer,
-            issuedAt: license.issued_at,
-            expiresAt: license.expires_at,
-            expiredAt: license.expires_at,
-            nachfristBis: graceDeadline.toISOString(),
-          }
-        );
+        return abgelaufen();
       }
 
       const tier = license.tier || 'professional';
@@ -460,9 +547,9 @@ class LicenseService {
   }
 
   /**
-   * Steht das Geraet nur zum Lesen bereit? Wahr genau dann, wenn eine echt
-   * signierte Lizenz hier liegt, deren Nachfrist vorbei ist (J63). Ein
-   * Geraet ohne Lizenzdatei ist `community`, nicht nur lesen.
+   * Steht das Geraet nur zum Lesen bereit? Wahr genau dann, wenn die Nachfrist
+   * seiner letzten echt signierten Lizenz vorbei ist (J63) -- auch ohne deren
+   * Datei (J74). Ein Geraet, das nie eine trug, ist `community`, nicht nur lesen.
    * @returns {Promise<boolean>}
    */
   async istNurLesen() {
@@ -530,8 +617,8 @@ class LicenseService {
     const dir = path.dirname(LICENSE_FILE);
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(LICENSE_FILE, licenseKey.trim(), 'utf8');
-    this._cacheKennung = await this._dateiKennung();
-    this._cacheResult(result);
+    this._cacheResult(result, await this._dateiKennung());
+    await this._merkeStand(result);
 
     logger.info(`License activated: tier=${result.tier}, customer=${result.customer}`);
     return { success: true, license: result };
@@ -539,13 +626,17 @@ class LicenseService {
 
   /**
    * Nimmt die Lizenz vom Geraet: die Datei faellt, der Cache auch, und das
-   * Geraet steht danach auf `community`. Der Weg zurueck fuer eine
+   * Geraet steht danach auf `community` -- ausser ihre Nachfrist ist vorbei,
+   * dann bleibt es nur lesend (J74). Der Weg zurueck fuer eine
    * Testlizenz (J32) -- und fuer einen Menschen, der eine falsche Lizenz
    * eingespielt hat. Ohne Datei ist das kein Fehler: das Ergebnis ist
    * dasselbe.
    * @returns {Promise<{ entfernt: boolean, license: object }>}
    */
   async deactivateLicense() {
+    // Vorher einmal frisch pruefen: so ist die Lizenz gemerkt, bevor sie faellt.
+    this._cachedLicense = null;
+    await this.validateLicense();
     let entfernt = true;
     try {
       await fs.unlink(LICENSE_FILE);
@@ -609,9 +700,13 @@ class LicenseService {
     };
   }
 
-  /** Cache result for 5 minutes */
-  _cacheResult(result) {
-    this._cachedLicense = result;
+  /**
+   * Cache result for 5 minutes, zusammen mit der Kennung der Datei, aus der es
+   * stammt. Ein `fluechtig` Ergebnis (Datenbank antwortet nicht) bleibt draussen.
+   */
+  _cacheResult({ fluechtig, ...result }, kennung) {
+    this._cachedLicense = fluechtig ? null : result;
+    this._cacheKennung = kennung;
     this._cacheExpiry = Date.now() + 300_000;
     return result;
   }

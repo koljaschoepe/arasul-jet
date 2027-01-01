@@ -19,6 +19,12 @@ jest.mock('../../src/utils/logger', () => ({
   error: jest.fn(),
   debug: jest.fn(),
 }));
+// Ohne Datenbank gibt es keine gemerkte Lizenz (J74); die Abfrage danach soll
+// keine Antwort verbrauchen, die ein Test fuer sich vorbereitet hat.
+jest.mock('../../src/services/app/lizenzStand', () => ({
+  hole: async () => null,
+  merke: async () => {},
+}));
 jest.mock('../../src/utils/password', () => ({
   hashPassword: jest.fn().mockResolvedValue('$neu$'),
   verifyPassword: jest.fn(),

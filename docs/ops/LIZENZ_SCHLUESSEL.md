@@ -91,8 +91,16 @@ Ablauf schicken. Der Admin spielt sie ein, sie gilt sofort, ohne Ausfall.
 | Abo-Datei ohne Bindung oder ohne Firma       | abgelehnt (fail-closed)                                          |
 | abgelaufen, höchstens 30 Tage                | arbeitet weiter, Hinweis an den Admin mit dem Tag „nur lesen ab“ |
 | abgelaufen, mehr als 30 Tage                 | nur lesen: ansehen und exportieren, nichts anlegen oder ändern   |
-| keine Datei                                  | ohne Lizenz (drei Konten, drei Apps), wie seit J35               |
+| danach Datei weg oder Gerätekennung geändert | bleibt nur lesen, bis eine neue gültige Lizenz kommt             |
+| nie eine Lizenz getragen                     | ohne Lizenz (drei Konten, drei Apps), wie seit J35               |
 
-Gemessen in `scripts/test/lizenz-signatur.js` (Abschnitt 11) und
+Das Gerät merkt sich Firma und Laufzeit seiner Lizenz in der Datenbank
+(`lizenz_stand`, J74): ein Abo ab dem Einspielen, jede andere Lizenz erst nach
+ihrem Ablauf. Eine laufende Testlizenz ohne `--abo` lässt sich deshalb spurlos
+wieder entfernen, ein Abo nicht. **Auf einem Gerät ohne Lizenz nie mit `--abo`
+proben:** nach dessen Ablauf und Nachfrist steht es nur zum Lesen bereit.
+
+Gemessen in `scripts/test/lizenz-signatur.js` (Abschnitte 11 und 12),
+`apps/dashboard-backend/__tests__/pg/aboNutzergrenze.test.js` und
 `apps/dashboard-backend/__tests__/unit/nurLesen.test.js`. Das Gerät ruft
 dabei nichts im Netz auf; der Test zählt jeden Verbindungsaufbau.

@@ -64,7 +64,7 @@ docs/
 | Document                                                           | Topic                                                                               |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | [`ops/AUSLIEFERUNG.md`](ops/AUSLIEFERUNG.md)                       | Das Artefakt, seine Adresse, `install.sh`, woher die Fassung kommt                  |
-| [`releases/`](releases/0.12.2.md)                                  | Notizen je Fassung, der Text des Releases                                           |
+| [`releases/`](releases/0.12.3.md)                                  | Notizen je Fassung, der Text des Releases                                           |
 | [`ops/LIZENZ_SCHLUESSEL.md`](ops/LIZENZ_SCHLUESSEL.md)             | Lizenzschlüssel erzeugen (Bitwarden), Abo-Datei ausstellen und verlängern           |
 | [`ops/SCHLEIFE_ABNAHME.md`](ops/SCHLEIFE_ABNAHME.md)               | Die Schleife am Orin abnehmen: Meldung, Werkstatt, Kit, Test, Live, mit Prüfskript  |
 | [`ops/spark-erster-tag.md`](ops/spark-erster-tag.md)               | Der erste Tag am DGX Spark als Messplan: jeder Messpunkt mit Befehl und Sollwert    |

@@ -27,7 +27,10 @@
 #                                           dasselbe wie DELETE /api/license:
 #                                           Datei und Cache weg, danach
 #                                           community; `entfernt: false` heisst,
-#                                           es lag keine -- kein Fehler
+#                                           es lag keine -- kein Fehler.
+#                                           War sie samt Nachfrist abgelaufen,
+#                                           kommt `"nurLesen":true` dazu: das
+#                                           Geraet bleibt nur lesend (J74)
 #
 # Andere Fehler (Container laeuft nicht, kein Docker) sind {"fehler":"..."}
 # mit Rueckgabe 1; bei `einspielen` und `entfernen` in der Form

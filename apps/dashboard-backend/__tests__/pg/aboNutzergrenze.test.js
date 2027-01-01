@@ -6,7 +6,8 @@
  * (arasul-website, `aboNutzlast` in apps/web/lib/license.ts), unterschrieben
  * mit einem Wegwerf-Paar. Gemessen wird der Weg des Kunden: einspielen, Konten
  * anlegen bis zur Grenze, Stufe wechseln in beide Richtungen, Ablauf mit
- * Nachfrist, danach nur lesen.
+ * Nachfrist, danach nur lesen -- auch ohne die Datei oder mit geaenderter
+ * Geraetekennung (J74).
  *
  * Aufruf wie die Nachbardateien (`npm run test:pg` mit `ARASUL_PG_TEST_URL`).
  * ACHTUNG: leert `admin_users`, wie `anmeldungProfilPersonen.test.js`.
@@ -57,6 +58,15 @@ beschreibe('Nutzergrenze des Abos gegen echtes Postgres', () => {
       padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
     });
     return `${nutzlast.toString('base64')}.${signatur.toString('base64')}`;
+  }
+
+  // Ein Neustart: der Dienst mit leerem Cache, dieselbe Datenbank.
+  const gemerkt = async () => (await db.query('SELECT * FROM public.lizenz_stand')).rows;
+  function neustart() {
+    const dienst = require('../../src/services/app/licenseService');
+    dienst._cachedLicense = null;
+    dienst._hardwareFingerprint = null;
+    dienst._stand = null;
   }
 
   const spieleEin = (stufe, maxUsers, endeInTagen = 30) =>
@@ -113,6 +123,7 @@ beschreibe('Nutzergrenze des Abos gegen echtes Postgres', () => {
       `TRUNCATE admin_users, login_attempts, token_blacklist, active_sessions
          RESTART IDENTITY CASCADE`
     );
+    await db.query('TRUNCATE public.lizenz_stand');
     await request(app)
       .post('/api/auth/setup')
       .send({ username: 'admin', password: PASSWORT, email: 'admin@firma.test' });
@@ -125,6 +136,9 @@ beschreibe('Nutzergrenze des Abos gegen echtes Postgres', () => {
 
   afterAll(async () => {
     if (db) {
+      // Die Nachbardateien teilen sich die Datenbank; bliebe die abgelaufene
+      // Lizenz gemerkt, stuende das Geraet auch bei ihnen nur zum Lesen bereit.
+      await db.query('TRUNCATE public.lizenz_stand');
       await db.close();
     }
     for (const [name, wert] of Object.entries(umgebungVorher)) {
@@ -135,6 +149,17 @@ beschreibe('Nutzergrenze des Abos gegen echtes Postgres', () => {
       }
     }
     fs.rmSync(ordner, { recursive: true, force: true });
+  });
+
+  test('frisch ohne Lizenz: community, schreibbar, nichts gemerkt', async () => {
+    const info = await als('get', '/api/license/info');
+    expect(info.body).toMatchObject({ valid: false, tier: 'community' });
+    expect(info.body.nurLesen).toBeFalsy();
+    expect(info.body.nutzung.konten).toEqual({ belegt: 1, grenze: 3 });
+    expect((await als('put', '/api/benutzer/999999/aktiv').send({ aktiv: false })).status).not.toBe(
+      403
+    );
+    expect(await gemerkt()).toEqual([]);
   });
 
   test('start: fuenf Konten mit dem Administrator, das sechste ist 409 mit dem Weg zur Preisseite', async () => {
@@ -214,5 +239,66 @@ beschreibe('Nutzergrenze des Abos gegen echtes Postgres', () => {
 
     expect((await spieleEin('team', 25)).status).toBe(200);
     expect((await legeAn(13)).status).toBe(201);
+  });
+
+  describe('abgelaufen, danach passt keine Datei mehr (J74)', () => {
+    const nurLesend = async nr => {
+      const res = await legeAn(nr);
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('NUR_LESEN');
+      expect((await als('get', '/api/benutzer')).status).toBe(200);
+    };
+    const machineId = text => fs.writeFileSync(path.join(ordner, 'machine-id'), `${text}\n`);
+
+    beforeEach(async () => {
+      fs.writeFileSync(datei, aboDatei('team', 25, -31));
+      await nurLesend(14);
+    });
+
+    test('Datei geloescht: nur lesend, auch nach einem Neustart; eine neue Lizenz schaltet sofort frei', async () => {
+      fs.rmSync(datei);
+      await nurLesend(14);
+      neustart();
+      await nurLesend(14);
+      const info = await als('get', '/api/license/info');
+      expect(info.body).toMatchObject({
+        valid: false,
+        nurLesen: true,
+        art: 'abo',
+        customer: 'Muster GmbH',
+      });
+      expect(await gemerkt()).toHaveLength(1);
+
+      expect((await spieleEin('team', 25)).status).toBe(200);
+      expect((await legeAn(14)).status).toBe(201);
+    });
+
+    test('Geraetekennung geaendert, mit und ohne Datei: nur lesend; eine Lizenz fuer die neue schaltet frei', async () => {
+      const vorher = geraet;
+      machineId('fedcba9876543210fedcba9876543210');
+      neustart();
+      geraet = (await als('get', '/api/license/fingerprint')).body.hardwareFingerprint;
+      expect(geraet).not.toBe(vorher);
+      await nurLesend(15);
+      fs.rmSync(datei);
+      neustart();
+      await nurLesend(15);
+
+      expect((await spieleEin('team', 25)).status).toBe(200);
+      expect((await legeAn(15)).status).toBe(201);
+    });
+  });
+
+  test('das Gemerkte: dieselbe Lizenz schreibt nichts, eine andere ersetzt, auch mit frueherem Ende', async () => {
+    const stand = require('../../src/services/app/lizenzStand');
+    const in_ = tage => new Date(Date.now() + tage * TAG);
+    const basis = { art: 'abo', firma: 'A', giltAb: null };
+    await stand.merke({ ...basis, giltBis: in_(100) });
+    const [erst] = await gemerkt();
+    await stand.merke({ ...basis, giltBis: erst.gilt_bis });
+    expect((await gemerkt())[0].geaendert_am).toEqual(erst.geaendert_am);
+    await stand.merke({ ...basis, firma: 'B', giltBis: in_(-40) });
+    expect(await gemerkt()).toHaveLength(1);
+    expect(await stand.hole()).toMatchObject({ firma: 'B', giltAb: null });
   });
 });

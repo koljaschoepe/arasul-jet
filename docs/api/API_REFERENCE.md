@@ -1533,7 +1533,7 @@ All endpoints require admin authentication (`requireAuth` + `requireRole('admin'
 | GET    | `/api/license/info`        | Get current license status + HW fingerprint |
 | GET    | `/api/license/fingerprint` | Get device hardware fingerprint             |
 | POST   | `/api/license/activate`    | Activate a license key                      |
-| DELETE | `/api/license`             | Lizenz entfernen, Geraet wieder community   |
+| DELETE | `/api/license`             | Lizenz entfernen, siehe unten               |
 
 **GET /api/license/info Response:**
 
@@ -1581,6 +1581,14 @@ Forward-Auth der Apps (`GET /api/apps/:id/zugang`) laesst dann nur Anfragen mit
 `X-Forwarded-Method` GET, HEAD oder OPTIONS durch. Eine abgelaufene Datei
 erneut einzuspielen wird mit 400 abgelehnt ("verlängert nichts"). Kein Weg des
 Lizenzdienstes geht ins Netz.
+
+**Nur lesen haengt nicht an der Datei** (J74, 01.01.2027). Das Geraet merkt sich
+Art, Firma und Laufzeit seiner Lizenz in `lizenz_stand`: ein Abo ab dem
+Einspielen, jede andere Lizenz nach ihrem Ablauf. Liegt keine gueltige Lizenz am
+Geraet (Datei entfernt, Geraetekennung geaendert, Signatur falsch) und ist die
+Nachfrist der gemerkten vorbei, antwortet `info` genauso wie mit der
+abgelaufenen Datei (`nurLesen: true`, Firma, Laufzeit). Eine gueltige Lizenz hebt
+das sofort auf. Ein Geraet, das nie eine trug, bleibt `community`.
 
 **GET /api/license/fingerprint Response:**
 
@@ -1646,11 +1654,13 @@ sofort. Protokolliert als `license_activate` mit `quelle: lizenz-geraet.sh`.
 `entfernen` (seit 25.09.2026) ist dasselbe wie **DELETE /api/license** unten:
 `{"ok":true,"entfernt":true,"stufe":"community"}`, `entfernt: false`, wenn keine
 Datei lag; protokolliert als `license_remove` mit `quelle: lizenz-geraet.sh`.
+Bleibt das Geraet danach nur lesend (J74), steht zusaetzlich `"nurLesen":true` da.
 
 **DELETE /api/license** nimmt die Lizenz vom Geraet: die Datei faellt, der
 Fuenf-Minuten-Cache auch, und die Antwort traegt schon den neuen Stand. Ohne
 Datei ist das kein Fehler (`entfernt: false`). Protokolliert als
-`license_remove`.
+`license_remove`. Im Zustand nur lesen ist dieser Weg wie jeder schreibende
+gesperrt (403), und entfernt jemand die Datei am Geraet, bleibt der Zustand (J74).
 
 ```json
 {

@@ -52,6 +52,12 @@
  *      Signatur, fremde Firma (an deren Geraet gebunden) und eine Abo-Datei
  *      ohne Bindung werden abgelehnt und hinterlassen nichts; eine neue Datei
  *      verlaengert ohne Ausfall; und kein Weg dieses Dienstes geht ins Netz.
+ *  12. Nur lesen haengt nicht an der Datei (J74): abgelaufen, danach Datei weg,
+ *      Geraetekennung geaendert oder beides -- das Geraet bleibt nur lesend,
+ *      auch nach einem Neustart; eine neue gueltige Lizenz schaltet sofort
+ *      frei; ein frisches Geraet bleibt community. Die Datenbank ist hier ein
+ *      Speicher im Prozess; gegen ein echtes Postgres misst dasselbe
+ *      `__tests__/pg/aboNutzergrenze.test.js`.
  *
  * Aufruf: node scripts/test/lizenz-signatur.js   (braucht node_modules des
  * Backends fuer winston; laeuft im CI-Job "Backend" und in run-tests.sh)
@@ -91,6 +97,32 @@ function pruefe(was, ok, detail = '') {
   }
 }
 
+// Was sich das Geraet von seiner Lizenz merkt (J74), liegt sonst in Postgres.
+// Hier haelt es ein Speicher, der `frisch()` ueberlebt wie
+// die Datenbank einen Neustart.
+const STAND = path.join(WURZEL, 'apps/dashboard-backend/src/services/app/lizenzStand.js');
+const speicher = { zeile: null, kaputt: false };
+function dbDa() {
+  if (speicher.kaputt) {
+    throw new Error('Datenbank antwortet nicht');
+  }
+}
+require.cache[require.resolve(STAND)] = {
+  id: STAND,
+  filename: STAND,
+  loaded: true,
+  exports: {
+    async merke(stand) {
+      dbDa();
+      speicher.zeile = stand;
+    },
+    async hole() {
+      dbDa();
+      return speicher.zeile;
+    },
+  },
+};
+
 // Eine frische Instanz je Fall: das Modul haelt seinen Cache im Singleton.
 function frisch() {
   delete require.cache[require.resolve(DIENST)];
@@ -125,6 +157,8 @@ const NUTZLAST = {
 };
 
 function aufraeumen() {
+  speicher.zeile = null;
+  speicher.kaputt = false;
   fs.rmSync(LIZENZ, { force: true });
   fs.rmSync(SCHLUESSEL, { force: true });
 }
@@ -821,6 +855,8 @@ async function abo(A, B, werkzeug) {
     aufraeumen();
     dienst = frisch();
     pruefe('ohne Lizenzdatei ist das Geraet nicht nur lesen', !(await dienst.istNurLesen()));
+
+    await nachAblauf(A, B, ABO, MID);
   } finally {
     net.Socket.prototype.connect = echtConnect;
     globalThis.fetch = echtFetch;
@@ -845,6 +881,167 @@ async function abo(A, B, werkzeug) {
     )
   );
   aufraeumen();
+}
+
+// --- 12. Nur lesen haengt nicht an der Datei (J74) ---------------------------
+async function nachAblauf(A, B, ABO, MID) {
+  console.log('\n--- 12. Abgelaufen bleibt nur lesend, auch ohne passende Lizenzdatei');
+  const mitEnde = (tage, mehr = {}) =>
+    signiere(A.privateKey, {
+      ...ABO,
+      ...mehr,
+      expires_at: new Date(Date.now() + tage * 86400_000).toISOString(),
+    });
+  const kennung = text => fs.writeFileSync(MID, `${text}\n`);
+  const eigene = '0123456789abcdef0123456789abcdef';
+  const neu = () => {
+    aufraeumen();
+    fs.writeFileSync(SCHLUESSEL, A.publicKey);
+    kennung(eigene);
+  };
+  const hebtAuf = async dienst => {
+    const geraet = await dienst.getHardwareFingerprint();
+    const e = await dienst.activateLicense(mitEnde(365, { hardware_id: geraet }));
+    return e.success === true && !(await dienst.istNurLesen()) && !(await frisch().istNurLesen());
+  };
+
+  // Datei weg, im laufenden Dienst und nach einem Neustart
+  neu();
+  fs.writeFileSync(LIZENZ, mitEnde(-31));
+  let dienst = frisch();
+  await dienst.istNurLesen();
+  fs.rmSync(LIZENZ);
+  pruefe('Datei geloescht: derselbe Dienst bleibt nur lesend', await dienst.istNurLesen());
+  dienst = frisch();
+  const info = await dienst.getLicenseInfo();
+  pruefe(
+    'und nach einem Neustart auch, mit Firma, Laufzeit und demselben Satz',
+    info.nurLesen === true &&
+      info.customer === 'Muster Metallbau GmbH' &&
+      typeof info.expiresAt === 'string' &&
+      /nur zum Lesen/.test(info.error || ''),
+    info.error
+  );
+  pruefe('Eine neue gueltige Lizenz schaltet sofort frei', await hebtAuf(dienst));
+
+  // eine aeltere, abgelaufene Datei nach einem Abo mit spaeterem Ende
+  neu();
+  await frisch().activateLicense(mitEnde(365));
+  fs.writeFileSync(LIZENZ, mitEnde(-31));
+  await frisch().istNurLesen();
+  fs.rmSync(LIZENZ);
+  pruefe(
+    'Die zuletzt wirksame Lizenz zaehlt, nicht die mit dem spaetesten Ende',
+    await frisch().istNurLesen()
+  );
+
+  // ueber den Weg des Dienstes entfernt, ohne dass er vorher gefragt wurde
+  neu();
+  fs.writeFileSync(LIZENZ, mitEnde(-31));
+  dienst = frisch();
+  const weg = await dienst.deactivateLicense();
+  pruefe(
+    'deactivateLicense nimmt die Datei, das Geraet bleibt nur lesend',
+    weg.entfernt === true && !fs.existsSync(LIZENZ) && weg.license.nurLesen === true
+  );
+
+  // Geraetekennung geaendert: Datei liegt noch, dann weg, dann eine neue
+  neu();
+  fs.writeFileSync(LIZENZ, mitEnde(-31));
+  kennung('fedcba9876543210fedcba9876543210');
+  dienst = frisch();
+  pruefe(
+    'Geraetekennung geaendert, bevor das Geraet sich etwas merken konnte: nur lesend',
+    await dienst.istNurLesen()
+  );
+  fs.rmSync(LIZENZ);
+  pruefe('dazu die Datei geloescht: nur lesend', await frisch().istNurLesen());
+  pruefe('Eine Lizenz fuer die neue Kennung schaltet sofort frei', await hebtAuf(frisch()));
+
+  // andere Dateien statt der abgelaufenen
+  for (const [was, inhalt] of [
+    [
+      'eine Datei mit falscher Signatur',
+      signiere(B.privateKey, { ...ABO, expires_at: inEinemJahr }),
+    ],
+    ['eine laufende Datei fuer ein anderes Geraet', mitEnde(365, { hardware_id: 'f'.repeat(32) })],
+    ['eine leere Datei', ''],
+  ]) {
+    neu();
+    fs.writeFileSync(LIZENZ, mitEnde(-31));
+    await frisch().istNurLesen();
+    fs.writeFileSync(LIZENZ, inhalt);
+    pruefe(`${was} statt der abgelaufenen: nur lesend`, await frisch().istNurLesen());
+  }
+  neu();
+  fs.writeFileSync(LIZENZ, mitEnde(-31));
+  await frisch().istNurLesen();
+  fs.rmSync(SCHLUESSEL);
+  pruefe('der oeffentliche Schluessel fehlt: nur lesend', await frisch().istNurLesen());
+
+  // vor dem Ablauf entfernt
+  neu();
+  await frisch().activateLicense(mitEnde(10));
+  await frisch().deactivateLicense();
+  dienst = frisch();
+  pruefe(
+    'Ein laufendes Abo entfernt: bis zum Ende der Nachfrist community',
+    (await dienst.validateLicense()).tier === 'community' && !(await dienst.istNurLesen())
+  );
+  speicher.zeile.giltBis = new Date(Date.now() - 31 * 86400_000);
+  pruefe('danach nur lesend', await frisch().istNurLesen());
+
+  // eine Testlizenz hinterlaesst nichts und hebt nichts dauerhaft auf
+  const test = signiere(A.privateKey, NUTZLAST);
+  neu();
+  await frisch().activateLicense(test);
+  await frisch().deactivateLicense();
+  pruefe('Eine laufende Testlizenz laesst sich spurlos entfernen', speicher.zeile === null);
+  fs.writeFileSync(LIZENZ, mitEnde(-31));
+  await frisch().istNurLesen();
+  dienst = frisch();
+  await dienst.activateLicense(test);
+  const waehrend = await dienst.istNurLesen();
+  const danach = (await dienst.deactivateLicense()).license.nurLesen;
+  pruefe(
+    'nach einem abgelaufenen Abo schaltet sie frei, solange sie liegt, und nicht darueber hinaus',
+    waehrend === false && danach === true
+  );
+
+  // die Datenbank antwortet kurz nicht
+  neu();
+  fs.writeFileSync(LIZENZ, mitEnde(-31));
+  dienst = frisch();
+  await dienst.istNurLesen();
+  fs.rmSync(LIZENZ);
+  speicher.kaputt = true;
+  const ohneDb = await dienst.istNurLesen();
+  const kalt = frisch();
+  await kalt.istNurLesen();
+  speicher.kaputt = false;
+  pruefe(
+    'Datenbank kurz weg: der laufende Dienst bleibt nur lesend, ein neuer merkt es danach sofort',
+    ohneDb === true && (await kalt.istNurLesen()) === true
+  );
+
+  // frisch
+  neu();
+  dienst = frisch();
+  const frei = await dienst.getLicenseInfo();
+  pruefe(
+    'Ein frisches Geraet ohne Lizenz: community mit drei Konten und drei Apps, schreibbar',
+    frei.tier === 'community' &&
+      frei.features.maxUsers === 3 &&
+      frei.features.maxApps === 3 &&
+      !frei.nurLesen &&
+      speicher.zeile === null
+  );
+  const fremdAlt = await dienst.activateLicense(mitEnde(-31, { hardware_id: 'f'.repeat(32) }));
+  pruefe(
+    'und eine abgelaufene fremde Datei einzuspielen aendert daran nichts',
+    fremdAlt.success === false && !(await frisch().istNurLesen()) && speicher.zeile === null,
+    fremdAlt.error
+  );
 }
 
 main()

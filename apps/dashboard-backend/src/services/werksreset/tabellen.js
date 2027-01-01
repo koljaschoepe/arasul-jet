@@ -175,6 +175,9 @@ const BLEIBT = [
   ['public.alert_settings', 'Werksvorgabe für Warnungen'],
   ['public.alert_quiet_hours', 'Werksvorgabe für Ruhezeiten'],
   ['arasul.geraet', 'Merker über den Werksreset hinweg, er muss ihn gerade überleben'],
+  // Die Lizenzdatei ueberlebt beide Stufen, also auch, was das Geraet sich von
+  // ihr gemerkt hat (J74). Der ganze Werksreset nimmt beides mit `data/`.
+  ['public.lizenz_stand', 'Laufzeit der letzten Lizenz, gehört zur Lizenzdatei, die auch bleibt'],
   ['public.system_settings', 'Einzelzeile mit id=1, wird zurückgesetzt statt gelöscht'],
 ];
 
