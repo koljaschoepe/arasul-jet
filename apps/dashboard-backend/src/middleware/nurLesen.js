@@ -21,7 +21,8 @@
  * Zustand herauskaeme oder die Daten nicht mitnehmen liesse: anmelden und
  * abmelden (`/auth`), die neue Lizenz einspielen (`/license/activate`), eine
  * Sicherung ziehen (`/backup/sicherung`, das ist der Export des ganzen
- * Geraets), der Ausweis fuer den Rechner eines Menschen (`/ausweise`, damit
+ * Geraets) und den Schluessel dazu zeigen lassen (`/backup/ziel/schluessel`,
+ * ohne ihn oeffnet sie niemand), der Ausweis fuer den Rechner eines Menschen (`/ausweise`, damit
  * liest das CLI den Firmenordner) und die eigene Darstellung (Hell oder
  * Dunkel aendert keine Daten).
  */
@@ -36,6 +37,7 @@ const AUSNAHMEN = [
   /^\/auth(\/|$)/,
   /^\/license\/activate\/?$/,
   /^\/backup\/sicherung\/?$/,
+  /^\/backup\/ziel\/schluessel(\/bestaetigt)?\/?$/,
   /^\/ausweise(\/|$)/,
   /^\/darstellung(\/|$)/,
 ];
