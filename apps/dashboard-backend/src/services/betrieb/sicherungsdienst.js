@@ -383,6 +383,9 @@ async function sicherungen() {
  * Die Staende, wie sie der Status nennt (M5): wie viele, wie gross das Repo,
  * der neueste, die Aufbewahrung -- und der Hinweis, wenn das Ziel voll war
  * und der aelteste Stand dafuer gefallen ist. `null`, solange es keinen gibt.
+ *
+ * `vorherFrist` (J80): ab wann Staende von vor einer Aenderung nach ihrer Frist
+ * entfallen und wie viele es dann trifft; `null`, solange nichts angekuendigt ist.
  */
 function staendeFuerStatus(staende) {
   if (!staende) {
@@ -401,7 +404,21 @@ function staendeFuerStatus(staende) {
         }
       : null,
     aeltester: liste[0]?.zeit ?? null,
-    aufbewahrung: staende.aufbewahrung ?? null,
+    aufbewahrung: staende.aufbewahrung
+      ? {
+          tage: staende.aufbewahrung.tage,
+          wochen: staende.aufbewahrung.wochen,
+          monate: staende.aufbewahrung.monate,
+          vorherTage: staende.aufbewahrung.vorher_tage ?? null,
+        }
+      : null,
+    vorherFrist: staende.vorher_frist?.loescht_ab
+      ? {
+          angekuendigt: staende.vorher_frist.angekuendigt ?? null,
+          loeschtAb: staende.vorher_frist.loescht_ab,
+          betroffen: staende.vorher_frist.betroffen ?? 0,
+        }
+      : null,
     hinweis: staende.hinweis || null,
     entfallenWegenPlatz: Array.isArray(staende.entfallen_wegen_platz)
       ? staende.entfallen_wegen_platz

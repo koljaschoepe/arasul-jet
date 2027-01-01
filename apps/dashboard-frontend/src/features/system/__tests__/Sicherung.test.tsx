@@ -261,6 +261,37 @@ describe('Sicherung', () => {
     );
   });
 
+  // J80: die Frist steht immer da, die Ankündigung nur vor dem ersten Löschen.
+  it('nennt die Frist der Stände davor und kündigt das erste Löschen an', async () => {
+    const mitFrist = (loeschtAb: string, betroffen: number) => ({
+      ...STATUS,
+      staende: {
+        anzahl: 2,
+        bytes: 415_000_000,
+        neuester: null,
+        aeltester: null,
+        aufbewahrung: { tage: 7, wochen: 12, monate: 60, vorherTage: 90 },
+        vorherFrist: { angekuendigt: '2027-01-02T01:00:00Z', loeschtAb, betroffen },
+        hinweis: null,
+        entfallenWegenPlatz: [],
+      },
+    });
+    antworte(mitFrist('2099-01-16T01:00:00.000Z', 4));
+    const erste = render(<Sicherung />, { wrapper: huelle() });
+    expect((await screen.findByTestId('sicherung-vorher-frist')).textContent).toContain(
+      'entfallen nach 90 Tagen'
+    );
+    const hinweis = screen.getByTestId('sicherung-vorher-ankuendigung');
+    expect(hinweis.textContent).toContain(wieAngezeigt('2099-01-16T01:00:00.000Z'));
+    expect(hinweis.textContent).toContain('Dann entfallen 4 Stände');
+    erste.unmount();
+
+    antworte(mitFrist('2020-01-16T01:00:00.000Z', 4));
+    render(<Sicherung />, { wrapper: huelle() });
+    expect(await screen.findByTestId('sicherung-vorher-frist')).toBeInTheDocument();
+    expect(screen.queryByTestId('sicherung-vorher-ankuendigung')).not.toBeInTheDocument();
+  });
+
   it('sagt, dass noch nie eine Kopie ausserhalb entstanden ist', async () => {
     antworte();
     render(<Sicherung />, { wrapper: huelle() });

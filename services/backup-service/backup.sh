@@ -43,7 +43,9 @@
 # entscheidet, sie wegzuraeumen.
 #
 # Die Aufbewahrung der Staende: 7 taegliche, 12 woechentliche, 60 monatliche.
-# Ist das Ziel voll, faellt der aelteste Stand, und der Bericht sagt es.
+# Ein Stand von vor einem Zurueckholen, Live-Schalten oder Einspielen entfaellt
+# nach 90 Tagen (J80). Ist das Ziel voll, faellt der aelteste Stand, und der
+# Bericht sagt es.
 #
 # DER SICHERUNGSSCHLUESSEL IST NICHT IM STAND. `config/secrets/backup_encryption_key`
 # wird ausgenommen, und zwar nicht aus Vorsicht, sondern weil es sonst sinnlos
@@ -394,7 +396,7 @@ STAND_AUSSCHLUESSE=(
 # auf, vor dem Live-Schalten einer App mit live:<id> (M5), vor dem Einspielen
 # einer neuen Fassung mit update (M5, update-nachts). Es ist ein ganz
 # normaler Stand, nur mit zwei Tags mehr: `vorher` haelt ihn aus der
-# Aufbewahrung 7/12/60 heraus (staende.sh, stand_aufbewahren), und `fuer:…`
+# Aufbewahrung 7/12/60 heraus (staende.sh: eigene Frist, 90 Tage), und `fuer:…`
 # sagt der Oberflaeche, wovor er entstand. Mit ihm laesst sich das
 # Zurueckholen selbst rueckgaengig machen -- auf demselben Weg.
 STAND_EXTRA_TAGS=()
@@ -429,6 +431,9 @@ STAND_LOKAL_ID=""
 STAND_LOKAL_GESCHRIEBEN=0
 STAND_LOKAL_GELESEN=0
 STAND_LOKAL_ENTFALLEN=0
+STAND_LOKAL_VORHER_ENTFALLEN=0
+# Ab wann Staende davor nach ihrer Frist fallen duerfen (staende.sh, J80).
+STAND_VORHER_DATEI=/backups/vorher_frist.json
 STAND_LOKAL_PLATZ=""
 FIRMENORDNER_GEAENDERT=0
 FIRMENORDNER_GEAENDERT_DATEIEN='[]'
@@ -449,11 +454,13 @@ if [ "$VERSCHLUESSELUNG_ERFOLGT" = true ]; then
         # Klick am Tag einen Stand, dessen Frist eben ablief, mitten in der
         # Arbeit eines anderen.
         STAND_ENTFALLEN=0
+        STAND_VORHER_ENTFALLEN=0
         if [ "${ARASUL_STAND_ANLASS:-}" != vorher ]; then
-            stand_aufbewahren "$STAND_REPO" "$BACKUP_ENCRYPT_KEY_FILE" || echo "[$TIMESTAMP] [WARNING] Aufbewahrung liess sich nicht anwenden"
+            stand_aufbewahren "$STAND_REPO" "$BACKUP_ENCRYPT_KEY_FILE" "$STAND_VORHER_DATEI" || echo "[$TIMESTAMP] [WARNING] Aufbewahrung liess sich nicht anwenden"
         fi
         STAND_LOKAL_ENTFALLEN="${STAND_ENTFALLEN:-0}"
-        [ "$STAND_LOKAL_ENTFALLEN" -gt 0 ] && echo "[$TIMESTAMP] Aufbewahrung: ${STAND_LOKAL_ENTFALLEN} Stand/Staende entfallen (${STAND_TAGE} Tage, ${STAND_WOCHEN} Wochen, ${STAND_MONATE} Monate)" || true
+        STAND_LOKAL_VORHER_ENTFALLEN="${STAND_VORHER_ENTFALLEN:-0}"
+        [ "$STAND_LOKAL_ENTFALLEN" -gt 0 ] && echo "[$TIMESTAMP] Aufbewahrung: ${STAND_LOKAL_ENTFALLEN} Stand/Staende entfallen (${STAND_TAGE} Tage, ${STAND_WOCHEN} Wochen, ${STAND_MONATE} Monate), davon ${STAND_LOKAL_VORHER_ENTFALLEN} von vor einer Aenderung (${STAND_VORHER_TAGE} Tage)" || true
     else
         echo "[$TIMESTAMP] [ERROR] Der Stand liess sich nicht anlegen: ${STAND_FEHLER}"
         [ "$STAND_VOLL" = true ] && STAND_STATUS=voll
@@ -719,12 +726,14 @@ rm -rf "$STAND_DB_QUELLE"
 # der ihn angelegt hat; sie werden aus der vorigen Fassung uebernommen.
 STAENDE_JSON=/backups/staende.json
 schreibe_staende_json() {
-    local VORHER LISTE
+    local VORHER LISTE FRIST
     VORHER=$(cat "$STAENDE_JSON" 2>/dev/null || echo '{}')
     # Je Stand, was darin steht (Apps, App-Datenbanken, Bereiche des
     # Firmenordners): danach waehlt die Oberflaeche beim Zurueckholen.
     LISTE=$(stand_liste_mit_inhalt "$STAND_REPO" "$BACKUP_ENCRYPT_KEY_FILE" \
         "$(jq -c '.staende // []' <<<"$VORHER" 2>/dev/null || echo '[]')" || echo '[]')
+    # Die Ankuendigung (J80), fuer die Oberflaeche: `null`, solange keine noetig war.
+    FRIST=$(jq -c '{angekuendigt, loescht_ab}' "${STAND_VORHER_DATEI:-}" 2>/dev/null) || FRIST=''
     jq -n \
         --arg zeitpunkt "$(date -Iseconds)" \
         --arg repo "$(basename "$STAND_REPO")" \
@@ -740,10 +749,14 @@ schreibe_staende_json() {
         --arg hinweis "$STAND_HINWEIS" \
         --argjson entfallen "$(printf '%s' "${STAND_LOKAL_PLATZ}${EXTERN_PLATZ}" | jq -R . | jq -sc 'map(select(length>0))')" \
         --argjson tage "$STAND_TAGE" --argjson wochen "$STAND_WOCHEN" --argjson monate "$STAND_MONATE" \
-        '($vorher[-1] // {}) as $vorher | $liste[0] as $liste
+        --argjson vorher_tage "$STAND_VORHER_TAGE" --argjson frist "${FRIST:-null}" \
+        "$STAND_JQ_SEKUNDEN"'
+         ($vorher[-1] // {}) as $vorher | $liste[0] as $liste
          | (($vorher.staende // []) | map({key: .id, value: .}) | from_entries) as $alt
          | {zeitpunkt:$zeitpunkt, repo:$repo, abdruck:$abdruck, bytes:$bytes,
-            aufbewahrung:{tage:$tage, wochen:$wochen, monate:$monate},
+            aufbewahrung:{tage:$tage, wochen:$wochen, monate:$monate, vorher_tage:$vorher_tage},
+            vorher_frist:(if $frist == null then null else ($frist.loescht_ab | sekunden) as $ab
+              | $frist + {betroffen:([$liste[] | select(.vorher and ((.zeit | sekunden) // $ab) <= $ab - $vorher_tage * 86400)] | length)} end),
             hinweis:(if $hinweis=="" then null else $hinweis end),
             entfallen_wegen_platz:$entfallen,
             staende:($liste | map(. as $s
@@ -832,6 +845,7 @@ cat > /backups/backup_report.json << EOF
   "staende_anzahl": $STAENDE_ANZAHL,
   "staende_bytes": $STAENDE_BYTES,
   "staende_entfallen": ${STAND_LOKAL_ENTFALLEN:-0},
+  "staende_vorher_entfallen": ${STAND_LOKAL_VORHER_ENTFALLEN:-0},
   "stand_hinweis": $(jq -Rn --arg h "$STAND_HINWEIS" 'if $h=="" then null else $h end'),
   "extern_status": "$EXTERN_STATUS",
   "extern_dateien": $EXTERN_KOPIERT,

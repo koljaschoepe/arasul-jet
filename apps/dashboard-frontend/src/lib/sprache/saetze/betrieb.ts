@@ -129,6 +129,12 @@ export const SAETZE_BETRIEB: Record<string, string> = {
   '{} Stände, zusammen {}. Jede Nacht kommt einer dazu, der nur Geändertes schreibt; aufbewahrt werden {} Tage, {} Wochen und {} Monate.':
     '{1} snapshots, {2} in total. One is added every night that writes only what changed; {3} days, {4} weeks and {5} months are kept.',
   'Alle {} Stände zeigen': 'Show all {} snapshots',
+  'Stände von vor einem Zurückholen, Live-Schalten oder Einspielen entfallen nach {} Tagen. Der neueste davon bleibt bis dahin immer erhalten.':
+    'Snapshots from before a restore, going live or an update are deleted after {} days. The newest of them is always kept until then.',
+  'Die Frist gilt auf diesem Gerät ab {}. Dann entfällt {} Stand, der älter ist.':
+    'On this device the limit applies from {1}. {2} older snapshot will then be deleted.',
+  'Die Frist gilt auf diesem Gerät ab {}. Dann entfallen {} Stände, die älter sind.':
+    'On this device the limit applies from {1}. {2} older snapshots will then be deleted.',
   'Zuletzt wiederhergestellt: {} ({}).': 'Last restored: {1} ({2}).',
 
   // Zurückholen

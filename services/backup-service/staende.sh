@@ -75,6 +75,14 @@ STAND_MONATE="${BACKUP_STAND_MONATE:-60}"
 # 0.16.4 (und 0.19) an einer nachgestellten Reihe JEDEN Stand, auch die von vor
 # vier Tagen -- deshalb die Zahl statt der Frist.
 STAND_LETZTE="${BACKUP_STAND_LETZTE:-5}"
+# Ein Stand mit dem Tag `vorher` (vor dem Zurueckholen, Live-Schalten oder
+# Einspielen) entfaellt nach so vielen Tagen (J80, Frist vom Inhaber am
+# 01.01.2027 festgelegt): fuer jede Sicherung muss eine Firma sagen koennen,
+# wann sie geloescht ist. Eine unlesbare Angabe heisst 90.
+STAND_VORHER_TAGE="${BACKUP_STAND_VORHER_TAGE:-90}"
+[[ "$STAND_VORHER_TAGE" =~ ^[1-9][0-9]{0,3}$ ]] || STAND_VORHER_TAGE=90
+# So lange vor dem ersten Loeschen kuendigt das Geraet es an.
+STAND_VORHER_ANKUENDIGUNG_TAGE=14
 # Wie viel auf dem Ziel frei bleiben muss, bevor ein Stand entsteht. Darunter
 # faellt der aelteste Stand (mit Hinweis). 2 GB sind auf einer SSD wenig und
 # reichen fuer mehrere Naechte mit normalem Wachstum.
@@ -271,19 +279,35 @@ stand_aufraeumen() { # repo schluesseldatei [knapp]
     return 0
 }
 
+# Die Zeit eines Stands (RFC 3339, mit Zeitzone) als Sekunden. Was sich nicht
+# lesen laesst, ist null und gilt damit nirgends als abgelaufen.
+STAND_JQ_SEKUNDEN='def sekunden:
+  ((try capture("^(?<t>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})([.][0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})$") catch null) // null)
+  | if . == null then null else
+      (.t + "Z" | fromdateiso8601) - (if .z == "Z" then 0 else
+        (.z | gsub(":"; "")) as $z
+        | (($z[1:3] | tonumber) * 3600 + ($z[3:5] | tonumber) * 60) * (if $z[0:1] == "-" then -1 else 1 end) end)
+    end;'
+
 # --- Ist das Ziel voll, faellt der aelteste Stand -----------------------------
 # NIE der letzte: ein Ziel, auf das nicht einmal ein Stand passt, ist voll, und
 # das wird gemeldet (STAND_VOLL), statt die einzige Sicherung zu opfern.
+# Und nie der juengste Weg zurueck (`vorher`), solange seine Frist laeuft (J80):
+# wer heute live schaltet, muss das morgen noch rueckgaengig machen koennen,
+# auch wenn in der Nacht der Platz ausging.
 # Jeder entfallene Stand steht in STAND_ENTFALLEN_PLATZ (eine Zeile je Stand,
 # Zeitpunkt) -- daraus macht backup.sh den Hinweis.
 STAND_ENTFALLEN_PLATZ=""
 STAND_VOLL=false
 stand_aeltesten_nehmen() { # repo schluesseldatei
-    local liste anzahl id zeit
+    local liste id zeit
     liste=$(stand_liste "$1" "$2") || return 1
-    anzahl=$(jq 'length' <<<"$liste")
-    [ "${anzahl:-0}" -gt 1 ] || return 1
-    id=$(jq -r '.[0].id' <<<"$liste")
+    liste=$(jq -c --argjson jetzt "$(date +%s)" --argjson tage "$STAND_VORHER_TAGE" "$STAND_JQ_SEKUNDEN"'
+        ([.[] | select(.vorher)] | last) as $weg
+        | (if $weg != null and (($weg.zeit | sekunden) // $jetzt) > $jetzt - $tage * 86400 then $weg.id else null end) as $bleibt
+        | .[:-1] | map(select(.id != $bleibt))' <<<"$liste") || return 1
+    id=$(jq -r '.[0].id // empty' <<<"$liste")
+    [ -n "$id" ] || return 1
     zeit=$(jq -r '.[0].zeit' <<<"$liste")
     stand_restic "$1" "$2" forget "$id" >/dev/null 2>&1 || return 1
     stand_aufraeumen "$1" "$2" knapp || true
@@ -423,23 +447,74 @@ stand_sichern() { # repo schluesseldatei quellen...
 # `--keep-tag vorher`: ein Stand, der vor einem Zurueckholen entstand, ist der
 # Weg, dieses Zurueckholen rueckgaengig zu machen. Die Regel 7/12/60 behielte
 # von zwei Staenden eines Tages nur den spaeteren -- wer an einem Tag zweimal
-# zurueckholt, verloere den ersten Weg zurueck. Er bleibt deshalb, bis das Ziel
-# voll ist (dann faellt auch er als aeltester, `stand_aeltesten_nehmen`).
-# Zurueckgeholt wird selten; dedupliziert kostet so ein Stand fast nichts.
+# zurueckholt, verloere den ersten Weg zurueck. Er bleibt deshalb seine eigene
+# Frist lang (STAND_VORHER_TAGE, J80), ausser das Ziel ist vorher voll (dann
+# faellt auch er als aeltester, `stand_aeltesten_nehmen`, nur der juengste nicht).
 #
 # `--keep-last $STAND_LETZTE` (5): siehe oben, die Staende von Hand.
-# Setzt STAND_ENTFALLEN (Zahl).
-stand_aufbewahren() { # repo schluesseldatei
+# DIE FRIST DER STAENDE DAVOR gilt nur, wo der Aufrufer eine Datei fuer die
+# Ankuendigung nennt ($3), also am Geraet: nur dort liegen sie.
+#
+# Setzt STAND_ENTFALLEN (Zahl, alle) und STAND_VORHER_ENTFALLEN (davon `vorher`).
+STAND_VORHER_ENTFALLEN=0
+stand_aufbewahren() { # repo schluesseldatei [ankuendigungsdatei]
     local roh nur=()
     STAND_ENTFALLEN=0
+    STAND_VORHER_ENTFALLEN=0
     # An einem Ziel, das auch andere benutzen koennen, nur, was von hier ist.
     stand_ist_fern "$1" && nur=(--host "$STAND_HOST")
     roh=$(stand_restic "$1" "$2" forget --json ${nur[@]+"${nur[@]}"} --tag "$STAND_TAG" --group-by tags --keep-tag vorher --keep-last "$STAND_LETZTE" \
         --keep-daily "$STAND_TAGE" --keep-weekly "$STAND_WOCHEN" --keep-monthly "$STAND_MONATE" 2>/dev/null) || return 1
     STAND_ENTFALLEN=$(jq '[.[] | (.remove // []) | length] | add // 0' <<<"$roh" 2>/dev/null || echo 0)
+    local rc=0
+    if [ -n "${3:-}" ]; then
+        stand_vorher_ablaufen "$1" "$2" "$3" || rc=1
+        STAND_ENTFALLEN=$((${STAND_ENTFALLEN:-0} + STAND_VORHER_ENTFALLEN))
+    fi
     if [ "${STAND_ENTFALLEN:-0}" -gt 0 ]; then
         stand_aufraeumen "$1" "$2" || true
     fi
+    return "$rc"
+}
+
+# --- Die Frist der Staende davor (J80) ----------------------------------------
+# Bis J80 blieben sie, bis das Ziel voll war: auf einem Geraet mit viel Platz
+# also fuer immer. Jetzt entfallen sie nach STAND_VORHER_TAGE.
+#
+# NICHTS UNANGEKUENDIGT. Ein Geraet, das lange laeuft, hat beim ersten Lauf mit
+# dieser Regel vielleicht Dutzende, die schon zu alt sind. Deshalb haelt die
+# Ankuendigungsdatei fest, ab wann geloescht werden darf: angelegt wird sie,
+# sobald ein Stand in STAND_VORHER_ANKUENDIGUNG_TAGE faellig ist (oder es schon
+# ist), und bis zu dem Tag darin faellt keiner. Sie gilt danach fuer immer; neu
+# angekuendigt wird nur, wenn die Frist spaeter kuerzer wird oder der Zeitpunkt
+# in der Zukunft liegt (die Uhr ging falsch). Laesst sie sich nicht schreiben
+# oder nicht lesen, faellt nichts.
+stand_vorher_ablaufen() { # repo schluesseldatei ankuendigungsdatei
+    local liste jetzt plan ids=()
+    jetzt=$(date +%s)
+    liste=$(stand_liste "$1" "$2") || return 1
+    if ! jq -e --argjson jetzt "$jetzt" --argjson tage "$STAND_VORHER_TAGE" "$STAND_JQ_SEKUNDEN"'
+            (.angekuendigt | sekunden) as $a | (.loescht_ab | sekunden) as $ab
+            | $a != null and $ab != null and $a <= $jetzt and $ab > $a and (.tage | type == "number") and .tage <= $tage' \
+            "$3" >/dev/null 2>&1; then
+        plan=$(jq -c --argjson jetzt "$jetzt" --argjson tage "$STAND_VORHER_TAGE" \
+            --argjson vorlauf "$STAND_VORHER_ANKUENDIGUNG_TAGE" "$STAND_JQ_SEKUNDEN"'
+            if any(.[]; .vorher and ((.zeit | sekunden) // $jetzt) <= $jetzt - ($tage - $vorlauf) * 86400)
+            then {angekuendigt: ($jetzt | todateiso8601), loescht_ab: ($jetzt + $vorlauf * 86400 | todateiso8601), tage: $tage}
+            else empty end' <<<"$liste") || return 1
+        [ -n "$plan" ] || return 0
+        { printf '%s\n' "$plan" >"$3.neu" && mv -f "$3.neu" "$3"; } || return 1
+        stand_log "Angekuendigt: ab $(jq -r .loescht_ab <<<"$plan") entfallen Staende von vor einem Zurueckholen, Live-Schalten oder Einspielen nach ${STAND_VORHER_TAGE} Tagen"
+        return 0
+    fi
+    while IFS= read -r plan; do
+        [ -n "$plan" ] && ids+=("$plan")
+    done < <(jq -r --argjson jetzt "$jetzt" --argjson tage "$STAND_VORHER_TAGE" --slurpfile frist "$3" "$STAND_JQ_SEKUNDEN"'
+        select(($frist[0].loescht_ab | sekunden) <= $jetzt)
+        | .[] | select(.vorher and ((.zeit | sekunden) // $jetzt) <= $jetzt - $tage * 86400) | .id' <<<"$liste")
+    [ "${#ids[@]}" -gt 0 ] || return 0
+    stand_restic "$1" "$2" forget "${ids[@]}" >/dev/null 2>&1 || return 1
+    STAND_VORHER_ENTFALLEN=${#ids[@]}
     return 0
 }
 

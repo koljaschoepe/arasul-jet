@@ -149,6 +149,30 @@ describe('status: die Staende', () => {
     });
   });
 
+  it('nennt die Frist der Stände davor und die Ankündigung (J80)', async () => {
+    staendeSchreiben();
+    expect((await sicherungsdienst.status()).staende).toMatchObject({
+      aufbewahrung: { vorherTage: null },
+      vorherFrist: null,
+    });
+    staendeSchreiben({
+      aufbewahrung: { tage: 7, wochen: 12, monate: 60, vorher_tage: 90 },
+      vorher_frist: {
+        angekuendigt: '2027-01-02T01:00:00Z',
+        loescht_ab: '2027-01-16T01:00:00Z',
+        betroffen: 4,
+      },
+    });
+    expect((await sicherungsdienst.status()).staende).toMatchObject({
+      aufbewahrung: { tage: 7, wochen: 12, monate: 60, vorherTage: 90 },
+      vorherFrist: {
+        angekuendigt: '2027-01-02T01:00:00Z',
+        loeschtAb: '2027-01-16T01:00:00Z',
+        betroffen: 4,
+      },
+    });
+  });
+
   it('reicht den Hinweis durch, wenn das Ziel voll war', async () => {
     staendeSchreiben({
       hinweis:
