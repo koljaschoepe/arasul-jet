@@ -154,6 +154,7 @@ kopien() { # Pruefsummen der Kopien ausserhalb
 }
 
 # =============================================================================
+touch "$T/beginn"
 abschnitt "0. Der Rechner, ein Datentraeger, ein Ziel ausser Haus"
 pruefe "x86_64, UID 1000" "$(ja [ "$(uname -m) $(id -u)" = 'x86_64 1000' ])"
 (cd "$IMAGES" && exec python3 -u -m http.server 8099 --bind 127.0.0.1) > "$T/web.log" 2>&1 &
@@ -245,6 +246,9 @@ pruefe "im Firmenordner" "$(ja hat_marke "$GERAET/data/firmenordner")"
 pruefe "beim Terminal-Nutzer" "$(ja hat_marke /home/ara-7)"
 pruefe "im Image der App" "$(ja hat_marke --exclude-dir=volumes "$WURZEL_DOCKER" /var/lib/containerd)"
 pruefe "die Geheimnisse in der Installation" "$(ja [ "$(finde "$GERAET/.env" "$GERAET/config" | wc -l)" -ge 3 ])"
+pruefe "die Suche ueber die ganze Platte sieht Marker ausserhalb des Geraeteordners" \
+  "$(ja [ "$(sudo find / -xdev -type f -cnewer "$T/beginn" ! -path "$GERAET/*" -print0 2>/dev/null |
+    sudo xargs -0 -r grep -laF -f "$T/muster" 2>/dev/null | wc -l)" -ge 3 ])"
 pruefe "der Zugang zum Ziel liegt am Geraet" "$(ja sudo test -s "$GERAET/data/backups/ausser-haus/ziel.enc")"
 [ "$rot" -eq 0 ] || ende
 
@@ -340,8 +344,10 @@ nachgesucht() {
   rest="$(cd "$GERAET" && sudo find .env data logs cache updates config/secrets config/traefik/certs \
     config/device config/ssh ! -type d 2>/dev/null | sed -n 1,5p | tr '\n' ' ')"
   pruefe "keine .env, keine Daten, keine Geheimnisse" "$(ja [ -z "$rest" ])" "$rest"
-  rest="$(finde "$GERAET" "$WURZEL_DOCKER" /var/lib/containerd /home /root /etc /opt /tmp /var/tmp /var/log /usr/local |
-    sed -n 1,5p | tr '\n' ' ')"
+  # Die ganze Platte, aber nur, was seit Beginn dieses Laufs entstand oder sich
+  # aenderte: nur dort kann ein Marker stehen, und ctime laesst sich nicht stellen.
+  rest="$(sudo find / -xdev -type f -cnewer "$T/beginn" -print0 2>/dev/null |
+    sudo xargs -0 -r grep -laF -f "$T/muster" 2>/dev/null | sed -n 1,5p | tr '\n' ' ')"
   rest="$rest$(finde_gepackt "$T/muster" "$GERAET" "$WURZEL_DOCKER" /home | sed -n 1,5p | tr '\n' ' ')"
   pruefe "auf der Platte keiner der $(wc -l < "$T/muster") Marker" "$(ja [ -z "$rest" ])" "$rest"
 }

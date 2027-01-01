@@ -6,14 +6,14 @@
  */
 export const SAETZE_BETRIEB: Record<string, string> = {
   // Löschen vor der Weitergabe (J81), gemessen von factory-reset.sh
-  '{} Container entfernt': '{} containers removed',
-  '{} Container noch da': '{} containers still there',
-  '{} Images entfernt': '{} images removed',
-  '{} Images noch da': '{} images still there',
-  '{} Volumes geleert': '{} volumes emptied',
-  '{} Dateien gelöscht': '{} files deleted',
-  '{} Nutzer entfernt': '{} users removed',
-  '{} Nutzer noch da': '{} users still there',
+  'Container entfernt: {}': 'Containers removed: {}',
+  'Container noch da: {}': 'Containers still there: {}',
+  'Images entfernt: {}': 'Images removed: {}',
+  'Images noch da: {}': 'Images still there: {}',
+  'Volumes geleert: {}': 'Volumes emptied: {}',
+  'Dateien gelöscht: {}': 'Files deleted: {}',
+  'Nutzer entfernt: {}': 'Users removed: {}',
+  'Nutzer noch da: {}': 'Users still there: {}',
   'noch da: {}': 'still there: {}',
 
   // Daten

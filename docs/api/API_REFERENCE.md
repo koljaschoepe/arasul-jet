@@ -2637,7 +2637,7 @@ Aufrufe: Datenbank und Anmeldung gibt es kurz darauf nicht mehr.
 {
   "status": "fertig",
   "schritt": "Das Gerät ist leer",
-  "punkte": [{ "ok": true, "was": "Firmenordner", "gemessen": "12 Dateien gelöscht" }]
+  "punkte": [{ "ok": true, "was": "Firmenordner", "gemessen": "Dateien gelöscht: 12" }]
 }
 ```
 

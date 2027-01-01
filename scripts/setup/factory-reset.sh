@@ -218,7 +218,7 @@ pfad_punkt() { # <was> <dateien vorher> <pfad...>: weg ist, was es nicht mehr gi
     if [ -n "$(find "$pfad" ! -type d 2>/dev/null | sed -n 1p)" ]; then rest="$rest $pfad"; fi
   done
   if [ -n "$rest" ]; then punkt rest "$was" "noch da:$rest"; return; fi
-  if [ "$vorher" -eq 0 ]; then punkt ok "$was" "war nichts da"; else punkt ok "$was" "$vorher Dateien gelöscht"; fi
+  if [ "$vorher" -eq 0 ]; then punkt ok "$was" "war nichts da"; else punkt ok "$was" "Dateien gelöscht: $vorher"; fi
 }
 
 env_wert() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -1 | tr -d "\"'"; }
@@ -408,11 +408,11 @@ messen() {
   FEHLT=0
   local rest
   rest="$(eigene_container | grep -c .)"
-  if [ "$rest" -eq 0 ]; then punkt ok "Dienste und Apps" "$ZAHL_CONTAINER Container entfernt"
-  else punkt rest "Dienste und Apps" "$rest Container noch da"; fi
+  if [ "$rest" -eq 0 ]; then punkt ok "Dienste und Apps" "Container entfernt: $ZAHL_CONTAINER"
+  else punkt rest "Dienste und Apps" "Container noch da: $rest"; fi
   rest="$(docker images -q --filter 'label=arasul.app' 2>/dev/null | grep -c .)"
-  if [ "$rest" -eq 0 ]; then punkt ok "Gebaute App-Programme" "$ZAHL_IMAGES Images entfernt"
-  else punkt rest "Gebaute App-Programme" "$rest Images noch da"; fi
+  if [ "$rest" -eq 0 ]; then punkt ok "Gebaute App-Programme" "Images entfernt: $ZAHL_IMAGES"
+  else punkt rest "Gebaute App-Programme" "Images noch da: $rest"; fi
 
   # Ein Volume zaehlt als weg, wenn es weg ist oder (Traefik) leer.
   local volume ort offen=''
@@ -421,7 +421,7 @@ messen() {
     ort="$(docker volume inspect -f '{{.Mountpoint}}' "$volume" 2>/dev/null)"
     if [ "$WEITERGABE" = false ] || [ -n "$(find "$ort" -type f 2>/dev/null | sed -n 1p)" ]; then offen="$offen $volume"; fi
   done <<<"$(zu_loeschende_volumes)"
-  if [ -z "$offen" ]; then punkt ok "Datenbank samt Änderungsprotokollen (WAL)" "$ZAHL_VOLUMES Volumes geleert"
+  if [ -z "$offen" ]; then punkt ok "Datenbank samt Änderungsprotokollen (WAL)" "Volumes geleert: $ZAHL_VOLUMES"
   else punkt rest "Datenbank samt Änderungsprotokollen (WAL)" "noch da:$offen"; fi
 
   pfad_punkt "Firmenordner" "$ZAHL_ORDNER" "${DATEN}/firmenordner"
@@ -434,8 +434,8 @@ messen() {
   pfad_punkt "Protokolle der Dienste" "$ZAHL_PROTOKOLLE" "$PROTOKOLLE" logs
   if [ "$ZAHL_TERMINAL" -gt 0 ]; then
     rest="$(getent passwd | grep -cE '^ara-[0-9]+:')"
-    if [ "$rest" -eq 0 ]; then punkt ok "Terminal-Nutzer mit ihren Ordnern" "$ZAHL_TERMINAL Nutzer entfernt"
-    else punkt rest "Terminal-Nutzer mit ihren Ordnern" "$rest Nutzer noch da"; fi
+    if [ "$rest" -eq 0 ]; then punkt ok "Terminal-Nutzer mit ihren Ordnern" "Nutzer entfernt: $ZAHL_TERMINAL"
+    else punkt rest "Terminal-Nutzer mit ihren Ordnern" "Nutzer noch da: $rest"; fi
   fi
 }
 messen
@@ -470,10 +470,11 @@ NETZE="$(docker network ls -q --filter "label=com.docker.compose.project=${ARASU
 # Der Fernzugriff gehoert dem, der das Geraet abgibt. Nur auf dem Weg der
 # Weitergabe, nur wenn alles weg ist, und ganz zuletzt: wer von Hand arbeitet,
 # sitzt womoeglich gerade ueber ihn am Geraet, und ein Rest braucht ihn noch.
-FERN='Tailscale wurde nicht angefasst.'
+FERN=''
+command -v tailscale >/dev/null 2>&1 && FERN='Die Anmeldung an Tailscale. Abmelden: sudo tailscale logout'
 if [[ " $* " == *' --weitergabe '* ]] && [ "$FEHLT" -eq 0 ] && command -v tailscale >/dev/null 2>&1; then
-  if timeout 60 tailscale logout >/dev/null 2>&1; then FERN='Tailscale ist abgemeldet.'
-  else FERN='Tailscale ließ sich nicht abmelden. Von Hand: sudo tailscale logout'; fi
+  if timeout 60 tailscale logout >/dev/null 2>&1; then FERN=''
+  else FERN='Die Anmeldung an Tailscale, sie ließ sich nicht beenden. Von Hand: sudo tailscale logout'; fi
 fi
 
 # Der SSD sagen, welche Bloecke frei sind: die meisten geben sie danach nicht
@@ -504,7 +505,7 @@ fi
   echo "  - Abgeglichene Kopien des Firmenordners auf verbundenen Rechnern"
   [ "$MIT_MODELLEN" = true ] || echo "  - Die KI-Modelle, sie enthalten keine Daten des Kunden"
   echo "  - Das Programm Arasul und das Betriebssystem mit Benutzerkonten, SSH-Zugängen und Systemprotokoll"
-  echo "  - ${FERN}"
+  [ -z "$FERN" ] || echo "  - ${FERN}"
   echo
   echo "$EHRLICH" | fold -s -w 78
 } > "$BERICHT"

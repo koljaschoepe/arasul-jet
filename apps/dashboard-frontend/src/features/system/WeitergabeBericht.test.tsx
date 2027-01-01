@@ -10,7 +10,7 @@ const api = { post };
 vi.mock('@/hooks/useApi', () => ({ useApi: () => api }));
 
 const KENNUNG = 'a'.repeat(64);
-const PUNKT = { ok: true, was: 'Firmenordner', gemessen: '12 Dateien gelöscht' };
+const PUNKT = { ok: true, was: 'Firmenordner', gemessen: 'Dateien gelöscht: 12' };
 
 beforeEach(() => {
   post.mockReset();
@@ -34,7 +34,7 @@ test('zeigt erst den Schritt, dann das Gemessene, und gibt dem Gerät Bescheid',
   expect(screen.queryByText('Das Gerät ist leer')).not.toBeInTheDocument();
   await warte(2000);
   expect(screen.getByText('Das Gerät ist leer')).toBeInTheDocument();
-  expect(screen.getByText('12 Dateien gelöscht')).toBeInTheDocument();
+  expect(screen.getByText('Dateien gelöscht: 12')).toBeInTheDocument();
   expect(post).toHaveBeenLastCalledWith(
     '/werksreset/weitergabe/abgeholt',
     { kennung: KENNUNG },
