@@ -586,7 +586,7 @@ run_frontend_tests() {
 #
 # Bewusst NICHT blockierend, und zwar aus einem Grund, der in die Ausgabe
 # gehoert: Auf dem Entwicklungsrechner fehlen die Abhaengigkeiten der Dienste
-# (psycopg2, requests, docker, PyMuPDF …). Ein Fehlschlag hier heisst also
+# (psycopg2, requests, docker, pypdfium2 …). Ein Fehlschlag hier heisst also
 # meistens "hier nicht pruefbar", nicht "kaputt". Verbindlich geprueft wird
 # Python in der CI (.github/workflows/test.yml, Job `python-services`) — dort
 # sind die Abhaengigkeiten installiert und ein Fehlschlag bricht den Lauf.

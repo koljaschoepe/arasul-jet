@@ -474,8 +474,8 @@ jobs:
       - name: Install dependencies
         working-directory: services/${{ matrix.service }}
         run: |
-          # document-indexer: seine Tests stubben Pillow, pytesseract und
-          # pdf2image selbst; was sie echt brauchen (auch PyMuPDF fuer die
+          # document-indexer: seine Tests stubben pytesseract und
+          # pdf2image selbst; was sie echt brauchen (auch pypdfium2 fuer die
           # Grenzen von /pdf-seiten), steht in requirements-test.txt.
           #
           # Der Satz stimmt fuer die Tests, aber er hat ein Loch hinterlassen:

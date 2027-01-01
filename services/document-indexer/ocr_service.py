@@ -14,6 +14,8 @@ from dataclasses import dataclass
 
 from PIL import Image
 
+from pdf_dokument import PdfDokument
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -109,11 +111,8 @@ def ocr_pdf_full(pdf_bytes: bytes, max_pages: int = 100) -> OCRResult:
                          error="No OCR engine available")
 
     try:
-        import fitz  # PyMuPDF
-
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-        total_pages = min(len(doc), max_pages)
-        doc.close()
+        with PdfDokument(pdf_bytes) as doc:
+            total_pages = min(len(doc), max_pages)
 
         logger.info(f"Starting OCR for PDF with {total_pages} pages using {engine}")
 
@@ -168,19 +167,16 @@ def parse_pdf_with_ocr_fallback(file_obj: IO[bytes]) -> Tuple[str, bool]:
 
     Rueckgabe: (Text, ocr_verwendet)
     """
-    import fitz  # PyMuPDF
-
     file_obj.seek(0)
     pdf_bytes = file_obj.read()
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     text_parts = []
 
-    for page in doc:
-        text = page.get_text("text")
-        if text and text.strip():
-            text_parts.append(text.strip())
+    with PdfDokument(pdf_bytes) as doc:
+        for nummer in range(len(doc)):
+            text = doc.text(nummer).strip()
+            if text:
+                text_parts.append(text)
 
-    doc.close()
     standard_text = "\n\n".join(text_parts).strip()
 
     if is_pdf_searchable(standard_text):

@@ -6,12 +6,13 @@ WORKDIR /app
 # Systempakete fuer die Textextraktion.
 # poppler-utils: pdf2image rasterisiert Bild-PDFs fuer die OCR.
 # tesseract-ocr (+ deu/eng): lokale OCR-Engine, kein Sidecar-Container.
-# libmupdf-dev: Laufzeitbibliothek fuer PyMuPDF.
 # curl: fuer den Healthcheck unten.
 # Alle auf arm64 (Jetson) via apt verfuegbar.
-RUN apt-get update && apt-get install -y \
+# --no-install-recommends: poppler braechte sonst poppler-data mit, darin
+# Zeichentabellen unter AGPL. Gebraucht werden sie nur fuer ostasiatische
+# Schriften, die ein PDF nicht selbst einbettet.
+RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
-    libmupdf-dev \
     poppler-utils \
     tesseract-ocr \
     tesseract-ocr-deu \

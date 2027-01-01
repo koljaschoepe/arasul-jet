@@ -885,7 +885,7 @@ das Original**:
    (`apps/dashboard-backend/src/services/flows/original.js`).
 2. **Umwandeln.** Erkannt wird an den ersten Bytes, nicht am Namen. PNG und
    JPEG gehen unverändert ans Modell. Ein PDF rendert der Document-Indexer
-   (`POST /pdf-seiten`, PyMuPDF) in seine **ersten 3 Seiten** als PNG (lange
+   (`POST /pdf-seiten`, PDFium) in seine **ersten 3 Seiten** als PNG (lange
    Kante höchstens 1600 Pixel); das Modell bekommt dazu den Satz, welche
    Seiten es sieht. Höchstens **10 MB** je Original.
 3. **Modell.** Die Bilder gehen als `images` an das Modell des Schritts, wenn

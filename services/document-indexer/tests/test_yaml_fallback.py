@@ -31,7 +31,6 @@ def _echtes_document_parsers():
     unter EIGENEM Namen geladen — sys.modules bleibt unberuehrt.
     """
     for name, attrs in (
-        ("fitz", {"open": None}),
         ("pdfplumber", {"open": None}),
         ("docx", {"Document": object}),
         ("markdown", {"markdown": lambda *a, **k: ""}),

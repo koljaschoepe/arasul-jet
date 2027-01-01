@@ -12,8 +12,9 @@ from io import BytesIO
 from typing import Dict, Any, Optional
 from datetime import datetime
 
-import fitz  # PyMuPDF
 from docx import Document
+
+from pdf_dokument import PdfDokument
 
 logger = logging.getLogger(__name__)
 
@@ -75,42 +76,24 @@ def extract_metadata(file_data: bytes, filename: str, file_extension: str) -> Di
 
 
 def extract_pdf_metadata(file_data: bytes, metadata: Dict[str, Any]) -> Dict[str, Any]:
-    """Extract metadata from PDF file using PyMuPDF"""
+    """Extract metadata from PDF file using PDFium (pdf_dokument.py)"""
     try:
-        doc = fitz.open(stream=file_data, filetype="pdf")
+        with PdfDokument(file_data) as doc:
+            metadata['page_count'] = len(doc)
 
-        # Page count
-        metadata['page_count'] = len(doc)
+            pdf_meta = doc.metadaten()
+            metadata['title'] = pdf_meta['Title'] or None
+            metadata['author'] = pdf_meta['Author'] or None
+            metadata['subject'] = pdf_meta['Subject'] or None
+            if pdf_meta['Keywords']:
+                metadata['keywords'] = [k.strip() for k in pdf_meta['Keywords'].split(',')]
+            if pdf_meta['CreationDate']:
+                metadata['creation_date'] = parse_pdf_date(pdf_meta['CreationDate'])
+            if pdf_meta['ModDate']:
+                metadata['modification_date'] = parse_pdf_date(pdf_meta['ModDate'])
 
-        # PDF metadata
-        pdf_meta = doc.metadata
-        if pdf_meta:
-            metadata['title'] = pdf_meta.get('title') or None
-            metadata['author'] = pdf_meta.get('author') or None
-            metadata['subject'] = pdf_meta.get('subject') or None
-
-            # Extract keywords
-            keywords = pdf_meta.get('keywords', '')
-            if keywords:
-                metadata['keywords'] = [k.strip() for k in keywords.split(',')]
-
-            # Dates
-            creation = pdf_meta.get('creationDate', '')
-            if creation:
-                metadata['creation_date'] = parse_pdf_date(creation)
-
-            modification = pdf_meta.get('modDate', '')
-            if modification:
-                metadata['modification_date'] = parse_pdf_date(modification)
-
-        # Extract text for word/char count and preview
-        full_text = []
-        for page_num in range(min(10, len(doc))):
-            text = doc[page_num].get_text()
-            if text:
-                full_text.append(text)
-
-        doc.close()
+            # Text fuer Wortzahl und Vorschau: die ersten zehn Seiten
+            full_text = [t for t in (doc.text(n) for n in range(min(10, len(doc)))) if t]
 
         combined_text = '\n'.join(full_text)
         metadata['char_count'] = len(combined_text)

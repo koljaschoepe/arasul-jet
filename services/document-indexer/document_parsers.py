@@ -1,7 +1,7 @@
 """
 Parser je Dateiformat und der gemeinsame Einstieg `parse_document`.
 
-Unterstuetzt PDF (PyMuPDF fuer Text, pdfplumber fuer Tabellen, OCR-Rueckfall
+Unterstuetzt PDF (PDFium fuer Text, siehe pdf_dokument.py, pdfplumber fuer Tabellen, OCR-Rueckfall
 fuer Bild-PDFs), DOCX, TXT, Markdown, HTML/XML, CSV/JSON/Log, YAML-Tabellen
 und Bilder (OCR).
 
@@ -18,10 +18,11 @@ import threading
 from io import BytesIO
 from typing import IO, Generator, Optional
 
-import fitz  # PyMuPDF: Textextraktion mit Layouterhalt
 import pdfplumber  # Tabellen aus PDFs
 from docx import Document
 import yaml
+
+from pdf_dokument import PdfDokument
 
 # OCR service for scanned document support
 try:
@@ -80,8 +81,8 @@ def _format_tables_from_page(page) -> str:
 
 def parse_pdf(file_obj: IO[bytes], use_ocr: bool = True) -> str:
     """
-    Parse PDF file and extract text using PyMuPDF (fitz) for high-quality
-    text extraction with layout preservation, plus pdfplumber for table extraction.
+    Parse PDF file and extract text using PDFium (pdf_dokument.py),
+    plus pdfplumber for table extraction.
     Automatically falls back to OCR for scanned documents if OCR is available.
 
     Args:
@@ -99,23 +100,17 @@ def parse_pdf(file_obj: IO[bytes], use_ocr: bool = True) -> str:
                 logger.info("PDF parsed using OCR")
             return text
 
-        # Standard extraction using PyMuPDF + pdfplumber
+        # Standard extraction using PDFium + pdfplumber
         file_obj.seek(0)
         pdf_bytes = file_obj.read()
 
-        # Open with fitz for text extraction
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
         text_parts = []
 
         # Open pdfplumber ONCE for the whole document and reuse it per page,
         # instead of re-parsing the entire buffer on every page.
-        with pdfplumber.open(BytesIO(pdf_bytes)) as plumber_pdf:
+        with PdfDokument(pdf_bytes) as doc, pdfplumber.open(BytesIO(pdf_bytes)) as plumber_pdf:
             for page_num in range(len(doc)):
-                page = doc[page_num]
-
-                # Extract text with layout preservation
-                # Using "text" sort mode for natural reading order
-                text = page.get_text("text")
+                text = doc.text(page_num)
 
                 page_content = ""
                 if text and text.strip():
@@ -133,8 +128,6 @@ def parse_pdf(file_obj: IO[bytes], use_ocr: bool = True) -> str:
 
                 if page_content:
                     text_parts.append(page_content)
-
-        doc.close()
 
         full_text = "\n\n".join(text_parts)
         return full_text.strip()
@@ -183,8 +176,7 @@ def parse_pdf_streaming(file_obj: IO[bytes], gc_interval: int = 10) -> Generator
     MEDIUM-PRIORITY-FIX 3.3: Memory-efficient streaming PDF parser
 
     Parse PDF file page by page using a generator to reduce memory usage.
-    Uses PyMuPDF (fitz) for high-quality text extraction and pdfplumber
-    for table extraction.
+    Uses PDFium (pdf_dokument.py) for text and pdfplumber for tables.
     Useful for large PDFs (100+ pages) where loading all text at once
     would cause memory spikes.
 
@@ -206,18 +198,15 @@ def parse_pdf_streaming(file_obj: IO[bytes], gc_interval: int = 10) -> Generator
         file_obj.seek(0)
         pdf_bytes = file_obj.read()
 
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-        total_pages = len(doc)
-        logger.info(f"Starting streaming PDF parse: {total_pages} pages")
-
         # Open pdfplumber ONCE for the whole document and reuse it per page,
         # instead of re-parsing the entire buffer on every page (O(pages)
         # full reparses of a multi-MB buffer).
-        with pdfplumber.open(BytesIO(pdf_bytes)) as plumber_pdf:
+        with PdfDokument(pdf_bytes) as doc, pdfplumber.open(BytesIO(pdf_bytes)) as plumber_pdf:
+            total_pages = len(doc)
+            logger.info(f"Starting streaming PDF parse: {total_pages} pages")
             for page_num in range(total_pages):
                 try:
-                    page = doc[page_num]
-                    text = page.get_text("text")
+                    text = doc.text(page_num)
 
                     page_content = ""
                     if text and text.strip():
@@ -246,7 +235,6 @@ def parse_pdf_streaming(file_obj: IO[bytes], gc_interval: int = 10) -> Generator
                     # Continue with next page instead of failing entire document
                     continue
 
-        doc.close()
         logger.info(f"Completed streaming PDF parse: {total_pages} pages processed")
 
     except Exception as e:
@@ -268,9 +256,8 @@ def get_pdf_page_count(file_obj: IO[bytes]) -> int:
     try:
         file_obj.seek(0)
         pdf_bytes = file_obj.read()
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-        count = len(doc)
-        doc.close()
+        with PdfDokument(pdf_bytes) as doc:
+            count = len(doc)
         file_obj.seek(0)  # Reset for subsequent reads
         return count
     except Exception as e:
@@ -280,7 +267,7 @@ def get_pdf_page_count(file_obj: IO[bytes]) -> int:
 
 # Grenzen gegen eine PDF-Bombe (06.10.2026). Der Eingang ist auf
 # DOCUMENT_MAX_SIZE_MB gedeckelt, aber zehn Megabyte PDF koennen ein
-# eingebettetes Bild von Gigapixeln tragen, das MuPDF vor dem Verkleinern
+# eingebettetes Bild von Gigapixeln tragen, das PDFium vor dem Verkleinern
 # ganz auspackt, oder eine Seite aus Millionen Zeichenbefehlen, an der es
 # minutenlang rechnet. Das Geraet teilt seinen Speicher mit dem Sprachmodell.
 #
@@ -309,31 +296,18 @@ class PdfZuAufwendig(ValueError):
 
 def _seiten_rendern(pdf_bytes: bytes, max_pages: int, max_edge: int):
     """Der eigentliche Lauf von `render_pdf_pages`, im Kindprozess."""
-    try:
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    except Exception as e:  # noqa: BLE001 - jede Form von kaputt ist dasselbe
-        raise ValueError(f"PDF nicht lesbar: {e}") from e
-    try:
-        if getattr(doc, 'needs_pass', False):
-            raise ValueError("PDF ist verschluesselt")
-        gesamt = len(doc)
+    with PdfDokument(pdf_bytes) as doc:
         bilder = []
-        for nummer in range(min(gesamt, max_pages)):
-            seite = doc[nummer]
-            pixel = sum(int(b[2]) * int(b[3]) for b in seite.get_images(full=True))
+        for nummer in range(min(len(doc), max_pages)):
+            pixel = doc.bildpixel(nummer)
             if pixel > PDF_SEITEN_MAX_BILDPIXEL:
-                raise PdfZuAufwendig('zu_gross', 
+                raise PdfZuAufwendig(
+                    'zu_gross',
                     f"PDF-Seite {nummer + 1} traegt Bilder mit {pixel // 1_000_000} Megapixeln, "
                     f"mehr als {PDF_SEITEN_MAX_BILDPIXEL // 1_000_000} werden nicht gerendert",
                 )
-            breite, hoehe = seite.rect.width, seite.rect.height
-            lang = max(breite, hoehe) or 1
-            zoom = min(max_edge / lang, 200 / 72)
-            pix = seite.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
-            bilder.append(pix.tobytes("png"))
-        return bilder, gesamt
-    finally:
-        doc.close()
+            bilder.append(doc.als_png(nummer, max_edge))
+        return bilder, len(doc)
 
 
 def _im_kindprozess(pdf_bytes: bytes, max_pages: int, max_edge: int, speicher: int,
@@ -353,11 +327,10 @@ def _im_kindprozess(pdf_bytes: bytes, max_pages: int, max_edge: int, speicher: i
     except ValueError as e:
         rohr.send(('ungueltig', str(e)))
     except Exception as e:  # noqa: BLE001 - der Elternprozess meldet es als 500
-        # MuPDF meldet fehlenden Speicher als eigenen Fehler ("malloc (...)
-        # failed", am Orin gemessen am 06.10.2026; "calloc (...) failed" in
-        # der CI), nicht als MemoryError.
-        text = str(e)
-        if 'alloc (' in text or 'memory' in text.lower():
+        # pypdfium2 meldet eine Seitenflaeche, fuer die der Speicher fehlt, als
+        # "Failed to create bitmap", nicht als MemoryError.
+        text = str(e).lower()
+        if 'bitmap' in text or 'memory' in text:
             rohr.send(('zu_aufwendig', ('zu_gross', 'PDF braucht zum Rendern zu viel Speicher')))
         else:
             rohr.send(('fehler', str(e)))

@@ -20,7 +20,7 @@
  *             ausliefert, mit derselben Sperre gegen Ausbrueche.
  *
  * WAS DARAUS WIRD. PNG und JPEG gehen unveraendert ans Modell. Ein PDF rendert
- * der Document-Indexer (PyMuPDF liegt dort schon) in die ersten
+ * der Document-Indexer (PDFium liegt dort schon) in die ersten
  * `MAX_SEITEN` Seiten als PNG. Alles andere ist ein Grund, keine Vermutung.
  *
  * JEDES SCHEITERN IST EIN GRUND FUER EINEN MENSCHEN: `OriginalFehler` traegt

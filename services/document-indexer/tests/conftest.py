@@ -1,8 +1,8 @@
 """Gemeinsames Test-Geruest fuer den document-indexer.
 
-Die Tests laufen bewusst OHNE Pillow, pytesseract und pdf2image; die werden
-hier durch leichte Stubs ersetzt. Echt sind Flask, PyYAML und, fuer den
-Kindprozess von `render_pdf_pages`, PyMuPDF, pdfplumber und python-docx
+Die Tests laufen bewusst OHNE pytesseract und pdf2image; die werden hier durch
+leichte Stubs ersetzt. Echt sind Flask, PyYAML, pypdfium2, Pillow, pdfplumber
+und python-docx, auch fuer den Kindprozess von `render_pdf_pages`
 (requirements-test.txt).
 
 ``_stub`` fuellt nur Luecken (``hasattr``-Pruefung): ist ein Modul echt
@@ -42,25 +42,6 @@ def _stub(name, **attrs):
     return module
 
 
-class _FakeFitzDoc:
-    """Leeres PDF: keine Seiten, keine Metadaten."""
-
-    metadata = {}
-
-    def __len__(self):
-        return 0
-
-    def __iter__(self):
-        return iter(())
-
-    def __getitem__(self, idx):
-        raise IndexError(idx)
-
-    def close(self):
-        pass
-
-
-_stub("fitz", open=lambda *a, **k: _FakeFitzDoc())
 _stub("pdfplumber", open=lambda *a, **k: None)
 _stub("docx", Document=object)
 _pil = _stub("PIL", Image=None)
