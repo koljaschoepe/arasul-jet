@@ -186,7 +186,18 @@ ziel_oeffne() { # setzt ZIEL_WURZEL und STAND_FERN_ARGS
     # (ganz unten): /dev/shm ist im Container `noexec`.
     export SSH_ASKPASS="$ZIEL_SELBST" SSH_ASKPASS_REQUIRE=force ARASUL_ZIEL_SITZUNG="$ZIEL_SITZUNG"
     ZIEL_WURZEL="sftp:arasul-ziel:${pfad:+$pfad/}arasul-sicherung"
-    STAND_FERN_ARGS=(-o "sftp.command=ssh -F $ZIEL_SITZUNG/ssh.conf arasul-ziel -s sftp" -o sftp.connections=3)
+    STAND_FERN_ARGS=(-o "sftp.command=ssh -E $ZIEL_SITZUNG/ssh.log -F $ZIEL_SITZUNG/ssh.conf arasul-ziel -s sftp" -o sftp.connections=3)
+}
+
+# restic gegen das Ziel: setzt ZIEL_SAGT, was ssh und restic an Fehlern melden.
+# ssh schreibt in eine eigene Datei: endet es schnell, schliesst restic die
+# Leitung, bevor es sie gelesen hat ("file already closed"), und der Grund fehlt.
+ziel_restic() { # [stand_restic-Argumente...]
+    local rc=0 protokoll="$ZIEL_SITZUNG/ssh.log"
+    : >"$protokoll"
+    ZIEL_SAGT=$(stand_restic "$@" 2>&1 >/dev/null) || rc=$?
+    [ -s "$protokoll" ] && ZIEL_SAGT="$(cat "$protokoll")"$'\n'"$ZIEL_SAGT"
+    return "$rc"
 }
 
 # Was schiefging, als ein Wort. Der Text von ssh und restic bleibt im Protokoll
@@ -234,30 +245,31 @@ ziel_gescheitert() { # art [zusatz-json]
 
 # --- Erreichbar, und steht das Repo? ---------------------------------------------
 ZIEL_REPO=""
+ZIEL_SAGT=""
 ZIEL_ART=""
 ziel_bereit() { # [schluesseldatei] [nicht-anlegen]
-    local schluessel="${1:-$ZIEL_GERAETESCHLUESSEL}" aus rc=0
+    local schluessel="${1:-$ZIEL_GERAETESCHLUESSEL}" rc=0
     ZIEL_REPO=$(stand_repo "$ZIEL_WURZEL" "$schluessel") || { ZIEL_ART=schluessel_fehlt; return 1; }
     STAND_FRIST_S=120
-    aus=$(stand_restic "$ZIEL_REPO" "$schluessel" cat config 2>&1 >/dev/null) || rc=$?
+    ziel_restic "$ZIEL_REPO" "$schluessel" cat config || rc=$?
     if [ "$rc" != 0 ] && [ "${2:-}" != nicht-anlegen ]; then
         # Kein Repo oder kein Weg dorthin: Anlegen sagt, was von beidem. Ein
         # vorhandenes Repo fasst `init` nicht an.
         rc=0
-        aus=$(stand_restic "$ZIEL_REPO" "$schluessel" init --repository-version 2 2>&1 >/dev/null) || rc=$?
+        ziel_restic "$ZIEL_REPO" "$schluessel" init --repository-version 2 || rc=$?
         # SFTP sagt zu vielem nur „Failure“. Beim Anlegen ist es der Ordner.
-        [ "$rc" != 0 ] && [ "$(ziel_fehlerart "$aus")" = abgelehnt ] && aus='permission denied'
+        [ "$rc" != 0 ] && [ "$(ziel_fehlerart "$ZIEL_SAGT")" = abgelehnt ] && ZIEL_SAGT='permission denied'
         # Es steht schon eines da: dann war das erste Lesen gestoert, oder es
         # gehoert zu einem anderen Schluessel. Das sagt erst ein zweites Lesen.
-        if [ "$rc" != 0 ] && grep -qi 'already exists\|already initialized' <<<"$aus"; then
+        if [ "$rc" != 0 ] && grep -qi 'already exists\|already initialized' <<<"$ZIEL_SAGT"; then
             rc=0
-            aus=$(stand_restic "$ZIEL_REPO" "$schluessel" cat config 2>&1 >/dev/null) || rc=$?
+            ziel_restic "$ZIEL_REPO" "$schluessel" cat config || rc=$?
         fi
     fi
     STAND_FRIST_S=""
     [ "$rc" = 0 ] && return 0
-    ZIEL_ART=$(ziel_fehlerart "$aus" "$rc")
-    ziel_log "[WARNING] $(tail -n 4 <<<"$aus" | tr '\n' ' ')"
+    ZIEL_ART=$(ziel_fehlerart "$ZIEL_SAGT" "$rc")
+    ziel_log "[WARNING] $(tail -n 4 <<<"$ZIEL_SAGT" | tr '\n' ' ')"
     return 1
 }
 
@@ -381,7 +393,7 @@ ziel_fortsetzen() {
 # --- Uebertragen -----------------------------------------------------------------
 # Setzt ZIEL_ART bei einem Fehler, sonst ZIEL_STAND (Zeitpunkt des Stands).
 ziel_einmal() {
-    local quelle liste id aus rc=0
+    local quelle liste id rc=0
     quelle=$(stand_repo "$ZIEL_BACKUPS" "$ZIEL_GERAETESCHLUESSEL") || { ZIEL_ART=schluessel_fehlt; return 1; }
     liste=$(stand_restic "$quelle" "$ZIEL_GERAETESCHLUESSEL" --no-lock snapshots --json --tag "$STAND_TAG" 2>/dev/null) || liste=''
     # Nie ein Stand von vor einem Zurueckholen: der gehoert zu diesem Geraet.
@@ -393,13 +405,13 @@ ziel_einmal() {
     STAND_FRIST_S=600
     stand_restic "$ZIEL_REPO" "$ZIEL_GERAETESCHLUESSEL" unlock >/dev/null 2>&1 || true
     STAND_FRIST_S="$ZIEL_FRIST_S"
-    aus=$(stand_restic "$ZIEL_REPO" "$ZIEL_GERAETESCHLUESSEL" copy --no-lock --retry-lock 5m \
-        --from-repo "$quelle" --from-password-file "$ZIEL_GERAETESCHLUESSEL" "$id" 2>&1) || rc=$?
+    ziel_restic "$ZIEL_REPO" "$ZIEL_GERAETESCHLUESSEL" copy --no-lock --retry-lock 5m \
+        --from-repo "$quelle" --from-password-file "$ZIEL_GERAETESCHLUESSEL" "$id" || rc=$?
     STAND_FRIST_S=""
     [ "$rc" = 0 ] && return 0
-    ZIEL_ART=$(ziel_fehlerart "$aus" "$rc")
+    ZIEL_ART=$(ziel_fehlerart "$ZIEL_SAGT" "$rc")
     [ "$rc" = 124 ] && ZIEL_ART=zeitlimit
-    ziel_log "[WARNING] $(tail -n 4 <<<"$aus" | tr '\n' ' ')"
+    ziel_log "[WARNING] $(tail -n 4 <<<"$ZIEL_SAGT" | tr '\n' ' ')"
     if [ "$ZIEL_ART" = voll ] || [ "$ZIEL_ART" = abgelehnt ]; then
         # Was der abgebrochene Lauf hinterliess, gehoert zu keinem Stand. Es
         # soll das Ziel nicht verstopfen; gelingt das nicht, bleibt es beim Fehler.
