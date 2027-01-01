@@ -523,6 +523,17 @@ describe('Authentication Routes', () => {
       expect(response.headers['x-user-name']).toBeDefined();
     });
 
+    test('weist Mitarbeiter ab, dahinter liegt nur Verwaltung (J77)', async () => {
+      setupAuthMocks(db, { user: { ...mockUser, role: 'mitarbeiter' } });
+
+      const response = await request(app)
+        .get('/api/auth/verify')
+        .set('Authorization', `Bearer ${generateTestToken()}`);
+
+      expect(response.status).toBe(403);
+      expect(response.headers['x-user-id']).toBeUndefined();
+    });
+
     test('should return 401 if user is not found', async () => {
       setupLoginMocks(db, validPasswordHash);
 

@@ -295,7 +295,7 @@ sum(rate(traefik_service_requests_total{code=~"5.."}[5m]))
 
 Die API des Dashboards läuft nicht offen (`api.insecure: false`). Erreichbar ist
 sie über den Router `traefik-dashboard` unter `/api/traefik`, hinter
-`forward-auth` (eine gültige Sitzung des Geräts) und `rate-limit-auth`.
+`forward-auth` (die Sitzung eines Administrators) und `rate-limit-auth`.
 
 Shows:
 
@@ -387,7 +387,7 @@ curl -I https://arasul.local/api/health
    ```
 
 2. **Restrict Dashboard Access**
-   - The dashboard route `/api/traefik` sits behind `forward-auth`
+   - The dashboard route `/api/traefik` sits behind `forward-auth`, administrators only
    - Never expose port 8080 externally
    - Use SSH tunnel for remote access
 

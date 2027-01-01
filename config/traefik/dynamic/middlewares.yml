@@ -76,7 +76,7 @@ http:
           X-Powered-By: 'Arasul Platform'
           Server: '' # Hide server info
 
-    # Forward Authentication (JWT validation via cookie or header)
+    # Forward Authentication (JWT validation via cookie or header), administrators only
     forward-auth:
       forwardAuth:
         address: 'http://dashboard-backend:3001/api/auth/verify'

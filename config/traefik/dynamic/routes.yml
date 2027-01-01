@@ -146,7 +146,8 @@ http:
         - websecure
       tls: {}
 
-    # Traefik Dashboard (secured with dashboard session auth)
+    # Traefik Dashboard, nur fuer Administratoren: `forward-auth` fragt
+    # `/api/auth/verify`, und das laesst seit J77 nur sie durch.
     # SEC-FIX: Use forward-auth (dashboard session) instead of basicAuth with unset placeholder.
     # The dashboard API on port 8080 is already restricted to localhost in traefik.yml.
     #
