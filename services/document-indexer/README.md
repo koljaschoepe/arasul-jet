@@ -94,7 +94,7 @@ die OCR nicht lesen kann, liefert 200 mit `"text": ""`.
 
 | Endungen                                                  | Parser                                                                                       |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `.pdf`                                                    | PyMuPDF (Text) + pdfplumber (Tabellen); ab 51 Seiten seitenweise; OCR-Rückfall bei Bild-PDFs |
+| `.pdf`                                                    | PDFium (Text) + pdfplumber (Tabellen); ab 51 Seiten seitenweise; OCR-Rückfall bei Bild-PDFs  |
 | `.docx`                                                   | python-docx, Absätze und Tabellen                                                            |
 | `.txt`, `.md`, `.markdown`, `.csv`, `.json`, `.log`       | Klartext (utf-8, latin-1, cp1252)                                                            |
 | `.html`, `.htm`, `.xml`                                   | Markup entfernt, `script`/`style` verworfen                                                  |
@@ -121,13 +121,15 @@ Sonst nichts. Keine Zugangsdaten, keine Verbindungsdaten.
 document-indexer/
 ├── api_server.py          # Flask: /health, /extract-text, /pdf-seiten, 413-Handler
 ├── document_parsers.py    # Parser je Format, PARSERS, parse_document, strip_nul
+├── pdf_dokument.py        # die eine Stelle, die PDFium (pypdfium2) anfasst
+├── pdf_reparatur.py       # abgeschnittene PDFs: Seiten suchen, Querverweis neu
 ├── ocr_service.py         # lokales Tesseract, OCR-Rückfall für Bild-PDFs
 ├── metadata_extractor.py  # Titel, Seitenzahl, Sprache
 ├── config.py              # DOCUMENT_MAX_SIZE_MB
 ├── requirements.txt       # Laufzeit
-├── requirements-test.txt  # Tests (PyYAML, Flask); Parser werden gestubbt
+├── requirements-test.txt  # Tests; OCR wird gestubbt
 ├── tests/
-└── Dockerfile             # python:3.11-slim + poppler, tesseract (deu/eng), mupdf
+└── Dockerfile             # python:3.11-slim + poppler, tesseract (deu/eng)
 ```
 
 `structured_logging.py` kommt beim Bau aus `libs/shared-python/`.
@@ -140,9 +142,9 @@ python3 -m venv .venv && .venv/bin/pip install pytest -r requirements-test.txt
 PYTHONPATH=../../libs/shared-python .venv/bin/python -m pytest -q
 ```
 
-Die Tests laufen ohne PyMuPDF, pdfplumber, python-docx und Tesseract;
-`tests/conftest.py` stubbt sie. Was echt läuft: der Textparser, der
-YAML-Parser, die Metadaten aus Text und der Flask-Client.
+Die Tests laufen ohne Tesseract und pdf2image; `tests/conftest.py` stubbt
+sie. Alles andere läuft echt, auch PDFium an selbst gebauten PDFs
+(`tests/pdf_bauen.py`).
 
 ## Healthcheck
 

@@ -18,6 +18,10 @@ logs/
 *.min.css
 package-lock.json
 
+# Erzeugt von scripts/test/lizenzen.py, der Waechter vergleicht sie Zeichen fuer Zeichen
+config/lizenzen/drittlizenzen.json
+docs/DRITTLIZENZEN.md
+
 # IDE
 .idea/
 *.swp

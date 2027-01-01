@@ -8,8 +8,7 @@ too long and blocked indexing.
 Fix: open the document with ``pdfplumber`` exactly ONCE and reuse the open
 object across all pages (via ``_format_tables_from_page``).
 
-These tests stub the heavy optional dependencies (PyMuPDF, pdfplumber, …) so
-they run in a bare environment: ``python3 tests/test_pdf_open_once.py``.
+pdfplumber is a counting stub here; the PDF itself and its text are real.
 """
 
 import os
@@ -22,30 +21,6 @@ if _SERVICE_DIR not in sys.path:
     sys.path.insert(0, _SERVICE_DIR)
 
 
-# --- Fake PyMuPDF (fitz) -----------------------------------------------------
-class _FakeFitzPage:
-    def __init__(self, text):
-        self._text = text
-
-    def get_text(self, _mode):
-        return self._text
-
-
-class _FakeFitzDoc:
-    def __init__(self, texts):
-        self._pages = [_FakeFitzPage(t) for t in texts]
-        self.closed = False
-
-    def __len__(self):
-        return len(self._pages)
-
-    def __getitem__(self, idx):
-        return self._pages[idx]
-
-    def close(self):
-        self.closed = True
-
-
 # Page texts used by every fake document in this module.
 _PAGE_TEXTS = ["Page one body", "Page two body", "Page three body"]
 
@@ -53,16 +28,6 @@ _PAGE_TEXTS = ["Page one body", "Page two body", "Page three body"]
 _PAGE_TABLES = {
     1: [[["A", "B"], ["1", None]]],
 }
-
-
-def _make_fitz_module():
-    mod = types.ModuleType("fitz")
-
-    def _open(stream=None, filetype=None):
-        return _FakeFitzDoc(_PAGE_TEXTS)
-
-    mod.open = _open
-    return mod
 
 
 # --- Fake pdfplumber (counts .open calls) ------------------------------------
@@ -102,7 +67,6 @@ def _make_pdfplumber_module():
 
 # --- Install stubs before importing the module under test --------------------
 def _install_stubs():
-    sys.modules["fitz"] = _make_fitz_module()
     sys.modules["pdfplumber"] = _make_pdfplumber_module()
 
     docx = types.ModuleType("docx")
@@ -126,13 +90,14 @@ _install_stubs()
 # der Dateireihenfolge, ob dieser Test etwas Echtes misst.
 sys.modules.pop("document_parsers", None)
 import document_parsers  # noqa: E402
+from pdf_bauen import pdf_mit_text  # noqa: E402
 
 
 class _FakeFile:
-    """Minimal file-like object; contents are irrelevant to the fakes."""
+    """Minimal file-like object around a real three-page PDF."""
 
-    def __init__(self, data=b"%PDF-1.4 fake"):
-        self._data = data
+    def __init__(self):
+        self._data = pdf_mit_text(*_PAGE_TEXTS)
 
     def seek(self, _pos):
         return 0
@@ -179,9 +144,3 @@ def test_format_tables_from_page_output():
     assert document_parsers._format_tables_from_page(_FakePlumberPage(0)) == ""
     print("OK: _format_tables_from_page formats rows and handles empty pages")
 
-
-if __name__ == "__main__":
-    test_streaming_opens_pdfplumber_once()
-    test_parse_pdf_opens_pdfplumber_once()
-    test_format_tables_from_page_output()
-    print("\nAll tests passed.")

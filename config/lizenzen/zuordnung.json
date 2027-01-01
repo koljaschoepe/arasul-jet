@@ -1,0 +1,893 @@
+{
+  "abbilder": {
+    "traefik": "traefik:v2.11",
+    "postgres": "postgres:16-alpine",
+    "docker-socket-proxy": "tecnativa/docker-socket-proxy:0.3.0",
+    "opencloud": "opencloudeu/opencloud-rolling:8.0.1",
+    "cloudflared": "cloudflare/cloudflared:2025.2.1",
+    "dashboard-backend": "apps/dashboard-backend/Dockerfile",
+    "dashboard-frontend": "apps/dashboard-frontend/Dockerfile",
+    "embedding-service-spark": "services/embedding-service/Dockerfile.spark",
+    "llm-service-spark": "services/llm-service/Dockerfile.spark",
+    "backup-service": "services/backup-service/Dockerfile",
+    "document-indexer": "services/document-indexer/Dockerfile",
+    "egress-proxy": "services/egress-proxy/Dockerfile",
+    "metrics-collector": "services/metrics-collector/Dockerfile",
+    "self-healing-agent": "services/self-healing-agent/Dockerfile",
+    "terminal": "services/terminal/Dockerfile",
+    "llm-service": "services/llm-service/Dockerfile",
+    "embedding-service": "services/embedding-service/Dockerfile"
+  },
+  "wann": {
+    "opencloud": "Nur mit Firmenordner",
+    "cloudflared": "Nur von Hand eingerichtet",
+    "terminal": "Nur mit Terminal",
+    "llm-service": "Nur mit KI auf dem Gerät (Jetson)",
+    "embedding-service": "Nur mit KI auf dem Gerät (Jetson)",
+    "llm-service-spark": "Nur mit KI auf dem Gerät (DGX Spark)",
+    "embedding-service-spark": "Nur mit KI auf dem Gerät (DGX Spark)"
+  },
+  "pakete": {
+    "apk:aom-libs": {
+      "lizenz": "BSD-2-Clause",
+      "beleg": "https://aomedia.googlesource.com/aom, LICENSE und PATENTS"
+    },
+    "apk:libarchive": {
+      "lizenz": "BSD-2-Clause AND BSD-3-Clause AND LicenseRef-Public-Domain",
+      "beleg": "https://pkgs.alpinelinux.org, Feld License"
+    },
+    "apk:libmd": {
+      "lizenz": "BSD-3-Clause AND BSD-2-Clause AND ISC AND Beerware AND LicenseRef-Public-Domain",
+      "beleg": "https://pkgs.alpinelinux.org, Feld License"
+    },
+    "apk:mailcap": {
+      "lizenz": "LicenseRef-Public-Domain AND MIT",
+      "beleg": "https://pkgs.alpinelinux.org, Feld License"
+    },
+    "apk:musl-utils": {
+      "lizenz": "MIT AND BSD-2-Clause AND GPL-2.0-or-later",
+      "beleg": "https://pkgs.alpinelinux.org, Feld License"
+    },
+    "apk:nginx": {
+      "lizenz": "BSD-2-Clause",
+      "beleg": "https://nginx.org/LICENSE"
+    },
+    "apk:setarch": {
+      "lizenz": "GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-3-Clause AND LicenseRef-Public-Domain",
+      "beleg": "https://pkgs.alpinelinux.org, Feld License"
+    },
+    "apk:util-linux-misc": {
+      "lizenz": "GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-3-Clause AND LicenseRef-Public-Domain",
+      "beleg": "https://pkgs.alpinelinux.org, Feld License"
+    },
+    "apk:xz-libs": {
+      "lizenz": "0BSD AND LicenseRef-Public-Domain AND LGPL-2.1-or-later AND GPL-2.0-or-later",
+      "beleg": "https://pkgs.alpinelinux.org, Feld License"
+    },
+    "binary:Simple Launcher": {
+      "lizenz": "PSF-2.0",
+      "beleg": "Teil von pip (distlib)"
+    },
+    "binary:haproxy": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "https://github.com/haproxy/haproxy/blob/master/LICENSE"
+    },
+    "binary:node": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/nodejs/node/blob/main/LICENSE"
+    },
+    "binary:pagent": {
+      "lizenz": "MIT",
+      "beleg": "Teil des npm-Pakets ssh2"
+    },
+    "binary:postgresql": {
+      "lizenz": "PostgreSQL",
+      "beleg": "https://www.postgresql.org/about/licence/"
+    },
+    "binary:python": {
+      "lizenz": "PSF-2.0",
+      "beleg": "https://docs.python.org/3/license.html"
+    },
+    "binary:traefik": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/traefik/traefik"
+    },
+    "deb-quelle:adduser": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:adwaita-icon-theme": {
+      "lizenz": "LGPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:atk1.0": {
+      "lizenz": "LGPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:autotools-dev": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:avahi": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:base-files": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:bash": {
+      "lizenz": "GPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:binutils": {
+      "lizenz": "GPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:cairo": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:db5.3": {
+      "lizenz": "Sleepycat",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:debian-archive-keyring": {
+      "lizenz": "GPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:debianutils": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:diffutils": {
+      "lizenz": "GPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:e2fsprogs": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:elfutils": {
+      "lizenz": "GPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:emacsen-common": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:findutils": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:gcc-11": {
+      "lizenz": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:gcc-12": {
+      "lizenz": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:gcc-14": {
+      "lizenz": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:glib2.0": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:glibc": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:gmp": {
+      "lizenz": "LGPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:gnutls28": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:gst-plugins-base1.0": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:gst-plugins-good1.0": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:gstreamer1.0": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:gtk+2.0": {
+      "lizenz": "LGPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:gtkglext": {
+      "lizenz": "LGPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:humanity-icon-theme": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:hwloc": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:kmod": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:krb5": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libcanberra": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libcap-ng": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libdrm": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libffi": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libgcrypt20": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libice": {
+      "lizenz": "X11",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libjpeg-turbo": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libjpeg8-empty": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libksba": {
+      "lizenz": "LGPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libnl3": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libogg": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libpciaccess": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libpthread-stubs": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libselinux": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libsemanage": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libsepol": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libsm": {
+      "lizenz": "X11",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libtasn1-6": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libtool": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxau": {
+      "lizenz": "X11",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxcb": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxcrypt": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxdmcp": {
+      "lizenz": "X11",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxext": {
+      "lizenz": "X11",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxi": {
+      "lizenz": "X11",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxinerama": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxkbcommon": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxmu": {
+      "lizenz": "X11",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxt": {
+      "lizenz": "X11",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:libxtst": {
+      "lizenz": "X11",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:linux": {
+      "lizenz": "GPL-2.0-only",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:llvm-defaults": {
+      "lizenz": "Apache-2.0 WITH LLVM-exception",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:lm-sensors": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:m4": {
+      "lizenz": "GPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:mawk": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:mpclib3": {
+      "lizenz": "LGPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:mpfr4": {
+      "lizenz": "LGPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:numactl": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:numpy": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:openldap": {
+      "lizenz": "OLDAP-2.8",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:openmpi": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:openssl": {
+      "lizenz": "Apache-2.0",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:pam": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:patch": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:pcre2": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:pcre3": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:pixman": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:pkg-config": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:pmix": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:python3-defaults": {
+      "lizenz": "PSF-2.0",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:python3-stdlib-extensions": {
+      "lizenz": "PSF-2.0",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:python3.10": {
+      "lizenz": "PSF-2.0",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:python3.11": {
+      "lizenz": "PSF-2.0",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:python3.12": {
+      "lizenz": "PSF-2.0",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:readline": {
+      "lizenz": "GPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:rtmpdump": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:sed": {
+      "lizenz": "GPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:shadow": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:shared-mime-info": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:snappy": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:tar": {
+      "lizenz": "GPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:tbb": {
+      "lizenz": "Apache-2.0",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:tzdata": {
+      "lizenz": "LicenseRef-Public-Domain",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:ubuntu-keyring": {
+      "lizenz": "GPL-3.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:unzip": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:usrmerge": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:v4l-utils": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:wayland": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:wayland-protocols": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:wget": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:xdg-user-dirs": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:xkeyboard-config": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:xorg": {
+      "lizenz": "X11",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb-quelle:zip": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright des Quellpakets, im Abbild unter /usr/share/doc"
+    },
+    "deb:libgsm1": {
+      "lizenz": "TU-Berlin-2.0",
+      "beleg": "debian/copyright, im Abbild unter /usr/share/doc"
+    },
+    "deb:libssh2-1": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright, im Abbild unter /usr/share/doc"
+    },
+    "deb:libstemmer0d": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "debian/copyright, im Abbild unter /usr/share/doc"
+    },
+    "deb:libtiff-dev": {
+      "lizenz": "libtiff",
+      "beleg": "debian/copyright, im Abbild unter /usr/share/doc"
+    },
+    "deb:libtiff5": {
+      "lizenz": "libtiff",
+      "beleg": "debian/copyright, im Abbild unter /usr/share/doc"
+    },
+    "deb:libtiff6": {
+      "lizenz": "libtiff",
+      "beleg": "debian/copyright, im Abbild unter /usr/share/doc"
+    },
+    "deb:libtiffxx5": {
+      "lizenz": "libtiff",
+      "beleg": "debian/copyright, im Abbild unter /usr/share/doc"
+    },
+    "deb:media-types": {
+      "lizenz": "LicenseRef-Public-Domain",
+      "beleg": "debian/copyright, im Abbild unter /usr/share/doc"
+    },
+    "deb:python3-more-itertools": {
+      "lizenz": "MIT",
+      "beleg": "debian/copyright, im Abbild unter /usr/share/doc"
+    },
+    "go-module:github.com/alibabacloud-go/alibabacloud-gateway-pop": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/alibabacloud-gateway-pop, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/darabonba-array": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/darabonba-array, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/darabonba-encode-util": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/darabonba-encode-util, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/darabonba-map": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/darabonba-map, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/darabonba-signature-util": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/darabonba-signature-util, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/darabonba-string": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/darabonba-string, LICENSE"
+    },
+    "go-module:github.com/alibabacloud-go/endpoint-util": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/alibabacloud-go/endpoint-util, LICENSE"
+    },
+    "go-module:github.com/butonic/go-micro/v4": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/butonic/go-micro"
+    },
+    "go-module:github.com/chungthuang/quic-go": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/chungthuang/quic-go"
+    },
+    "go-module:github.com/cloudflare/cloudflared": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/cloudflare/cloudflared"
+    },
+    "go-module:github.com/containous/go-http-auth": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/containous/go-http-auth"
+    },
+    "go-module:github.com/containous/minheap": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/containous/minheap"
+    },
+    "go-module:github.com/donovanhide/eventsource": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/donovanhide/eventsource/blob/master/LICENCE"
+    },
+    "go-module:github.com/ipostelnik/cli/v2": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/ipostelnik/cli"
+    },
+    "go-module:github.com/kobergj/gowebdav": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "https://github.com/kobergj/gowebdav"
+    },
+    "go-module:github.com/ollama/ollama": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/ollama/ollama"
+    },
+    "go-module:github.com/opencloud-eu/go-micro-plugins/v4/store/nats-js-kv": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/opencloud-eu/go-micro-plugins"
+    },
+    "go-module:github.com/opencloud-eu/opencloud": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/opencloud-eu/opencloud"
+    },
+    "go-module:github.com/opencloud-eu/secure": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/opencloud-eu/secure"
+    },
+    "go-module:github.com/opencontainers/runc": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/opencontainers/runc"
+    },
+    "go-module:github.com/restic/restic": {
+      "lizenz": "BSD-2-Clause",
+      "beleg": "https://github.com/restic/restic"
+    },
+    "go-module:github.com/tianon/gosu": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/tianon/gosu"
+    },
+    "npm:buildcheck": {
+      "lizenz": "MIT",
+      "beleg": "LICENSE im Paket"
+    },
+    "npm:busboy": {
+      "lizenz": "MIT",
+      "beleg": "LICENSE im Paket"
+    },
+    "npm:cpu-features": {
+      "lizenz": "MIT",
+      "beleg": "LICENSE im Paket"
+    },
+    "npm:png-js": {
+      "lizenz": "MIT",
+      "beleg": "LICENSE im Paket"
+    },
+    "npm:ssh2": {
+      "lizenz": "MIT",
+      "beleg": "LICENSE im Paket"
+    },
+    "npm:streamsearch": {
+      "lizenz": "MIT",
+      "beleg": "LICENSE im Paket"
+    },
+    "python:docutils": {
+      "lizenz": "LicenseRef-Public-Domain AND PSF-2.0 AND BSD-2-Clause AND GPL-3.0-or-later",
+      "beleg": "https://docutils.sourceforge.io/COPYING.html"
+    },
+    "python:flask-cors": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/corydolphin/flask-cors"
+    },
+    "python:importlib-metadata": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://pypi.org/project/importlib-metadata/"
+    },
+    "python:jeepney": {
+      "lizenz": "MIT",
+      "beleg": "https://gitlab.com/takluyver/jeepney"
+    },
+    "python:keyring": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/jaraco/keyring"
+    },
+    "python:mpmath": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "https://github.com/mpmath/mpmath"
+    },
+    "python:my-test-package": {
+      "lizenz": "MIT",
+      "beleg": "Testpaket in setuptools"
+    },
+    "python:numpy": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "https://github.com/numpy/numpy, LICENSE.txt"
+    },
+    "python:oauthlib": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "https://github.com/oauthlib/oauthlib"
+    },
+    "python:packaging": {
+      "lizenz": "Apache-2.0 OR BSD-2-Clause",
+      "beleg": "https://github.com/pypa/packaging, LICENSE"
+    },
+    "python:psycopg2-binary": {
+      "lizenz": "LGPL-3.0-or-later",
+      "beleg": "https://www.psycopg.org/license/, mit Ausnahme fuer OpenSSL"
+    },
+    "python:pygobject": {
+      "lizenz": "LGPL-2.1-or-later",
+      "beleg": "https://gitlab.gnome.org/GNOME/pygobject"
+    },
+    "python:pynvml": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "https://github.com/gpuopenanalytics/pynvml"
+    },
+    "python:pypdfium2": {
+      "lizenz": "BSD-3-Clause AND Apache-2.0",
+      "beleg": "Lizenzdateien im Paket, darin auch die von PDFium und dessen Bibliotheken, alle freizuegig"
+    },
+    "python:python-apt": {
+      "lizenz": "GPL-2.0-or-later",
+      "beleg": "https://salsa.debian.org/apt-team/python-apt"
+    },
+    "python:setuptools": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/pypa/setuptools"
+    },
+    "python:sympy": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "https://github.com/sympy/sympy"
+    },
+    "python:tokenizers": {
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/huggingface/tokenizers"
+    },
+    "python:torch2trt": {
+      "lizenz": "MIT",
+      "beleg": "https://github.com/NVIDIA-AI-IOT/torch2trt, LICENSE.md"
+    },
+    "python:torchvision": {
+      "lizenz": "BSD-3-Clause",
+      "beleg": "https://github.com/pytorch/vision"
+    },
+    "python:typing-extensions": {
+      "lizenz": "PSF-2.0",
+      "beleg": "https://github.com/python/typing_extensions, LICENSE"
+    },
+    "python:zipp": {
+      "lizenz": "MIT",
+      "beleg": "https://pypi.org/project/zipp/"
+    }
+  },
+  "muster": [
+    {
+      "muster": "go-module:stdlib",
+      "lizenz": "BSD-3-Clause",
+      "beleg": "https://go.dev/LICENSE"
+    },
+    {
+      "muster": "go-module:github\\.com/(docker|containerd)/.*/cmd/.*",
+      "lizenz": "Apache-2.0",
+      "beleg": "https://github.com/moby/moby, docker/cli, containerd/containerd"
+    },
+    {
+      "muster": "deb(-quelle)?:(cuda-.*|cudnn.*|libcudnn.*|lib(cublas|cudla|cufft|cufile|curand|cusolver|cusparse|npp|nvfatbin|nvjitlink|nvjpeg|nvvm).*|nsight-compute.*|gds-tools.*)",
+      "lizenz": "LicenseRef-NVIDIA",
+      "beleg": "/usr/local/cuda/EULA.txt im Abbild"
+    },
+    {
+      "muster": "python:(nvidia-.*|cuda-.*|tensorrt)",
+      "lizenz": "LicenseRef-NVIDIA",
+      "beleg": "License-Angabe im Paket"
+    },
+    {
+      "muster": "apk:nginx-.*",
+      "lizenz": "BSD-2-Clause",
+      "beleg": "https://nginx.org/LICENSE"
+    },
+    {
+      "muster": "binary:(cli|gui)(-.*)?",
+      "lizenz": "MIT",
+      "beleg": "Teil von setuptools"
+    }
+  ],
+  "werke": [
+    {
+      "name": "Weboberfläche von OpenCloud",
+      "lizenz": "AGPL-3.0-only",
+      "abbild": "opencloud",
+      "beleg": "https://github.com/opencloud-eu/web, im Programm `opencloud` enthalten"
+    },
+    {
+      "name": "ttyd",
+      "lizenz": "MIT",
+      "abbild": "terminal",
+      "beleg": "https://github.com/tsl0922/ttyd"
+    },
+    {
+      "name": "Bibliotheken in ttyd: libwebsockets, libuv, json-c, zlib, OpenSSL",
+      "lizenz": "MIT AND Zlib AND Apache-2.0",
+      "abbild": "terminal",
+      "beleg": "scripts/cross-build.sh von ttyd"
+    },
+    {
+      "name": "llama.cpp und ggml",
+      "lizenz": "MIT",
+      "abbild": "llm-service",
+      "beleg": "https://github.com/ggml-org/llama.cpp"
+    },
+    {
+      "name": "llama.cpp und ggml",
+      "lizenz": "MIT",
+      "abbild": "llm-service-spark",
+      "beleg": "https://github.com/ggml-org/llama.cpp"
+    },
+    {
+      "name": "CUDA-Bibliotheken in Ollama",
+      "lizenz": "LicenseRef-NVIDIA",
+      "abbild": "llm-service",
+      "beleg": "CUDA EULA, Anhang A (weitergabefähige Bibliotheken)"
+    },
+    {
+      "name": "CUDA-Bibliotheken in Ollama",
+      "lizenz": "LicenseRef-NVIDIA",
+      "abbild": "llm-service-spark",
+      "beleg": "CUDA EULA, Anhang A (weitergabefähige Bibliotheken)"
+    },
+    {
+      "name": "Schrift Inter",
+      "lizenz": "OFL-1.1",
+      "abbild": "dashboard-frontend",
+      "beleg": "https://github.com/rsms/inter"
+    },
+    {
+      "name": "PDF.js: Schriften Foxit",
+      "lizenz": "BSD-3-Clause",
+      "abbild": "dashboard-frontend",
+      "beleg": "packages/marken/browser/pdf-dateien/standard_fonts"
+    },
+    {
+      "name": "PDF.js: Schriften Liberation",
+      "lizenz": "GPL-2.0-only WITH Font-exception-2.0",
+      "abbild": "dashboard-frontend",
+      "beleg": "packages/marken/browser/pdf-dateien/standard_fonts"
+    },
+    {
+      "name": "PDF.js: OpenJPEG",
+      "lizenz": "BSD-2-Clause",
+      "abbild": "dashboard-frontend",
+      "beleg": "packages/marken/browser/pdf-dateien/wasm"
+    },
+    {
+      "name": "PDF.js: JBIG2 aus PDFium",
+      "lizenz": "BSD-3-Clause",
+      "abbild": "dashboard-frontend",
+      "beleg": "packages/marken/browser/pdf-dateien/wasm"
+    },
+    {
+      "name": "PDF.js: QCMS",
+      "lizenz": "MIT",
+      "abbild": "dashboard-frontend",
+      "beleg": "packages/marken/browser/pdf-dateien/wasm"
+    },
+    {
+      "name": "PDF.js: QuickJS",
+      "lizenz": "MIT",
+      "abbild": "dashboard-frontend",
+      "beleg": "https://github.com/mozilla/pdf.js.quickjs"
+    },
+    {
+      "name": "PDF.js: Farbprofil CGATS001",
+      "lizenz": "CC0-1.0",
+      "abbild": "dashboard-frontend",
+      "beleg": "packages/marken/browser/pdf-dateien/iccs/LICENSE"
+    }
+  ],
+  "nur_am_geraet": ["llm-service", "embedding-service"],
+  "befunde": [
+    {
+      "name": "Weboberfläche von OpenCloud",
+      "abbild": "opencloud",
+      "lizenz": "AGPL-3.0-only",
+      "lage": "Im Firmenordner-Dienst des Herstellers fest eingebaut, unverändert und nur mit dem Profil `firmenordner` dabei. Das Gerät lädt das Abbild beim Hersteller."
+    }
+  ]
+}
