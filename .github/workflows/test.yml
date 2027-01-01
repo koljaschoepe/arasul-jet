@@ -745,6 +745,17 @@ jobs:
           sudo apt-get install -y --no-install-recommends restic rsync >/dev/null
           bash scripts/test/sicherung-zurueckholen.sh
 
+      # J76 (01.01.2027): die Kopie an einem Ziel ueber SFTP oder S3, gegen einen
+      # eigenen sshd und versitygw auf diesem Laeufer. Aufbewahrung, Ausfaelle,
+      # volles Ziel, keine Geheimnisse; den ganzen Weg geht der Job ausser-haus.
+      - name: Die Kopie ausser Haus (SFTP, S3, Ausfaelle, 7/12/60)
+        run: |
+          sudo apt-get install -y --no-install-recommends restic rsync openssh-server >/dev/null
+          curl -fsSL --retry 3 -o /tmp/versitygw.tar.gz "https://github.com/versity/versitygw/releases/download/v1.12.0/versitygw_v1.12.0_Linux_x86_64.tar.gz"
+          echo "15b44981a0e50e3c96eaa44c416b396a12122fe3f625e71f2db1c26cf36d508e  /tmp/versitygw.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/versitygw && tar xzf /tmp/versitygw.tar.gz -C /tmp/versitygw
+          VERSITYGW="$(find /tmp/versitygw -type f -name versitygw)" bash scripts/test/sicherung-ausser-haus.sh
+
       # Karte sicherung-belege-wieder-weg-vom-geraet (M5, 20.11.2026): der
       # Puller am Mac zieht das Repo der Staende per rsync, prueft es mit
       # restic check, legt Weggefallenes in den Papierkorb, spiegelt kein
@@ -1277,6 +1288,81 @@ jobs:
           done
 
   # ----------------------------------------------------------------------------
+  # Die Sicherung ausser Haus (J76, 01.01.2027): ein Server sichert an ein Ziel
+  # ueber SFTP oder S3, verschwindet, und ein leerer holt den Stand dort zurueck.
+  # Die Schritte stehen im Kopf von `scripts/test/ausser-haus-abnahme.sh`.
+  # ----------------------------------------------------------------------------
+  ausser-haus:
+    name: Sicherung ausser Haus (${{ matrix.art }}, auf einen leeren Server)
+    needs: [changes, fertige-images-bauen]
+    if: needs.changes.outputs.spark == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        art: [sftp, s3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: fertige-images-99.0.0
+          path: /tmp/images
+
+      - name: Docker von get.docker.com, das Testziel, das Artefakt
+        run: |
+          set -eu
+          sudo rm -f /usr/local/lib/docker/cli-plugins/docker-compose /etc/apt/sources.list.d/docker.*
+          curl -fsSL --retry 3 https://get.docker.com -o /tmp/get-docker.sh
+          sudo sh /tmp/get-docker.sh
+          sudo apt-get install -y --no-install-recommends openssh-server >/dev/null
+          curl -fsSL --retry 3 -o /tmp/versitygw.tar.gz "https://github.com/versity/versitygw/releases/download/v1.12.0/versitygw_v1.12.0_Linux_x86_64.tar.gz"
+          echo "15b44981a0e50e3c96eaa44c416b396a12122fe3f625e71f2db1c26cf36d508e  /tmp/versitygw.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/versitygw && tar xzf /tmp/versitygw.tar.gz -C /tmp/versitygw
+          bash scripts/deploy/artefakt-bauen.sh --ausgabe /tmp/dist --fassung 99.0.0 \
+            --images /tmp/images/arasul-images.txt --images-quelle http://127.0.0.1:8099
+
+      # Warum UID 1000 und /srv: siehe Job ohne-ki.
+      - name: Benutzer mit UID 1000
+        run: |
+          set -eu
+          name=$(getent passwd 1000 | cut -d: -f1 || true)
+          if [ -z "$name" ]; then
+            name=arasul
+            sudo useradd -m -u 1000 -s /bin/bash "$name"
+          fi
+          sudo usermod -aG docker "$name"
+          echo "$name ALL=(ALL) NOPASSWD:ALL" | sudo tee "/etc/sudoers.d/90-$name" >/dev/null
+          sudo mkdir -p /srv/arasul /srv/pruefung
+          sudo cp -R scripts tests/probe-daten /srv/pruefung/
+          sudo chown -R "$name": /srv/arasul /srv/pruefung /tmp/images /tmp/dist
+          echo "GERAET_BENUTZER=$name" >> "$GITHUB_ENV"
+
+      - name: Sichern, verlieren, zurueckholen
+        timeout-minutes: 35
+        env:
+          ART: ${{ matrix.art }}
+        run: |
+          sudo -H -u "$GERAET_BENUTZER" env "PATH=$PATH" WEGWERF_RECHNER=ja "ART=$ART" \
+            "VERSITYGW=$(find /tmp/versitygw -type f -name versitygw)" \
+            bash /srv/pruefung/scripts/test/ausser-haus-abnahme.sh \
+            /tmp/dist /tmp/images /srv/arasul /srv/pruefung/probe-daten
+
+      - name: Wenn es rot ist, Container und Protokolle
+        if: failure() || cancelled()
+        run: |
+          docker ps -a || true
+          df -h / || true
+          for d in dashboard-backend backup-service; do
+            echo "::group::logs $d"
+            docker logs --tail 80 "$d" 2>&1 || true
+            echo "::endgroup::"
+          done
+
+  # ----------------------------------------------------------------------------
   # Ein gemieteter Server (J69, 31.12.2026): eine VM mit 2 Kernen, 4 GB, ohne
   # IPv6 im Kern, nur mit `root` und mit einer oeffentlichen Adresse. Darin laeuft
   # dieselbe Abnahme wie im Job darueber; danach prueft der Laeufer von aussen,
@@ -1420,6 +1506,7 @@ jobs:
         ohne-ki,
         fertige-images-bauen,
         fertige-images,
+        ausser-haus,
         mietserver,
         haertung,
       ]
@@ -1450,6 +1537,7 @@ jobs:
             OhneKI=${{ needs.ohne-ki.result }}
             ImagesBauen=${{ needs.fertige-images-bauen.result }}
             FertigeImages=${{ needs.fertige-images.result }}
+            AusserHaus=${{ needs.ausser-haus.result }}
             Mietserver=${{ needs.mietserver.result }}
             Haertung=${{ needs.haertung.result }}
         run: |
@@ -1464,7 +1552,7 @@ jobs:
             # Pfadpruefungszeile setzt fehler=1. Wer hier etwas aendert, darf
             # sich also nicht auf eine Reihenfolge verlassen, die dieser Block
             # gar nicht erzwingt. Aus der Review von #454.
-            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "ImagesBauen" ] || [ "$name" = "FertigeImages" ] || [ "$name" = "Mietserver" ] || [ "$name" = "Haertung" ]; } && [ "$ergebnis" = "skipped" ]; then
+            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "ImagesBauen" ] || [ "$name" = "FertigeImages" ] || [ "$name" = "AusserHaus" ] || [ "$name" = "Mietserver" ] || [ "$name" = "Haertung" ]; } && [ "$ergebnis" = "skipped" ]; then
               printf '%-13s %s (keine betroffenen Pfade)\n' "$name" "$ergebnis"
               continue
             fi
