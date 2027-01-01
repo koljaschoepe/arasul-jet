@@ -21,7 +21,7 @@ const WURZEL = join(SRC, '..', '..', '..');
 
 /** Zusammengesetzt, aber kein Satz für Menschen: Protokoll, Befehl, Stil, Einheit. */
 const TECHNISCH =
-  /^(Auth check|HTTP |translate\(|calc\(|ssh |Kontext 7k|Antwort sha256|7 aus der Ollama|Uhr\.$)/;
+  /^(Auth check|HTTP |translate\(|calc\(|ssh |\.\/arasul |Kontext 7k|Antwort sha256|7 aus der Ollama|Uhr\.$)/;
 
 /** Schlüssel und Kennungen, die im Code als Text stehen, aber nie angezeigt werden. */
 const KENNUNG = /^(current|new|confirm|freigabe-|-feld-|bei)$/;

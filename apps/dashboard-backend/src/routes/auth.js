@@ -17,7 +17,12 @@ const {
 } = require('../utils/jwt');
 const { pruefeAnmeldung } = require('../services/auth/anmeldung');
 const { setzeCookie } = require('../services/auth/bekanntesGeraet');
-const { mussErstWechseln } = require('../services/auth/startpasswort');
+const {
+  FAKTOR_SPALTE,
+  istOeffentlich,
+  brauchtZweitenFaktor,
+  sperreVon,
+} = require('../services/auth/oeffentlich');
 const { changeDashboardPassword } = require('../services/auth/passwordService');
 const firmenordner = require('../services/firmenordner/ordnerVerwaltung');
 const { requireAuth, optionalAuth, requireRole } = require('../middleware/auth');
@@ -36,6 +41,7 @@ const systemSettings = require('../services/system-settings/systemSettingsServic
 const { generateCsrfToken, CSRF_COOKIE } = require('../middleware/csrf');
 const logger = require('../utils/logger');
 const { logSecurityEvent } = require('../utils/auditLog');
+const { ForbiddenError } = require('../utils/errors');
 
 // Cookie security: enable secure flag in production or when explicitly forced
 const isSecure =
@@ -122,8 +128,11 @@ router.post(
         // Die Oberflaeche verlangt den Wechsel, BEVOR sie die Shell zeigt. Die
         // Anmeldung selbst sperrt nicht; im oeffentlichen Betrieb laesst
         // `requireAuth` bis dahin nur die Wege des Wechsels zu (J75,
-        // `services/auth/startpasswort.js`).
+        // `services/auth/oeffentlich.js`).
         passwortWechselNoetig: user.passwort_vom_admin === true,
+        // Oeffentlicher Betrieb, und diesem Administrator fehlt der zweite Faktor
+        // (J71): die Oberflaeche zeigt zuerst dessen Einrichtung.
+        zweiterFaktorNoetig: brauchtZweitenFaktor(user),
         // Die Darstellung dieses Menschen (Phase H1, `admin_users.theme`).
         // Sie faehrt mit der Anmeldung, mit `/auth/me` und mit `/auth/session`
         // mit, damit die Shell sie kennt, BEVOR sie zum ersten Mal malt --
@@ -167,7 +176,14 @@ router.get(
     const firmenname = systemSettings.get('company_name', null) || null;
     const stand = systemSettings.get('company_logo_stand', null);
     const logo = stand ? new Date(stand).toISOString() : null;
-    res.json({ needsSetup, firmenname, logo, timestamp: new Date().toISOString() });
+    res.json({
+      needsSetup,
+      // Im oeffentlichen Betrieb legt niemand das erste Konto im Browser an (J71).
+      ...(needsSetup && istOeffentlich() && { einrichtungGesperrt: true }),
+      firmenname,
+      logo,
+      timestamp: new Date().toISOString(),
+    });
   })
 );
 
@@ -184,6 +200,14 @@ router.post(
     const { username, password, email } = req.body;
     const ipAddress = req.ip;
     const userAgent = req.get('user-agent') || 'unknown';
+
+    // Steht das Geraet im Internet, gehoerte es sonst dem, der zuerst kommt (J71).
+    if (istOeffentlich()) {
+      throw new ForbiddenError(
+        'Dieses Gerät ist aus dem Internet erreichbar. Das erste Konto entsteht nur im privaten Netz.',
+        'EINRICHTUNG_GESPERRT'
+      );
+    }
 
     // createFirstAdmin throws ConflictError (409) if an admin already exists.
     const user = await createFirstAdmin({ username, password, email });
@@ -385,6 +409,7 @@ router.get(
         email: req.user.email,
         role: req.user.role,
         passwortWechselNoetig: req.user.passwort_vom_admin === true,
+        zweiterFaktorNoetig: brauchtZweitenFaktor(req.user),
         theme: req.user.theme,
         transparenzReduziert: req.user.transparenz_reduziert === true,
         sprache: req.user.sprache ?? null,
@@ -437,6 +462,7 @@ router.get(
             email: req.user.email,
             role: req.user.role,
             passwortWechselNoetig: req.user.passwort_vom_admin === true,
+            zweiterFaktorNoetig: brauchtZweitenFaktor(req.user),
             theme: req.user.theme,
             transparenzReduziert: req.user.transparenz_reduziert === true,
             sprache: req.user.sprache ?? null,
@@ -508,7 +534,8 @@ router.get(
 
     // Get user info
     const result = await db.query(
-      'SELECT id, username, email, passwort_vom_admin FROM admin_users WHERE id = $1 AND is_active = true',
+      `SELECT id, username, email, role, passwort_vom_admin, ${FAKTOR_SPALTE}
+         FROM admin_users WHERE id = $1 AND is_active = true`,
       [decoded.userId]
     );
 
@@ -519,8 +546,9 @@ router.get(
 
     const user = result.rows[0];
 
-    if (mussErstWechseln(user)) {
-      return res.status(401).send('Bitte wählen Sie zuerst ein eigenes Passwort.');
+    const sperre = sperreVon(user);
+    if (sperre) {
+      return res.status(401).send(sperre.message);
     }
 
     // Set response headers with user info (for downstream services)

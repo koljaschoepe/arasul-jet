@@ -10,6 +10,8 @@ interface ZweiterFaktorStand {
   aktiv: boolean;
   aktivSeit: string | null;
   codesUebrig: number;
+  /** Öffentliches Gerät und Administrator: ohne ihn öffnet sich nichts (J71). */
+  pflicht?: boolean;
   /** Gibt es auf diesem Gerät einen Firmenordner mit eigener Anmeldung? */
   firmenordner: boolean;
 }

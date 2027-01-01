@@ -1738,4 +1738,21 @@ export const WOERTER_SHELL: Record<string, string> = {
     'The code is incorrect or has already been used.',
   'Nach dem Code des zweiten Faktors fragt dieser Befehl noch nicht. Schalten Sie ihn zum Verbinden kurz aus. Ist der Rechner verbunden, arbeitet er auch mit zweitem Faktor weiter.':
     'This command does not ask for the code of the second factor yet. Turn it off briefly to connect. Once the computer is connected, it keeps working with the second factor on.',
+
+  // Öffentlicher Betrieb (J71)
+  'Dieses Gerät ist aus dem Internet erreichbar. Administratoren melden sich deshalb mit Passwort und Code an.':
+    'This device can be reached from the internet. Administrators therefore sign in with a password and a code.',
+  'Zum Beispiel für ein neues Telefon. Danach richten Sie ihn sofort wieder ein, vorher öffnet sich nichts anderes.':
+    'For a new phone, for example. You then set it up again right away; nothing else opens before that.',
+  'Zum Passwort kommt bei der Anmeldung ein Code von Ihrem Telefon. Dieses Gerät ist aus dem Internet erreichbar, deshalb ist er für Administratoren Pflicht.':
+    'When you sign in, a code from your phone is added to the password. This device can be reached from the internet, so it is mandatory for administrators.',
+  'Nach dem Code des zweiten Faktors fragt dieser Befehl noch nicht. Solange das Gerät öffentlich erreichbar ist, verbinden Sie den Rechner mit einem Konto ohne das Recht „Verwaltung“.':
+    'This command does not ask for the code of the second factor yet. As long as the device is public, connect the computer with an account that does not have the “Administration” right.',
+  'Dieses Gerät ist aus dem Internet erreichbar. Das erste Konto legen Sie deshalb nicht hier an.':
+    'This device can be reached from the internet. You therefore do not create the first account here.',
+  'Stellen Sie am Server um und öffnen Sie diese Seite dann im privaten Netz:':
+    'Switch on the server, then open this page in the private network:',
+  'Dieses Gerät ist aus dem Internet erreichbar. Das erste Konto entsteht nur im privaten Netz.':
+    'This device can be reached from the internet. The first account is only created in the private network.',
+  'Bitte richten Sie zuerst den zweiten Faktor ein.': 'Please set up the second factor first.',
 };

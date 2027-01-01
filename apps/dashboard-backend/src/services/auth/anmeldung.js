@@ -79,6 +79,7 @@ async function pruefeAnmeldung({ username, password, einmalcode, ipAddress, user
   }
 
   const mitCode = await zweiterFaktor.istAktiv(user.id);
+  user.zweiter_faktor = mitCode;
   if (mitCode && !einmalcode) {
     await schutz.gibZurueck(konto, herkunft);
     throw new ZweiterFaktorError('Bitte geben Sie den Code aus Ihrer Authenticator-App ein.');

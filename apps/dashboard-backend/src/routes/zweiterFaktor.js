@@ -1,14 +1,15 @@
 /**
  * Der eigene zweite Faktor (J75), unter `/api/auth/zweiter-faktor`.
  *
- * Einrichten darf ihn die Verwaltung. Ansehen und ausschalten darf ihn jeder,
+ * Einrichten darf ihn die Verwaltung; im oeffentlichen Betrieb muss sie (J71,
+ * `services/auth/oeffentlich.js`). Ansehen und ausschalten darf ihn jeder,
  * der einen hat, auch wer das Recht „Verwaltung" inzwischen abgegeben hat.
  * Die Codes bei der Anmeldung prueft `services/auth/anmeldung.js`.
  */
 
 const express = require('express');
 const router = express.Router();
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth, requireRole, invalidateUserCache } = require('../middleware/auth');
 const { createUserRateLimiter } = require('../middleware/rateLimit');
 const { asyncHandler } = require('../middleware/errorHandler');
 const { validateBody } = require('../middleware/validate');
@@ -16,6 +17,7 @@ const { EinrichtenBody, AktivierenBody, BestaetigenBody } = require('../schemas/
 const zweiterFaktor = require('../services/auth/zweiterFaktor');
 const { setzeCookie } = require('../services/auth/bekanntesGeraet');
 const { bestaetigeMitProtokoll } = require('../services/auth/passwortBestaetigung');
+const { istOeffentlich } = require('../services/auth/oeffentlich');
 const firmenordner = require('../services/firmenordner/ordnerVerwaltung');
 const { logSecurityEvent } = require('../utils/auditLog');
 
@@ -50,7 +52,9 @@ router.get(
   requireAuth,
   requireRole('admin', 'mitarbeiter'),
   asyncHandler(async (req, res) => {
-    antworte(res, await zweiterFaktor.zustand(req.user.id));
+    const zustand = await zweiterFaktor.zustand(req.user.id);
+    // Pflicht im oeffentlichen Betrieb (J71): die Oberflaeche nennt ihn dann nicht freiwillig.
+    antworte(res, { ...zustand, pflicht: istOeffentlich() && req.user.role === 'admin' });
   })
 );
 
@@ -83,6 +87,8 @@ router.post(
       code: req.body.einmalcode,
       sitzung: req.tokenData.jti,
     });
+    // Im oeffentlichen Betrieb oeffnet sich jetzt der Rest (J71), ohne eine Minute Warten.
+    invalidateUserCache(req.user.id);
     // Dieser Browser hat eben einen Code gezeigt und bleibt deshalb bekannt.
     setzeCookie(res, cookie);
     merke(req, 'zweiter_faktor_an');
@@ -133,6 +139,7 @@ router.post(
     await mitPasswort(req, 'zweiter_faktor_aus');
     await zweiterFaktor.verlangeCode(req.user.id, req.body.einmalcode);
     await zweiterFaktor.schalteAus(req.user.id);
+    invalidateUserCache(req.user.id);
     // Ab jetzt gilt im Firmenordner wieder das Passwort der Anmeldung.
     await firmenordner.spiegleBeiAnmeldung({
       benutzerId: req.user.id,

@@ -128,6 +128,7 @@ function basisAussen() {
  * Portweiterleitung -- waere eine Adresse, an der der Klient das Schloss
  * verweigert. Eine IP gilt deshalb nur aus den privaten Bereichen und dem von
  * Tailscale (100.64.0.0/10): das sind die, die das Zertifikat kennen kann.
+ * Die eigene Domain (J71) hat ihr eigenes, oeffentliches Zertifikat.
  */
 function nameImZertifikat(host) {
   const name = String(host || '')
@@ -142,7 +143,12 @@ function nameImZertifikat(host) {
     .trim()
     .toLowerCase()
     .replace(/\.local$/, '');
-  if (name === netzname || name === `${netzname}.local` || name === 'localhost') {
+  if (
+    name === netzname ||
+    name === `${netzname}.local` ||
+    name === 'localhost' ||
+    name === process.env.ARASUL_DOMAIN
+  ) {
     return name;
   }
   const teile = name.split('.').map(Number);

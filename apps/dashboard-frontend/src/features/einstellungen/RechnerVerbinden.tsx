@@ -48,8 +48,9 @@ export function RechnerVerbinden() {
       </p>
       {zweiterFaktor?.aktiv && (
         <p className="text-foreground" data-testid="rechner-verbinden-zweiter-faktor">
-          Nach dem Code des zweiten Faktors fragt dieser Befehl noch nicht. Schalten Sie ihn zum
-          Verbinden kurz aus. Ist der Rechner verbunden, arbeitet er auch mit zweitem Faktor weiter.
+          {zweiterFaktor.pflicht
+            ? 'Nach dem Code des zweiten Faktors fragt dieser Befehl noch nicht. Solange das Gerät öffentlich erreichbar ist, verbinden Sie den Rechner mit einem Konto ohne das Recht „Verwaltung“.'
+            : 'Nach dem Code des zweiten Faktors fragt dieser Befehl noch nicht. Schalten Sie ihn zum Verbinden kurz aus. Ist der Rechner verbunden, arbeitet er auch mit zweitem Faktor weiter.'}
         </p>
       )}
       {/* Der Befehl bricht nie mitten in der Adresse um, er rollt in sich;

@@ -29,6 +29,23 @@ interface SetupResponseData {
   user: { id: number; username: string; [key: string]: unknown };
 }
 
+/** Statt des Formulars auf einem öffentlichen Gerät: das Backend nimmt dort kein erstes Konto an (J71). */
+export function EinrichtungGesperrt() {
+  return (
+    <AuthCard
+      title={`Willkommen bei ${PLATFORM_NAME}`}
+      description="Dieses Gerät ist aus dem Internet erreichbar. Das erste Konto legen Sie deshalb nicht hier an."
+    >
+      <p className="text-sm text-muted-foreground">
+        Stellen Sie am Server um und öffnen Sie diese Seite dann im privaten Netz:
+      </p>
+      <code className="mt-3 block rounded-md border border-border bg-muted p-3 font-mono text-xs select-all">
+        ./arasul zugang privat
+      </code>
+    </AuthCard>
+  );
+}
+
 interface CreateAdminProps {
   onCreated: (data: SetupResponseData) => void;
 }

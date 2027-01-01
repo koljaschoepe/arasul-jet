@@ -18,7 +18,6 @@ const db = require('../database');
 const logger = require('../utils/logger');
 const { asyncHandler } = require('../middleware/errorHandler');
 const { tokenOderNull } = require('../services/auth/forwardAuth');
-const { mussErstWechseln } = require('../services/auth/startpasswort');
 const terminal = require('../services/terminal/terminal');
 const licenseService = require('../services/app/licenseService');
 
@@ -39,11 +38,10 @@ router.get(
     let zeile = null;
     if (decoded) {
       const result = await db.query(
-        'SELECT id, username, entwickler, passwort_vom_admin FROM admin_users WHERE id = $1 AND is_active = true',
+        'SELECT id, username, entwickler FROM admin_users WHERE id = $1 AND is_active = true',
         [decoded.userId]
       );
-      // Mit Startpasswort im oeffentlichen Betrieb wie ohne Konto (J75).
-      zeile = result.rows[0] && !mussErstWechseln(result.rows[0]) ? result.rows[0] : null;
+      zeile = result.rows[0] || null;
     }
     const urteil = terminal.entscheide({
       decoded,

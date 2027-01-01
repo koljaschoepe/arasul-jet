@@ -7,7 +7,7 @@ const { verifyToken } = require('../utils/jwt');
 const logger = require('../utils/logger');
 const db = require('../database');
 const { PROFIL_SPALTEN } = require('../utils/profil');
-const { wegIstZu } = require('../services/auth/startpasswort');
+const { FAKTOR_SPALTE, sperreFuer } = require('../services/auth/oeffentlich');
 
 // PERF: Cache user lookups - userId → { user, expiresAt }
 const userCache = new Map();
@@ -95,7 +95,7 @@ async function requireAuth(req, res, next) {
     let result;
     try {
       result = await db.query(
-        `SELECT id, username, email, role, is_active, passwort_vom_admin, theme, transparenz_reduziert, sprache, ${PROFIL_SPALTEN} FROM admin_users WHERE id = $1`,
+        `SELECT id, username, email, role, is_active, passwort_vom_admin, theme, transparenz_reduziert, sprache, ${PROFIL_SPALTEN}, ${FAKTOR_SPALTE} FROM admin_users WHERE id = $1`,
         [decoded.userId]
       );
     } catch (dbError) {
@@ -155,13 +155,12 @@ async function requireAuth(req, res, next) {
     });
   }
 
-  // Oeffentlicher Betrieb und noch das Startpasswort (J75): erst wechseln.
-  if (wegIstZu(user, req)) {
+  // Oeffentlicher Betrieb: erst das eigene Passwort (J75), dann der zweite
+  // Faktor eines Administrators (J71).
+  const sperre = sperreFuer(user, req);
+  if (sperre) {
     return res.status(403).json({
-      error: {
-        code: 'PASSWORT_WECHSEL_NOETIG',
-        message: 'Bitte wählen Sie zuerst ein eigenes Passwort.',
-      },
+      error: { code: sperre.code, message: sperre.message },
       timestamp: new Date().toISOString(),
     });
   }
@@ -217,11 +216,11 @@ async function optionalAuth(req, res, next) {
   // Database errors should be logged as they indicate infrastructure issues
   try {
     const result = await db.query(
-      `SELECT id, username, email, role, is_active, passwort_vom_admin, theme, transparenz_reduziert, sprache, ${PROFIL_SPALTEN} FROM admin_users WHERE id = $1`,
+      `SELECT id, username, email, role, is_active, passwort_vom_admin, theme, transparenz_reduziert, sprache, ${PROFIL_SPALTEN}, ${FAKTOR_SPALTE} FROM admin_users WHERE id = $1`,
       [decoded.userId]
     );
 
-    if (result.rows[0]?.is_active && !wegIstZu(result.rows[0], req)) {
+    if (result.rows[0]?.is_active && !sperreFuer(result.rows[0], req)) {
       req.user = result.rows[0];
       req.tokenData = decoded;
     }

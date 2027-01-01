@@ -6,10 +6,11 @@ import { queryClient } from './lib/queryClient';
 
 // PHASE 2: Code-Splitting - Synchronous imports for critical components
 import Login from './features/system/Login';
-import CreateAdmin from './features/system/CreateAdmin';
+import CreateAdmin, { EinrichtungGesperrt } from './features/system/CreateAdmin';
 import ErrorBoundary, { RouteErrorBoundary } from './components/ui/ErrorBoundary';
 import NichtGefunden from './components/ui/NichtGefunden';
 import PasswortWechseln from './features/system/PasswortWechseln';
+import ZweiterFaktorPflicht from './features/system/ZweiterFaktorPflicht';
 
 // PHASE 3: State Management - Contexts and Hooks
 import { DownloadProvider } from './contexts/DownloadContext';
@@ -68,7 +69,7 @@ function App(): React.JSX.Element {
 function AppContent(): React.JSX.Element | null {
   const api = useApi();
   const toast = useToast();
-  const { user, isAuthenticated, loading: authLoading, login, logout } = useAuth();
+  const { user, isAuthenticated, loading: authLoading, login, logout, checkAuth } = useAuth();
   const istAdmin = user?.role === 'admin';
 
   // First-run onboarding: null = still checking, true = box has no admin yet
@@ -197,6 +198,9 @@ function AppContent(): React.JSX.Element | null {
       return <Ladezustand meldung="Anmeldung wird geprüft …" ganzeSeite={true} />;
     }
     // Freshly bootstrapped box with no admin yet → first-run onboarding.
+    if (needsSetup && marke.data?.einrichtungGesperrt) {
+      return <EinrichtungGesperrt />;
+    }
     if (needsSetup) {
       return <CreateAdmin onCreated={handleLoginSuccess} />;
     }
@@ -218,6 +222,21 @@ function AppContent(): React.JSX.Element | null {
           // sondern der Zustand: der alte Token traegt nicht mehr.
           toast.success('Passwort geändert. Bitte melden Sie sich neu an.');
           void logout();
+        }}
+        onAbmelden={() => {
+          void logout();
+        }}
+      />
+    );
+  }
+
+  // Öffentliches Gerät, Administrator ohne zweiten Faktor (J71): erst einrichten.
+  // Danach fragt `checkAuth` die Sitzung neu, und die Shell geht auf.
+  if (user?.zweiterFaktorNoetig) {
+    return (
+      <ZweiterFaktorPflicht
+        onFertig={() => {
+          void checkAuth();
         }}
         onAbmelden={() => {
           void logout();

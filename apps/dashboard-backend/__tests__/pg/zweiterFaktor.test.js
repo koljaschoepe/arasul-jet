@@ -356,8 +356,85 @@ beschreibe('Zweiter Faktor und Anmeldeschutz gegen echtes Postgres', () => {
       newPassword: 'Eigenes-Passwort-7',
     });
     expect(wechsel.status).toBe(200);
+    // Mia verwaltet mit: nach dem Passwort ist der zweite Faktor dran (J71).
     t = await mia('Eigenes-Passwort-7');
+    const danach = await mit(request(app).get('/api/benutzer'), t);
+    expect(danach.body.error?.code).toBe('ZWEITER_FAKTOR_PFLICHT');
+    delete process.env.ARASUL_ZUGANG;
     expect((await mit(request(app).get('/api/benutzer'), t)).status).toBe(200);
+  });
+
+  test('oeffentlich: ein Administrator ohne zweiten Faktor kommt nur bis zur Einrichtung', async () => {
+    const wer = { username: 'mia@firma.test', password: 'Eigenes-Passwort-7' };
+    process.env.ARASUL_ZUGANG = 'oeffentlich';
+    const login = await anmelden(wer);
+    expect(login.status).toBe(200);
+    expect(login.body.user.zweiterFaktorNoetig).toBe(true);
+    const t = login.body.token;
+
+    for (const weg of ['/api/benutzer', '/api/profil/bild', '/api/ausweise', '/api/auth/me/']) {
+      const zu = await mit(request(app).get(weg), t);
+      expect([weg, zu.status, zu.body.error?.code]).toEqual([weg, 403, 'ZWEITER_FAKTOR_PFLICHT']);
+    }
+    expect((await mit(request(app).get('/api/auth/verify'), t)).status).toBe(401);
+    expect(
+      (await mit(request(app).post('/api/auth/zweiter-faktor/codes'), t).send({})).body.error.code
+    ).toBe('ZWEITER_FAKTOR_PFLICHT');
+    const probe = await mit(request(app).get('/api/auth/session'), t);
+    expect(probe.body.user.zweiterFaktorNoetig).toBe(true);
+    const lage = await mit(request(app).get('/api/auth/zweiter-faktor'), t);
+    expect(lage.body.data).toMatchObject({ aktiv: false, pflicht: true });
+
+    const neu = await mit(request(app).post('/api/auth/zweiter-faktor/einrichten'), t).send({
+      passwort: wer.password,
+    });
+    expect(neu.status).toBe(200);
+    const g = neu.body.data.geheimnis;
+    const ein = await mit(request(app).post('/api/auth/zweiter-faktor/aktivieren'), t).send({
+      einmalcode: totp.codeFuer(g, totp.zaehlerJetzt()),
+    });
+    expect(ein.status).toBe(200);
+
+    // Sofort offen, in derselben Sitzung.
+    expect((await mit(request(app).get('/api/benutzer'), t)).status).toBe(200);
+    expect((await mit(request(app).get('/api/auth/verify'), t)).status).toBe(200);
+
+    // Ausschalten geht (neues Telefon) und fuehrt zurueck zur Einrichtung.
+    const aus = await mit(request(app).post('/api/auth/zweiter-faktor/aus'), t).send({
+      passwort: wer.password,
+      einmalcode: ein.body.data.codes[0],
+    });
+    expect(aus.status).toBe(200);
+    expect((await mit(request(app).get('/api/benutzer'), t)).body.error?.code).toBe(
+      'ZWEITER_FAKTOR_PFLICHT'
+    );
+  });
+
+  test('oeffentlich: ein Mitarbeiter braucht keinen zweiten Faktor, bis er verwaltet', async () => {
+    const { clearUserCache } = require('../../src/middleware/auth');
+    const rolle = async r => {
+      await db.query(`UPDATE admin_users SET role = $1 WHERE username = 'mia@firma.test'`, [r]);
+      clearUserCache();
+    };
+    process.env.ARASUL_ZUGANG = 'oeffentlich';
+    await rolle('mitarbeiter');
+    const login = await anmelden({ username: 'mia@firma.test', password: 'Eigenes-Passwort-7' });
+    expect(login.body.user.zweiterFaktorNoetig).toBe(false);
+    expect((await mit(request(app).get('/api/ausweise'), login.body.token)).status).toBe(200);
+    await rolle('admin');
+    expect((await mit(request(app).get('/api/ausweise'), login.body.token)).status).toBe(403);
+  });
+
+  test('oeffentlich: das erste Konto entsteht nicht im Browser', async () => {
+    process.env.ARASUL_ZUGANG = 'oeffentlich';
+    const res = await request(app)
+      .post('/api/auth/setup')
+      .send({ username: 'fremd', password: PASSWORT });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('EINRICHTUNG_GESPERRT');
+    const lage = await request(app).get('/api/auth/needs-setup');
+    expect(lage.body).toMatchObject({ needsSetup: false });
+    expect(lage.body).not.toHaveProperty('einrichtungGesperrt');
   });
 
   test('einrichten darf nur die Verwaltung', async () => {
