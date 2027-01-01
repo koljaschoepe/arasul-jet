@@ -109,6 +109,15 @@ finde() { sudo grep -rlaF -f "$T/muster" "$@" 2>/dev/null; } # jeder Marker
 hat_marke() { # <pfad...>: nur das Zufallswort
   [ -n "$(sudo grep -rlaF -f "$T/marke" "$@" 2>/dev/null | sed -n 1p)" ]
 }
+# Postgres legt die WAL gepackt ab (`archive_command`), ein einfaches grep sieht
+# darin nichts. Nennt jede gepackte Datei, in der ein Marker steht.
+finde_gepackt() { # <musterdatei> <pfad...>
+  local muster="$1"; shift
+  # shellcheck disable=SC2016
+  sudo find "$@" -type f -name '*.gz' -exec sh -c \
+    'm="$1"; shift; for d; do gzip -dc "$d" 2>/dev/null | grep -aqF -f "$m" && echo "$d"; done' sh "$muster" {} + 2>/dev/null
+}
+wal_hat_marke() { [ -n "$(finde_gepackt "$T/marke" "$(ordner_von arasul-wal)")" ]; }
 person_und_app() { # hinterlaesst beides in der Datenbank und die App als Image
   local schluessel
   ruf POST /api/benutzer "$(jq -cn --arg m "$MARKE" '{vorname: "Mia", nachname: $m, email: "mia.muster@example.org"}')"
@@ -130,7 +139,7 @@ abdruck() { # was kein kleinerer Weg anfassen darf, mit Pruefsumme
 unberuehrt() { # <Beschriftung>
   pruefe "$1: Firmenordner, Sicherungen, Zugang ausser Haus, Zertifikate unveraendert" \
     "$(cd "$GERAET" && ja sudo sha256sum --status -c "$T/abdruck")" "$(wc -l < "$T/abdruck") Dateien"
-  pruefe "  die WAL tragen den Marker noch" "$(ja hat_marke "$(ordner_von arasul-wal)")"
+  pruefe "  die WAL tragen den Marker noch" "$(ja wal_hat_marke)"
   pruefe "  der Terminal-Nutzer ist da" "$(ja sudo test -f /home/ara-7/notiz.txt)"
 }
 nennt_bleibt() { # <Beschriftung>: aus $T/rumpf
@@ -231,7 +240,7 @@ pruefe "  und liegt auf dem Datentraeger" \
 echo "-- dieselbe Suche, die nachher nichts finden darf, findet vorher jeden Marker"
 WURZEL_DOCKER="$(docker info -f '{{.DockerRootDir}}')"
 pruefe "in der Datenbank" "$(ja hat_marke "$(ordner_von arasul-postgres)")"
-pruefe "in den Aenderungsprotokollen (WAL)" "$(ja hat_marke "$(ordner_von arasul-wal)")"
+pruefe "in den Aenderungsprotokollen (WAL)" "$(ja wal_hat_marke)"
 pruefe "im Firmenordner" "$(ja hat_marke "$GERAET/data/firmenordner")"
 pruefe "beim Terminal-Nutzer" "$(ja hat_marke /home/ara-7)"
 pruefe "im Image der App" "$(ja hat_marke --exclude-dir=volumes "$WURZEL_DOCKER" /var/lib/containerd)"
@@ -331,6 +340,7 @@ nachgesucht() {
   pruefe "keine .env, keine Daten, keine Geheimnisse" "$(ja [ -z "$rest" ])" "$rest"
   rest="$(finde "$GERAET" "$WURZEL_DOCKER" /var/lib/containerd /home /root /etc /opt /tmp /var/tmp /var/log /usr/local |
     sed -n 1,5p | tr '\n' ' ')"
+  rest="$rest$(finde_gepackt "$T/muster" "$GERAET" "$WURZEL_DOCKER" /home | sed -n 1,5p | tr '\n' ' ')"
   pruefe "auf der Platte keiner der $(wc -l < "$T/muster") Marker" "$(ja [ -z "$rest" ])" "$rest"
 }
 pruefe "der Terminal-Nutzer ist weg" "$(nicht id ara-7)"
