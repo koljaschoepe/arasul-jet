@@ -49,7 +49,7 @@ case "$1 $2" in
   "compose version") cat "$A/compose-fassung" ;;
   "info --format") case "$3" in *MemoryLimit*) cat "$A/speichergrenze" ;; *DockerRootDir*) echo "$A" ;; esac ;;
   "inspect --format") cat "$A/proxy" 2>/dev/null || exit 1 ;;
-  "compose exec") cat "$A/startpasswoerter" ;;
+  "compose exec") case "$*" in *zweiter_faktor*) cat "$A/ohne_faktor" 2>/dev/null ;; *) cat "$A/startpasswoerter" ;; esac ;;
   "compose up") echo "true $ARASUL_BIND_ADRESSE" > "$A/proxy" ;;
 esac
 exit 0
@@ -284,6 +284,10 @@ gleich "Datenbank antwortet nicht: abgelehnt" nein "$(ja z oeffentlich)"
 echo 0 > "$A/startpasswoerter"
 gleich "Passwort gewechselt: geht" ja "$(ja z oeffentlich)"
 gleich "  alle Adressen, Traefik umgestellt" 'oeffentlich  true ' "$(wert ARASUL_ZUGANG) $(wert ARASUL_BIND_ADRESSE) $(cat "$A/proxy")"
+echo 2 > "$A/ohne_faktor"
+gleich "Administratoren ohne zweiten Faktor: Hinweis, und es geht" 'ja ja' "$(ja z oeffentlich) $(ja grep -q '2 Administrator(en) ohne zweiten Faktor' <<<"$(z oeffentlich)")"
+echo 0 > "$A/ohne_faktor"
+gleich "  mit zweitem Faktor: kein Hinweis" nein "$(ja grep -q 'zweiten Faktor' <<<"$(z oeffentlich)")"
 gleich "firmennetz auf dem Mietserver: abgelehnt" nein "$(ja z firmennetz)"
 gleich "privat mit oeffentlicher Adresse: abgelehnt" nein "$(ja z privat 203.0.113.10)"
 gleich "privat mit Adresse" ja "$(ja z privat 10.0.0.2)"

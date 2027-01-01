@@ -1975,6 +1975,13 @@ startpasswoerter() {
         -c "SELECT count(*) FROM admin_users WHERE passwort_vom_admin AND is_active" 2>/dev/null | tr -dc '0-9' || true
 }
 
+# Administratoren ohne zweiten Faktor. Nur fuer einen Hinweis: leer heisst, es
+# gibt keinen.
+ohne_zweiten_faktor() {
+    docker compose exec -T postgres-db psql -U arasul -d arasul_db -tA \
+        -c "SELECT count(*) FROM admin_users u WHERE u.role = 'admin' AND u.is_active AND NOT EXISTS (SELECT 1 FROM zweiter_faktor z WHERE z.user_id = u.id AND z.aktiv_seit IS NOT NULL)" 2>/dev/null | tr -dc '0-9' || true
+}
+
 # Die Anmeldung nimmt nur bekannte Adressen an. Private kennt das Backend, die
 # oeffentlichen dieses Rechners und seinen Namen im Internet nicht.
 zugang_adressen_erlauben() { # [name oder adresse, unter der man ihn erreicht]
@@ -2064,6 +2071,12 @@ cmd_zugang() {
         docker compose up -d --no-deps dashboard-backend || log_warning "Die Verwaltung zeigt noch den alten Zugang: ./arasul restart dashboard-backend"
     fi
     zugang_zeigen
+    if [ "$wahl" = oeffentlich ]; then
+        zahl="$(ohne_zweiten_faktor)"
+        if [ "${zahl:-0}" -gt 0 ]; then
+            log_warning "${zahl} Administrator(en) ohne zweiten Faktor. Empfohlen: anmelden, dann Einstellungen > Zweiter Faktor"
+        fi
+    fi
 }
 
 # Start command
@@ -2268,6 +2281,15 @@ cmd_reset_password() {
     fi
 }
 
+# Zweiten Faktor einer Person ausschalten (Telefon weg, kein Code mehr da).
+cmd_zweiter_faktor() {
+    if [ "${1:-}" != aus ] || [ -z "${2:-}" ]; then
+        log_error "Aufruf: ./arasul zweiter-faktor aus <benutzername oder e-mail>"
+        exit 1
+    fi
+    bash "${SCRIPT_DIR}/scripts/security/zweiter-faktor-aus.sh" "$2"
+}
+
 # Show the detected hardware platform class (jetson | x86_64 | arm64 | unknown).
 # Stable, machine-readable interface used by provisioning tooling (ara-kit) to
 # ask a freshly set-up device what it is. Wraps scripts/setup/detect-platform.sh.
@@ -2342,6 +2364,7 @@ cmd_help() {
     echo "  modell [kennung]  - Standardmodell holen und Digest pruefen (Vorgabe: LLM_MODEL)"
     echo "  zertifikat        - Geraetezertifikat neu ausstellen (nach Namens-/Netzwechsel)"
     echo "  reset-password [user] - Reset admin password + clear account lock (default: admin)"
+    echo "  zweiter-faktor aus <person> - Zweiten Faktor ausschalten (Telefon verloren)"
     echo "  validate-config   - Validate .env configuration"
     echo "  validate-deps     - Validate Docker Compose dependency chain"
     echo "  generate-secrets  - Generate all required secrets"
@@ -2450,6 +2473,10 @@ case "${1:-help}" in
     reset-password)
         shift
         cmd_reset_password "$@"
+        ;;
+    zweiter-faktor)
+        shift
+        cmd_zweiter_faktor "$@"
         ;;
     validate-config)
         shift
