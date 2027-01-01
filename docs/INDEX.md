@@ -80,7 +80,7 @@ docs/
 | [`ops/DISASTER_RECOVERY.md`](ops/DISASTER_RECOVERY.md)             | DR runbooks, restore procedures                                                     |
 | [`ops/INFRASTRUCTURE.md`](ops/INFRASTRUCTURE.md)                   | Containers, networks, volumes, startup order                                        |
 | [`ops/FRESH_INSTALL_CHECKLIST.md`](ops/FRESH_INSTALL_CHECKLIST.md) | Checklist for a fresh device                                                        |
-| [`legal/`](legal/README.md)                                        | AVV template, privacy modules (German)                                              |
+| [`legal/`](legal/README.md)                                        | Link to the data processing agreement (German)                                      |
 
 ---
 

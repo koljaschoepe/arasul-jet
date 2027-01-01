@@ -252,7 +252,11 @@ curl -sf http://<jetson-ip>/api/system/heartbeat | jq .status
 ## Sicherheitshinweise
 
 - Fernzugriff nur mit ausdruecklicher Genehmigung des Kunden
-- Alle Sitzungen werden im Audit-Log protokolliert
+- **Arasul zeichnet Fernsitzungen nicht auf.** Im Protokoll der Plattform stehen
+  Anmeldungen an der Oberflaeche und Aenderungen ueber sie. Was jemand per SSH
+  tut, steht dort nicht; dass er sich angemeldet hat, steht im Systemprotokoll
+  des Geraets (`journalctl -u ssh`, bei Tailscale SSH `journalctl -u tailscaled`).
+  Verlangt der Kunde einen Nachweis, fuehrt der Wartende ihn selbst
 - Tunnel nach Wartung beenden / deaktivieren
 - Keine Kundendaten herunterladen oder speichern
 - SSH-Keys nach Wartung rotieren wenn noetig
