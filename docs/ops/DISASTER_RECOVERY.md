@@ -210,6 +210,38 @@ auf dem Datenträger fort, und jeder ältere Stand bleibt zurückholbar. Wird
 Repo; das alte bleibt unangetastet und öffnet sich weiter mit dem alten Code
 (beim Zurückholen eingeben: Oberfläche oder `ARASUL_WIEDERHERSTELLUNGSCODE`).
 
+### 1.3b Gemieteter Server weg, Sicherung am Ziel außer Haus (J76)
+
+Gebraucht werden **Ziel, Zugang und Wiederherstellungscode** des alten Servers,
+sonst nichts.
+
+1. Neuen Server mieten, Arasul installieren
+   ([`AUSLIEFERUNG.md`](AUSLIEFERUNG.md)), anmelden.
+2. **Verwaltung → Daten → Sicherung → Ziel außer Haus:** dasselbe Ziel mit
+   demselben Ordner eintragen, den Fingerabdruck bestätigen.
+3. **Zurückholen → Das ganze Gerät**, Woher: „Ziel außer Haus“, den Code des
+   alten Servers eingeben, Stand wählen, bestätigen.
+4. Neu anmelden, mit Passwort und zweitem Faktor **des alten Servers**. Zugänge,
+   die mit dem Geheimnis des alten Servers verschlüsselt waren (zweiter Faktor,
+   KI-Anbieter), schlüsselt das Gerät dabei um.
+5. Den Code des neuen Servers wegschließen: seine Stände liegen neben den alten,
+   in einem eigenen Ordner und mit eigenem Schlüssel.
+
+Eine eigene Domain und ihr Zertifikat gehören zur Konfiguration und kommen nicht
+von selbst zurück: am neuen Server neu einrichten.
+
+Wer schon bei der Installation `--wiederherstellungscode` nennt, führt die alte
+Reihe fort. Dann braucht Schritt 3 keinen Code, und übertragen wird erst wieder,
+wenn zurückgeholt ist.
+
+Ohne Oberfläche, am Server (die Apps baut danach erst der Weg über die
+Oberfläche neu):
+
+```bash
+docker exec -e ARASUL_WIEDERHERSTELLUNGSCODE backup-service \
+  /usr/local/bin/wiederherstellen.sh --quelle ziel
+```
+
 ### 1.4 GPU-Hang / CUDA-Fehler
 
 **Symptom**: LLM-Service antwortet nicht, nvidia-smi hängt.

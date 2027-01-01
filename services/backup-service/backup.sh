@@ -496,10 +496,9 @@ fi
 # Deshalb ein Ziel AUSSERHALB -- eine SSD, ein USB-Stick oder eine SMB-Freigabe
 # im Kundennetz, eingehaengt vom Betriebssystem und hier nur als Ordner sichtbar.
 #
-# KEIN CLOUD-ZIEL. Nicht aus Bequemlichkeit weggelassen: das Geraet steht beim
-# Kunden, die Daten bleiben dort, und ein Ziel, das eine Zugangskennung zu
-# einem fremden Rechenzentrum braucht, waere genau der Bruch, den die
-# Datenschutzzusage dieses Produkts nicht macht.
+# EIN ZIEL IM NETZ (SFTP oder S3) gibt es seit J76 daneben, fuer den gemieteten
+# Server, an dem nichts steckt: nur, wenn die Firma selbst eines eintraegt, und
+# nur Verschluesseltes. Das macht `ausser-haus.sh`, angestossen ganz am Ende.
 #
 # EINGEHAENGT WIRD NICHT HIER. Ob der Datentraeger steckt, entscheidet das
 # Betriebssystem des Geraets. Dieser Dienst schaut nach, ob unter dem Ziel
@@ -864,4 +863,11 @@ if [ "$BACKUP_OK" = true ]; then
     echo "[$TIMESTAMP] Backup completed successfully (total: ${TOTAL_SIZE})"
 else
     echo "[$TIMESTAMP] Backup completed with errors (total: ${TOTAL_SIZE})"
+fi
+
+# Ist ein Ziel ausser Haus eingetragen (J76), geht der neue Stand dorthin: in
+# einem eigenen Lauf, auf den hier niemand wartet. Ohne Ziel passiert nichts.
+# Der Stand vor einem Zurueckholen gehoert zu diesem Geraet und loest nichts aus.
+if [ "$STAND_STATUS" = ok ] && [ "${ARASUL_STAND_ANLASS:-}" != vorher ]; then
+    "${AUSSER_HAUS_SKRIPT:-/usr/local/bin/ausser-haus.sh}" anstossen || true
 fi

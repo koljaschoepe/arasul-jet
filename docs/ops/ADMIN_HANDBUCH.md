@@ -376,7 +376,32 @@ dort jede Nacht (und bei „Jetzt sichern“) die Sicherung ab, **ausschließlic
 verschlüsselt**: wer den Stick findet, kann nichts lesen. Unter **Verwaltung
 → Daten → Sicherung** stehen Name und freier Platz des Datenträgers. Das
 Gerät formatiert nie etwas; ein neuer Datenträger sollte ext4 oder exFAT
-haben. Kein Cloud-Ziel: die Daten bleiben im Haus.
+haben.
+
+**Ein Ziel außer Haus**, wenn kein Datenträger steckt, etwa an einem gemieteten
+Server. Unter **Verwaltung → Daten → Sicherung → Ziel außer Haus** tragen Sie
+einen eigenen Speicher über SFTP oder S3 ein, am besten bei einem anderen
+Anbieter als dem des Servers:
+
+1. **Zugang eintragen und prüfen.** Bei SFTP zeigt das Gerät zuerst den
+   Fingerabdruck des Servers. Vergleichen Sie ihn mit dem, den der Anbieter
+   nennt. Es ändert am Ziel nichts, was nicht von Arasul stammt.
+2. **Den Schlüssel wegschließen.** Das Gerät zeigt den Wiederherstellungscode.
+   **Ohne ihn kommt vom Ziel nichts zurück, auch nicht mit dem Zugang.** Er
+   gehört in den Safe, nicht auf den Server und nicht zum Ziel.
+3. **Fertig.** Nach jeder Sicherung geht der neue Stand verschlüsselt dorthin.
+
+Die Seite nennt die letzte Übertragung. Fällt das Ziel aus, steht dort der Grund,
+und Sie bekommen eine Mitteilung; die Sicherung auf dem Gerät läuft weiter. Ist
+das Ziel voll, löscht das Gerät dort nichts außer der Reihe: schaffen Sie Platz.
+Ohne Ziel bleibt alles auf dem Gerät und dem Datenträger.
+
+**Der Server ist weg?** Auf einem neuen Server Arasul installieren, dasselbe Ziel
+mit demselben Zugang eintragen, dann **Zurückholen → Das ganze Gerät**, Woher:
+„Ziel außer Haus“, und den Code des alten Servers eingeben. Danach gelten wieder
+die Konten, Passwörter und der zweite Faktor von dort. Der neue Server hat einen
+eigenen Code: schließen Sie auch ihn weg, mit ihm sind die neuen Stände
+verschlüsselt.
 
 **Der Wiederherstellungscode.** Bei der Einrichtung zeigt das Gerät einmal
 einen Code (`ABCD-EFGH-…`, acht Gruppen zu vier Zeichen). Er ist der Schlüssel

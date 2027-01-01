@@ -28,7 +28,12 @@ RUN apk add --no-cache \
     # sicherung-zurueckholen, M5): Inhalt vergleichen, an Ort und Stelle
     # schreiben, Ueberzaehliges entfernen, die Verwaltung des Dateidienstes
     # auslassen -- `rsync` kann das in einem Aufruf (wiederherstellen.sh).
-    rsync
+    rsync \
+    # Ein Ziel ueber SFTP (ausser-haus.sh, J76): restic spricht S3 selbst, fuer
+    # SFTP ruft es `ssh`; `ssh-keyscan` und `ssh-keygen` zeigen den
+    # Hostschluessel, den der Mensch bestaetigt.
+    openssh-client-default \
+    openssh-keygen
 
 # Backup volume mount inside the container — keep in sync with the volume
 # mount target in compose/compose.monitoring.yaml. The drill scripts default
@@ -51,6 +56,10 @@ RUN chmod +x /usr/local/bin/restore-drill.sh
 # Docker-Secret, `psql`, `openssl`.
 COPY wiederherstellen.sh /usr/local/bin/wiederherstellen.sh
 RUN chmod +x /usr/local/bin/wiederherstellen.sh
+
+# Die Kopie an einem Ziel ueber SFTP oder S3 (J76).
+COPY ausser-haus.sh /usr/local/bin/ausser-haus.sh
+RUN chmod +x /usr/local/bin/ausser-haus.sh
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh

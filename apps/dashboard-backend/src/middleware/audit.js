@@ -54,6 +54,9 @@ const SENSITIVE_FIELDS = [
   'schluessel',
   // Codes des zweiten Faktors (J75).
   'einmalcode',
+  // Zugang zum Ziel der Sicherung (S3, J76).
+  'geheimnis',
+  'zugangs_id',
 ];
 
 /**

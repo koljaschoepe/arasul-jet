@@ -8,6 +8,121 @@
  * „braucht nichts" auseinanderzuhalten sind.
  */
 export const WOERTER_SHELL: Record<string, string> = {
+  // Das Ziel außer Haus (J76)
+  'Ziel außer Haus einrichten': 'Set up offsite target',
+  Eintragen: 'Save',
+  Art: 'Type',
+  SFTP: 'SFTP',
+  S3: 'S3',
+  Server: 'Server',
+  'ablage.example.de': 'ablage.example.de',
+  Port: 'Port',
+  Benutzer: 'User',
+  'Anmeldung am Ziel': 'Sign-in at the target',
+  'Mit Passwort': 'With password',
+  'Mit SSH-Schlüssel': 'With SSH key',
+  'Passwort am Ziel': 'Password at the target',
+  'Privater SSH-Schlüssel': 'Private SSH key',
+  'Ein eigener Schlüssel nur für diese Sicherung, ohne Passphrase.':
+    'A separate key for this backup only, without a passphrase.',
+  'Adresse des Dienstes': 'Service address',
+  'https://s3.example.de': 'https://s3.example.de',
+  Bucket: 'Bucket',
+  'Region (wenn der Anbieter eine nennt)': 'Region (if the provider names one)',
+  'Zugangs-ID': 'Access key ID',
+  'Geheimer Schlüssel': 'Secret key',
+  'Ordner am Ziel (freiwillig)': 'Folder at the target (optional)',
+  'Arasul legt darin einen eigenen Ordner an und löscht nur, was es selbst dort abgelegt hat.':
+    'Arasul creates its own folder there and deletes only what it stored there itself.',
+  'Verbindet und legt zur Probe etwas an. Das dauert bis zu einer Minute.':
+    'Connecting and writing a test entry. This takes up to a minute.',
+  'Ist das der richtige Server?': 'Is this the right server?',
+  'Fingerabdruck stimmt': 'Fingerprint matches',
+  'Die Verbindung steht, das Ziel nimmt Daten an.':
+    'The connection works, the target accepts data.',
+  'Dort liegen schon Sicherungen mit dem Schlüssel dieses Geräts.':
+    "Backups made with this device's key are already stored there.",
+  'Ohne diesen Code kommt aus der Kopie am Ziel nichts zurück. Niemand kann ihn nachträglich herstellen, auch Arasul nicht.':
+    'Without this code, nothing can be restored from the copy at the target. Nobody can recreate it later, not even Arasul.',
+  'Wiederherstellungscode anzeigen': 'Show recovery code',
+  'Wiederherstellungscode wegschließen': 'Lock away the recovery code',
+  'Drucken Sie ihn aus oder legen Sie ihn in den Passwortmanager der Firma, nicht auf diesen Server und nicht ans Ziel. Nach „Fertig“ zeigt ihn diese Seite nicht noch einmal.':
+    "Print it or store it in the company's password manager, not on this server and not at the target. After “Done”, this page does not show it again.",
+  'Der Code liegt jetzt sicher außerhalb dieses Servers.':
+    'The code is now stored safely outside this server.',
+  'noch keine': 'none yet',
+  'Ziel außer Haus': 'Offsite target',
+  'Für einen Server ohne Datenträger: Nach jeder Sicherung geht der neue Stand verschlüsselt an einen Speicher der Firma, über SFTP oder S3.':
+    'For a server without a drive: after each backup, the new backup is sent encrypted to storage of the company, over SFTP or S3.',
+  'Überträgt …': 'Transferring …',
+  'Jetzt übertragen': 'Transfer now',
+  'Ziel einrichten': 'Set up target',
+  'Kein Ziel eingerichtet. Die Sicherung bleibt auf diesem Gerät und auf dem Datenträger.':
+    'No target set up. The backup stays on this device and on the drive.',
+  'Schließen Sie den Wiederherstellungscode weg': 'Lock away the recovery code',
+  'Code anzeigen': 'Show code',
+  'Am Ziel liegen Sicherungen, die dieses Gerät nicht kennt':
+    'The target holds backups this device does not know',
+  'Soll dieses Gerät ein früheres ersetzen, holen Sie dessen Stand unten zurück. Bis dahin wird nichts übertragen.':
+    "If this device is to replace an earlier one, restore that device's backup below. Nothing is transferred until then.",
+  'Ohne Zurückholen weiter sichern': 'Continue backing up without restoring',
+  'Die letzte Übertragung ist fehlgeschlagen': 'The last transfer failed',
+  'Die Sicherung auf diesem Gerät läuft weiter.': 'The backup on this device keeps running.',
+  'Seit über 48 Stunden ist keine Sicherung mehr am Ziel angekommen.':
+    'No backup has reached the target for more than 48 hours.',
+  Ziel: 'Target',
+  'Letzte Übertragung': 'Last transfer',
+  'Gerade läuft eine Übertragung.': 'A transfer is running right now.',
+  'Der letzte Versuch ist gescheitert.': 'The last attempt failed.',
+  'Angekommen und verschlüsselt.': 'Arrived and encrypted.',
+  'Die erste kann je nach Leitung Stunden dauern.':
+    'The first one can take hours, depending on the connection.',
+  'Stände am Ziel': 'Backups at the target',
+  'Ältere ließen sich zuletzt nicht entfernen.': 'Older ones could not be removed last time.',
+  'Aufbewahrt werden 7 Tage, 12 Wochen und 60 Monate.': 'Kept for 7 days, 12 weeks and 60 months.',
+  'Ziel ändern': 'Change target',
+  'Ziel entfernen': 'Remove target',
+  'Ab jetzt wird nichts mehr übertragen. Was am Ziel liegt, bleibt dort; den Zugang vergisst dieses Gerät.':
+    'Nothing is transferred from now on. What is stored at the target stays there; this device forgets the credentials.',
+  'Stände am Ziel lesen': 'Read backups at the target',
+  'Mit diesem Schlüssel liegt am Ziel noch kein Stand. Für die Sicherung eines früheren Servers geben Sie dessen Wiederherstellungscode ein.':
+    'There is no backup at the target for this key yet. For the backup of an earlier server, enter its recovery code.',
+  'Es ist kein Ziel außer Haus eingerichtet.': 'No offsite target is set up.',
+  'Es läuft schon eine Übertragung.': 'A transfer is already running.',
+  'Die Angaben zum Ziel sind nicht vollständig oder enthalten unerlaubte Zeichen.':
+    'The target details are incomplete or contain characters that are not allowed.',
+  'Der Server hat sich gemeldet. Vergleichen Sie seinen Fingerabdruck mit dem, den der Anbieter nennt, und bestätigen Sie ihn.':
+    'The server responded. Compare its fingerprint with the one your provider states, then confirm it.',
+  'Der Server meldet sich mit einem anderen Hostschlüssel als beim Einrichten. Es wurde nichts übertragen. Fragen Sie beim Anbieter nach, ob der Schlüssel gewechselt hat, und prüfen Sie das Ziel dann neu.':
+    'The server responds with a different host key than during setup. Nothing was transferred. Ask your provider whether the key has changed, then check the target again.',
+  'Das Ziel hat den Zugang abgelehnt. Prüfen Sie Benutzer und Passwort oder Schlüssel.':
+    'The target rejected the credentials. Check the user and the password or key.',
+  'Das Ziel antwortet nicht. Prüfen Sie Adresse und Port und ob der Server dort läuft.':
+    'The target does not respond. Check the address and port and whether the server there is running.',
+  'Im angegebenen Ordner lässt sich nichts anlegen. Prüfen Sie den Pfad und die Rechte.':
+    'Nothing can be created in the given folder. Check the path and the permissions.',
+  'Am Ziel ist kein Platz mehr. Ältere Stände bleiben dort liegen, neue kommen nicht an. Vergrößern Sie den Speicher oder räumen Sie dort auf.':
+    'The target has no space left. Older backups stay there, new ones do not arrive. Enlarge the storage or free up space there.',
+  'Das Ziel hat das Schreiben abgelehnt. Meist ist es voll; ältere Stände bleiben dort liegen.':
+    'The target refused to write. It is usually full; older backups stay there.',
+  'Die Übertragung wurde nicht rechtzeitig fertig. In der nächsten Nacht geht es dort weiter, wo sie stehen blieb.':
+    'The transfer did not finish in time. It continues the next night where it stopped.',
+  'Im Ordner am Ziel liegt etwas, das sich mit dem Schlüssel dieses Geräts nicht öffnen lässt. Nehmen Sie einen anderen Ordner.':
+    "The folder at the target holds something that cannot be opened with this device's key. Use a different folder.",
+  'Mit diesem Wiederherstellungscode liegt am Ziel keine Sicherung. Prüfen Sie Code und Ordner.':
+    'There is no backup at the target for this recovery code. Check the code and the folder.',
+  'Diesem Gerät fehlt der Sicherungsschlüssel. Ohne ihn geht nichts hinaus.':
+    'This device has no backup key. Nothing is sent without it.',
+  'Der gespeicherte Zugang lässt sich nicht mehr lesen. Tragen Sie das Ziel neu ein.':
+    'The stored credentials can no longer be read. Enter the target again.',
+  'Auf diesem Gerät gibt es noch keinen Stand zum Übertragen.':
+    'This device has no backup to transfer yet.',
+  'Die letzte Übertragung brach ab, bevor sie fertig war.':
+    'The last transfer stopped before it finished.',
+  'Der Code ist schon als verwahrt bestätigt und wird hier nicht noch einmal gezeigt. Am Server selbst zeigt ihn das Skript „wiederherstellungscode.sh“.':
+    'The code is already confirmed as stored and is not shown here again. On the server itself, the script “wiederherstellungscode.sh” shows it.',
+  'Das Ziel hat unerwartet geantwortet. Einzelheiten stehen im Protokoll des Sicherungsdienstes.':
+    'The target gave an unexpected response. Details are in the backup service log.',
   '" abgelehnt. Der Lauf ist beendet.': '" rejected. The run has ended.',
   '" freigegeben': '" approved',
   '" ist': '" is',

@@ -549,6 +549,10 @@ if (alsServerGestartet) {
     // EINMAL je Pruefung benachrichtigen -- siehe `schluesselWaechter.js`.
     globalIntervals.push(require('./services/betrieb/schluesselWaechter').starten());
 
+    // Der Zielwaechter (J76): eine Uebertragung ausser Haus, die ausfaellt oder
+    // ausbleibt, sagt er dem Admin einmal je Stoerung. Ohne Ziel tut er nichts.
+    globalIntervals.push(require('./services/betrieb/zielWaechter').starten());
+
     // Der Zeitplaner (M5, 04.10.2026): Flows mit `ausloeser: zeitplan` im
     // Livestand laufen zur festgelegten Zeit. Nach dem Aufraeumen der
     // verwaisten Laeufe oben, damit ein Lauf, den er jetzt startet, nicht

@@ -76,12 +76,24 @@
 #                      (/arasul/extern/arasul-sicherung/staende-<abdruck>/,
 #                      vor M5 der neueste Tagesordner), nicht aus /backups. So kommt ein Kunde an seine Sachen, dessen
 #                      Geraet leer ist: der Stick ist alles, was er hat.
+#   --quelle ziel      die Sicherung stammt VOM ZIEL AUSSER HAUS (SFTP oder
+#                      S3, J76, ausser-haus.sh). Das Ziel muss an diesem
+#                      Geraet eingetragen sein; ein leerer Server braucht also
+#                      Ziel, Zugang und den Wiederherstellungscode.
 #   ARASUL_WIEDERHERSTELLUNGSCODE (Umgebungsvariable, nie in der Befehlszeile)
 #                      der Wiederherstellungscode der Installation, mit der die
 #                      Sicherung gemacht wurde. Noetig, wenn der Schluessel
 #                      dieses Geraets ein anderer ist (Neuinstallation). Er
 #                      wird nur fuer diesen Lauf in eine Datei mit 0600
 #                      geschrieben und danach geloescht.
+#
+# Und fuer das Backend, nach dem Zurueckholen des ganzen Geraets:
+#
+#   --jwt-geheimnis    gibt das `jwt_secret` aus dem Stand aus und fasst nichts
+#                      an. Damit sind einige Werte in der Datenbank
+#                      verschluesselt (zweiter Faktor, Zugaenge); auf einem
+#                      neuen Server schluesselt das Backend sie um. Die
+#                      Ausgabe gehoert in kein Protokoll.
 #
 # Rueckgabe 0, wenn alles zurueckgekommen ist, sonst 1. Der Bericht steht in
 # `/backups/wiederherstellung_bericht.json`.
@@ -106,6 +118,7 @@ APP_PAKET=""
 BEREICH=""
 QUELLE=lokal
 STAND=""
+JWT_GEHEIMNIS=false
 EXTERN_ORDNER="${BACKUP_EXTERN_ZIEL:-/arasul/extern}"
 
 while [ $# -gt 0 ]; do
@@ -118,7 +131,8 @@ while [ $# -gt 0 ]; do
         --firmenordner-bereich) BEREICH="$2"; shift 2 ;;
         --quelle) QUELLE="$2"; shift 2 ;;
         --stand) STAND="$2"; shift 2 ;;
-        -h|--help) sed -n '1,95p' "$0"; exit 0 ;;
+        --jwt-geheimnis) JWT_GEHEIMNIS=true; shift ;;
+        -h|--help) sed -n '1,99p' "$0"; exit 0 ;;
         *) echo "Unbekanntes Argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -142,6 +156,8 @@ FIRMENORDNER_STATUS=uebersprungen
 VOR_ABZUG=""
 
 schreibe_bericht() {
+    # Wer nur liest, ueberschreibt nicht, was das Zurueckholen berichtet hat.
+    [ "$JWT_GEHEIMNIS" = true ] && return 0
     local status="$1" grund="$2" dauer="${3:-0}"
     cat > "$BERICHT" <<EOF
 {
@@ -191,6 +207,10 @@ mkdir -p "$BACKUP_DIR"
 # Die Staende (M5): dieselbe Bibliothek wie backup.sh.
 # shellcheck source=staende.sh
 source "${STAENDE_SKRIPT:-/usr/local/bin/staende.sh}"
+if [ "$QUELLE" = ziel ]; then
+    # shellcheck source=ausser-haus.sh
+    source "${AUSSER_HAUS_SKRIPT:-/usr/local/bin/ausser-haus.sh}"
+fi
 
 # --- Welcher Schluessel, welche Sicherung? (J37) ------------------------------
 # Zwei Fragen, und die zweite haengt an der ersten.
@@ -221,12 +241,14 @@ TEMP_SCHLUESSEL=""
 aufraeumen() {
     [ -n "$STAGE" ] && rm -rf "$STAGE"
     [ -n "$TEMP_SCHLUESSEL" ] && rm -f "$TEMP_SCHLUESSEL"
+    [ "$QUELLE" = ziel ] && ziel_schliesse
+    return 0
 }
 trap aufraeumen EXIT
 
 case "$QUELLE" in
-    lokal|extern) : ;;
-    *) echo "Unbekannte Quelle: $QUELLE (lokal oder extern)" >&2; exit 2 ;;
+    lokal|extern|ziel) : ;;
+    *) echo "Unbekannte Quelle: $QUELLE (lokal, extern oder ziel)" >&2; exit 2 ;;
 esac
 
 ist_datentraeger() {
@@ -239,6 +261,7 @@ ist_datentraeger() {
 
 # Die neuesten Datenbank-Sicherungen der Quelle, neueste zuerst.
 dumps_der_quelle() {
+    [ "$QUELLE" = ziel ] && return 0   # dort gibt es nur Staende
     if [ "$QUELLE" = extern ]; then
         find "${EXTERN_ORDNER}/arasul-sicherung" -mindepth 2 -maxdepth 2 -name 'arasul_db_*.sql.gz' 2>/dev/null \
             | awk -F/ '{print $(NF-1) "/" $NF "\t" $0}' | sort -r | cut -f2 | head -n 10
@@ -259,6 +282,13 @@ oeffnet() { # schluesseldatei, sicherung
 # Wo die Staende dieser Quelle liegen.
 if [ "$QUELLE" = extern ]; then
     STAND_WURZEL="${EXTERN_ORDNER}/arasul-sicherung"
+elif [ "$QUELLE" = ziel ]; then
+    if ! { ziel_lade && ziel_gueltig && ziel_oeffne; }; then
+        protokoll "FEHLER: es ist kein Ziel ausser Haus eingetragen"
+        [ -z "$APP_DATENBANK$APP_PAKET$BEREICH" ] && schreibe_bericht fehler "kein_ziel"
+        exit 1
+    fi
+    STAND_WURZEL="$ZIEL_WURZEL"
 else
     STAND_WURZEL="$BACKUP_DIR"
 fi
@@ -421,7 +451,7 @@ stelle_stand_bereit() { # repo stand
     rm -rf "${STAGE:?}/roh${STAND_DB_QUELLE}"
     QUELLE_DIR="$STAGE"
     STAND_GEWAEHLT="$id"
-    protokoll "Quelle: Stand ${kurz} vom ${zeit%%.*} ($([ "$QUELLE" = extern ] && echo Datentraeger || echo dieses Geraet))"
+    protokoll "Quelle: Stand ${kurz} vom ${zeit%%.*} ($(case "$QUELLE" in extern) echo Datentraeger ;; ziel) echo Ziel ausser Haus ;; *) echo dieses Geraet ;; esac))"
     return 0
 }
 
@@ -442,14 +472,30 @@ NIMM_STAND=false
 if [ -z "$DATEI" ]; then
     if [ -n "$STAND_REPO_PFAD" ] && stand_oeffnet "$STAND_REPO_PFAD" "$BACKUP_ENCRYPT_KEY_FILE"; then
         NIMM_STAND=true
+    elif [ "$QUELLE" = ziel ]; then
+        protokoll "FEHLER: am Ziel liegt kein Stand zu diesem Schluessel, oder es antwortet nicht"
+        [ -z "$APP_DATENBANK$APP_PAKET$BEREICH" ] && schreibe_bericht fehler "ziel_ohne_stand"
+        exit 1
     elif [ -n "$STAND" ] || [ -n "$(stand_repos "$STAND_WURZEL")" ]; then
         protokoll "FEHLER: der Schluessel dieses Geraets oeffnet die Staende nicht. Mit dem Wiederherstellungscode der frueheren Installation geht es."
         [ -z "$APP_DATENBANK$APP_PAKET$BEREICH" ] && schreibe_bericht fehler "schluessel_passt_nicht"
         exit 1
     fi
+elif [ "$QUELLE" = ziel ]; then
+    protokoll "FEHLER: am Ziel gibt es nur Staende, keine einzelnen Dateien"
+    exit 2
 elif [ -n "$STAND" ]; then
     protokoll "FEHLER: --stand und --datei schliessen sich aus"
     exit 2
+fi
+
+if [ "$JWT_GEHEIMNIS" = true ]; then
+    [ "$NIMM_STAND" = true ] || exit 1
+    geheimnis=$(stand_restic "$STAND_REPO_PFAD" "$BACKUP_ENCRYPT_KEY_FILE" --no-lock dump "${STAND:-latest}" \
+        "${CONFIG_BACKUP_DIR:-/arasul/konfiguration}/config/secrets/jwt_secret" 2>/dev/null) && [ -n "$geheimnis" ] || exit 1
+    # Kodiert und mit Vorsatz: `protokoll` schreibt auch auf die Standardausgabe.
+    printf 'ERGEBNIS jwt=%s\n' "$(printf '%s' "$geheimnis" | base64 | tr -d '\n')"
+    exit 0
 fi
 
 if [ "$NIMM_STAND" = true ]; then

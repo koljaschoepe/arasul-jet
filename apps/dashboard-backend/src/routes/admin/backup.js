@@ -26,6 +26,9 @@
  *   POST /api/backup/wiederherstellung/bereich/:kennung
  *                                        Nur die Dateien EINES Bereichs des
  *                                        Firmenordners (M5).
+ *   /api/backup/ziel/...                 Das Ziel ausser Haus (J76): pruefen,
+ *                                        eintragen, uebertragen, Staende,
+ *                                        der Schluessel zum Wegschliessen.
  *   POST /api/backup/test                Der Wiederherstellungstest, ohne den
  *                                        Betrieb anzufassen.
  *
@@ -48,6 +51,7 @@ const { validateBody, validateParams, validateQuery } = require('../../middlewar
 const { logSecurityEvent } = require('../../utils/auditLog');
 const logger = require('../../utils/logger');
 const sicherungsdienst = require('../../services/betrieb/sicherungsdienst');
+const ausserHaus = require('../../services/betrieb/ausserHaus');
 const { bestaetigeMitProtokoll } = require('../../services/auth/passwortBestaetigung');
 const {
   WiederherstellungBody,
@@ -56,6 +60,11 @@ const {
   BereichWiederherstellungParams,
   BereichWiederherstellungBody,
   StaendeQuery,
+  ZielPruefenBody,
+  ZielSetzenBody,
+  ZielUebertragenBody,
+  ZielStaendeBody,
+  NurPasswortBody,
 } = require('../../schemas/admin-backup');
 const { ValidationError } = require('../../utils/errors');
 
@@ -162,6 +171,8 @@ router.get(
       data: staende,
       anzahl: staende.length,
       quelle: req.query.quelle,
+      // Zuletzt mit dem Code eines anderen Servers gelesen: ohne ihn nuetzen sie nichts.
+      ...(req.query.quelle === 'ziel' ? { mit_code: ausserHaus.mitFruehererSicherung() } : {}),
       timestamp: new Date().toISOString(),
     });
   })
@@ -395,6 +406,157 @@ router.post(
       data: { erfolg: ergebnis.erfolg, bericht: ergebnis.bericht, ausgabe: ergebnis.ausgabe },
       timestamp: new Date().toISOString(),
     });
+  })
+);
+
+/**
+ * DAS ZIEL AUSSER HAUS (J76): SFTP oder S3, eingetragen von der Firma selbst.
+ *
+ * Eintragen, entfernen und den Schluessel zeigen verlangen das Passwort. Was
+ * die Firma an Zugangsdaten schickt, geht an den Sicherungsdienst und kommt auf
+ * keinem Weg zurueck: `GET /status` nennt Adresse, Ordner und Benutzer.
+ */
+const zielDrossel = createUserRateLimiter(30, 15 * 60 * 1000, 'sicherungsziel');
+
+function zielEreignis(req, action, details = {}) {
+  logSecurityEvent({
+    userId: req.user.id,
+    action,
+    details,
+    ipAddress: req.ip,
+    requestId: req.headers['x-request-id'],
+  });
+}
+
+/**
+ * POST /api/backup/ziel/pruefen
+ *
+ * Verbinden, anmelden, schreiben -- und nichts behalten. Antwortet auch bei
+ * einem Ziel, das nicht geht, mit 200: `erfolg: false`, `art` und `text` sind
+ * das Ergebnis der Pruefung. Bei SFTP ohne `fingerabdruck` meldet sich niemand
+ * an; die Antwort nennt ihn zum Bestaetigen.
+ */
+router.post(
+  '/ziel/pruefen',
+  requireAuth,
+  requireRole('admin'),
+  zielDrossel,
+  validateBody(ZielPruefenBody),
+  asyncHandler(async (req, res) => {
+    res.json({
+      data: await ausserHaus.pruefe(req.body.ziel),
+      timestamp: new Date().toISOString(),
+    });
+  })
+);
+
+/** PUT /api/backup/ziel: noch einmal pruefen, behalten und gleich uebertragen. */
+router.put(
+  '/ziel',
+  requireAuth,
+  requireRole('admin'),
+  zielDrossel,
+  validateBody(ZielSetzenBody),
+  asyncHandler(async (req, res) => {
+    await passwortBestaetigt(req, 'sicherungsziel_gesetzt');
+    const ergebnis = await ausserHaus.setze(req.body.ziel);
+    zielEreignis(req, 'sicherungsziel_gesetzt', { art: req.body.ziel.art });
+    res.json({ data: ergebnis, timestamp: new Date().toISOString() });
+  })
+);
+
+/** POST /api/backup/ziel/entfernen: am Geraet vergessen, am Ziel bleibt alles. */
+router.post(
+  '/ziel/entfernen',
+  requireAuth,
+  requireRole('admin'),
+  zielDrossel,
+  validateBody(NurPasswortBody),
+  asyncHandler(async (req, res) => {
+    await passwortBestaetigt(req, 'sicherungsziel_entfernt');
+    await ausserHaus.entferne();
+    zielEreignis(req, 'sicherungsziel_entfernt');
+    res.json({ data: { erfolg: true }, timestamp: new Date().toISOString() });
+  })
+);
+
+/**
+ * POST /api/backup/ziel/uebertragen
+ *
+ * Den neuesten Stand jetzt uebertragen, im Hintergrund (202; wie es ausging,
+ * steht im Status). Mit `fortsetzen: true` auch dann, wenn am Ziel Staende
+ * liegen, die dieses Geraet nicht kennt („hier weiter sichern“).
+ */
+router.post(
+  '/ziel/uebertragen',
+  requireAuth,
+  requireRole('admin'),
+  zielDrossel,
+  validateBody(ZielUebertragenBody),
+  asyncHandler(async (req, res) => {
+    await ausserHaus.uebertrage({ fortsetzen: req.body.fortsetzen });
+    zielEreignis(req, 'sicherung_uebertragen', { fortsetzen: req.body.fortsetzen });
+    res.status(202).json({ data: { angestossen: true }, timestamp: new Date().toISOString() });
+  })
+);
+
+/**
+ * POST /api/backup/ziel/staende
+ *
+ * Die Staende am Ziel, frisch gelesen. Mit dem Wiederherstellungscode die
+ * einer frueheren Installation -- der Weg auf einen leeren Server. POST, weil
+ * der Code in keine Adresse gehoert.
+ */
+router.post(
+  '/ziel/staende',
+  requireAuth,
+  requireRole('admin'),
+  zurueckholenDrossel,
+  validateBody(ZielStaendeBody),
+  asyncHandler(async (req, res) => {
+    await ausserHaus.leseStaendeAmZiel(req.body.wiederherstellungscode);
+    const staende = await sicherungsdienst.staendeZumZurueckholen('ziel');
+    res.json({
+      data: staende,
+      anzahl: staende.length,
+      quelle: 'ziel',
+      timestamp: new Date().toISOString(),
+    });
+  })
+);
+
+/**
+ * POST /api/backup/ziel/schluessel
+ *
+ * Der Wiederherstellungscode dieses Geraets, zum Wegschliessen. Die
+ * Oberflaeche zeigt ihn, bis jemand bestaetigt, dass er verwahrt ist; danach
+ * 409 (am Geraet selbst gibt ihn `scripts/util/wiederherstellungscode.sh`).
+ */
+router.post(
+  '/ziel/schluessel',
+  requireAuth,
+  requireRole('admin'),
+  zurueckholenDrossel,
+  validateBody(NurPasswortBody),
+  asyncHandler(async (req, res) => {
+    await passwortBestaetigt(req, 'wiederherstellungscode_gezeigt');
+    const code = await ausserHaus.zeigeSchluessel();
+    zielEreignis(req, 'wiederherstellungscode_gezeigt');
+    res.set('Cache-Control', 'no-store');
+    res.json({ data: { code }, timestamp: new Date().toISOString() });
+  })
+);
+
+/** POST /api/backup/ziel/schluessel/bestaetigt: er liegt jetzt bei der Firma. */
+router.post(
+  '/ziel/schluessel/bestaetigt',
+  requireAuth,
+  requireRole('admin'),
+  zielDrossel,
+  asyncHandler(async (req, res) => {
+    await ausserHaus.bestaetigeSchluessel();
+    zielEreignis(req, 'wiederherstellungscode_verwahrt');
+    res.json({ data: { erfolg: true }, timestamp: new Date().toISOString() });
   })
 );
 

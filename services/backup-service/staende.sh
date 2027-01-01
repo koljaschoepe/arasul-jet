@@ -131,15 +131,36 @@ stand_repos() { # wurzel
     find "$1" -mindepth 1 -maxdepth 1 -type d -name 'staende-*' 2>/dev/null | sort
 }
 
+# Ein Repo an einem Ziel ueber SFTP oder S3 (ausser-haus.sh, J76): kein Ordner,
+# also auch kein `df`, kein `find` und keine Datei `config` zum Nachsehen.
+# Die Verbindung steht in STAND_FERN_ARGS, und weil ein Netz haengen kann, darf
+# ein Aufruf dorthin hoechstens STAND_FRIST_S Sekunden dauern (Rueckgabe 124).
+STAND_FERN_ARGS=()
+STAND_FRIST_S=""
+stand_ist_fern() { # repo
+    case "$1" in sftp:*|s3:*) return 0 ;; *) return 1 ;; esac
+}
+
 stand_restic() { # repo schluesseldatei argumente...
     local repo="$1" schluessel="$2"
     shift 2
+    if stand_ist_fern "$repo"; then
+        local rc=0 beginn=$SECONDS frist=()
+        # INT statt TERM: damit nimmt restic seine Sperre am Ziel noch weg.
+        [ -n "$STAND_FRIST_S" ] && frist=(timeout -s INT -k 60 "$STAND_FRIST_S")
+        RESTIC_REPOSITORY="$repo" RESTIC_PASSWORD_FILE="$schluessel" RESTIC_CACHE_DIR="$STAND_CACHE" \
+            RESTIC_PROGRESS_FPS=0 GOGC=20 "${STAND_LEISE[@]}" ${frist[@]+"${frist[@]}"} \
+            restic ${STAND_FERN_ARGS[@]+"${STAND_FERN_ARGS[@]}"} "$@" || rc=$?
+        # Was `timeout` zurueckgibt, haengt davon ab, wer es gebaut hat.
+        [ "$rc" != 0 ] && [ -n "$STAND_FRIST_S" ] && [ $((SECONDS - beginn)) -ge "$STAND_FRIST_S" ] && return 124
+        return "$rc"
+    fi
     RESTIC_REPOSITORY="$repo" RESTIC_PASSWORD_FILE="$schluessel" RESTIC_CACHE_DIR="$STAND_CACHE" \
         RESTIC_PROGRESS_FPS=0 "${STAND_LEISE[@]}" restic "$@"
 }
 
 stand_oeffnet() { # repo schluesseldatei
-    [ -f "$1/config" ] || return 1
+    stand_ist_fern "$1" || [ -f "$1/config" ] || return 1
     stand_restic "$1" "$2" cat config >/dev/null 2>&1
 }
 
@@ -172,9 +193,11 @@ stand_groesse_kb() { # repo -> KiB, 0 wenn es das Repo nicht gibt
 # Die Staende, aelteste zuerst, als JSON-Liste. `vorher` und `fuer` kommen aus
 # den Tags: ein Stand, der vor einem Zurueckholen entstand, sagt, wofuer.
 stand_liste() { # repo schluesseldatei
-    local roh
-    roh=$(stand_restic "$1" "$2" snapshots --json --tag "$STAND_TAG" 2>/dev/null) || return 1
-    jq -c 'sort_by(.time) | map({id, kurz: .short_id, zeit: .time, pfade: .paths,
+    local roh nur=()
+    # An einem Ziel, das auch andere benutzen koennen, nur, was von Arasul ist.
+    stand_ist_fern "$1" && nur=(--host "$STAND_HOST")
+    roh=$(stand_restic "$1" "$2" snapshots --json ${nur[@]+"${nur[@]}"} --tag "$STAND_TAG" 2>/dev/null) || return 1
+    jq -c 'sort_by(.time) | map({id, original: (.original // null), kurz: .short_id, zeit: .time, pfade: .paths,
              vorher: ((.tags // []) | any(. == "vorher")),
              fuer: ((.tags // []) | map(select(startswith("fuer:")) | sub("^fuer:"; "")) | .[0] // null)})' <<<"$roh"
 }
@@ -208,7 +231,8 @@ stand_liste_mit_inhalt() { # repo schluesseldatei [vorige_liste_json]
         [ -n "$inhalt" ] || inhalt=$(stand_inhalt "$1" "$2" "$id") || inhalt=''
         paare+="$(jq -cn --arg id "$id" --argjson i "${inhalt:-null}" '{key: $id, value: $i}')"$'\n'
     done < <(jq -r '.[].id' <<<"$liste")
-    jq -c --argjson m "$(printf '%s' "$paare" | jq -sc 'from_entries')" 'map(. + {inhalt: $m[.id]})' <<<"$liste"
+    # Beides ueber stdin: viele Staende sind laenger, als ein Argument sein darf.
+    printf '%s\n%s' "$liste" "$paare" | jq -sc '(.[1:] | from_entries) as $m | .[0] | map(. + {inhalt: $m[.id]})'
 }
 
 # Aufraeumen nach forget. Umgepackt wird hoechstens die Haelfte dessen, was
@@ -225,6 +249,11 @@ stand_liste_mit_inhalt() { # repo schluesseldatei [vorige_liste_json]
 # Stand passte nicht. Jede Runde macht Luft fuer die naechste.
 stand_aufraeumen() { # repo schluesseldatei [knapp]
     local frei vorher ausgabe runde extra=()
+    if stand_ist_fern "$1"; then
+        ausgabe=$(stand_restic "$1" "$2" prune 2>&1) && return 0
+        stand_log "[WARNING] Aufraeumen am Ziel gescheitert: $(tail -n 2 <<<"$ausgabe" | tr '\n' ' ')"
+        return 1
+    fi
     [ "${3:-}" = knapp ] && extra=(--max-unused 0)
     for runde in 1 2 3 4 5 6 7 8; do
         frei=$(stand_frei_kb "$1")
@@ -401,9 +430,11 @@ stand_sichern() { # repo schluesseldatei quellen...
 # `--keep-last $STAND_LETZTE` (5): siehe oben, die Staende von Hand.
 # Setzt STAND_ENTFALLEN (Zahl).
 stand_aufbewahren() { # repo schluesseldatei
-    local roh
+    local roh nur=()
     STAND_ENTFALLEN=0
-    roh=$(stand_restic "$1" "$2" forget --json --tag "$STAND_TAG" --group-by tags --keep-tag vorher --keep-last "$STAND_LETZTE" \
+    # An einem Ziel, das auch andere benutzen koennen, nur, was von hier ist.
+    stand_ist_fern "$1" && nur=(--host "$STAND_HOST")
+    roh=$(stand_restic "$1" "$2" forget --json ${nur[@]+"${nur[@]}"} --tag "$STAND_TAG" --group-by tags --keep-tag vorher --keep-last "$STAND_LETZTE" \
         --keep-daily "$STAND_TAGE" --keep-weekly "$STAND_WOCHEN" --keep-monthly "$STAND_MONATE" 2>/dev/null) || return 1
     STAND_ENTFALLEN=$(jq '[.[] | (.remove // []) | length] | add // 0' <<<"$roh" 2>/dev/null || echo 0)
     if [ "${STAND_ENTFALLEN:-0}" -gt 0 ]; then

@@ -58,6 +58,7 @@ import {
   type LaufErgebnis,
 } from './useSicherung';
 import { Feldgruppe, Formularseite, Leerzustand } from '@marken';
+import { AusserHaus } from './AusserHaus';
 import { Zurueckholen } from './Zurueckholen';
 import { namenDerStaende, standNamen, standZusatz } from './standInWorten';
 import { fehlertext } from '@/utils/fehlertext';
@@ -367,6 +368,8 @@ export function Sicherung() {
               <MeldungsZeile meldung={sicherungsMeldung} testid="sicherung-meldung" />
             )}
           </Feldgruppe>
+
+          <AusserHaus />
 
           <Feldgruppe
             titel="Stände"

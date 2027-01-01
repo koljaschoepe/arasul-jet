@@ -49,6 +49,7 @@ describe('nurLesen', () => {
     ['delete', '/api/apps/urlaub'],
     ['post', '/api/v1/external/deploy'],
     ['post', '/api/backup/wiederherstellung'],
+    ['put', '/api/backup/ziel'],
     ['delete', '/api/license'],
     ['post', '/v1/chat/completions'],
   ])('im Zustand haelt %s %s mit 403 NUR_LESEN an', async (methode, pfad) => {
@@ -64,6 +65,7 @@ describe('nurLesen', () => {
     ['post', '/api/auth/logout'],
     ['post', '/api/license/activate'],
     ['post', '/api/backup/sicherung'],
+    ['post', '/api/backup/ziel/schluessel'],
     ['post', '/api/ausweise'],
     ['put', '/api/darstellung'],
   ])('im Zustand bleibt %s %s offen', async (methode, pfad) => {

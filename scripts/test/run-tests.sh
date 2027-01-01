@@ -325,6 +325,12 @@ run_sicherung_schreiben_check() {
   else
     EXIT_CODE=1
   fi
+  # Die Kopie an einem Ziel ueber SFTP oder S3 (J76); S3 nur mit VERSITYGW.
+  if bash "${PROJECT_ROOT}/scripts/test/sicherung-ausser-haus.sh"; then
+    :
+  else
+    EXIT_CODE=1
+  fi
 }
 
 run_werksreset_tabellen_check() {

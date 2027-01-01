@@ -54,8 +54,14 @@ für eine Architektur, das niemand mehr liest, bevor es läuft.
         ▼
    ┌─────────────────────────────────────────────────────────────┐
    │  /arasul/extern/arasul-sicherung/staende-<abdruck>/         │
-   │  SSD/USB oder SMB im Kundennetz, kein Cloud-Ziel. Nur wenn  │
-   │  dort wirklich etwas eingehängt ist.                        │
+   │  SSD/USB oder SMB im Kundennetz. Nur wenn dort wirklich     │
+   │  etwas eingehängt ist.                                      │
+   └─────────────────────────────────────────────────────────────┘
+        │   danach, in einem eigenen Lauf, nur wenn eingerichtet
+        ▼
+   ┌─────────────────────────────────────────────────────────────┐
+   │  <Ziel>/arasul-sicherung/staende-<abdruck>/                 │
+   │  SFTP oder S3, für einen gemieteten Server (Abschnitt 5c)   │
    └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -345,11 +351,10 @@ Neuinstallation ohne den alten Code ist das **nicht** der Fall — so fielen am
 Admin-Bereich (Sicherung, ganz oben) und das Backend schickt dem Admin eine
 Mitteilung (`notification_events`, `critical`).
 
-**Kein Cloud-Ziel.** Nicht aus Bequemlichkeit weggelassen: das Gerät steht beim
-Kunden, die Daten bleiben dort, und ein Ziel, das eine Zugangskennung zu einem
-fremden Rechenzentrum braucht, wäre genau der Bruch, den die Datenschutzzusage
-dieses Produkts nicht macht. (Eine SMB-Freigabe im Kundennetz, vom
-Betriebssystem unter `BACKUP_EXTERN_PFAD` eingehängt, geht weiterhin.)
+Von selbst geht nichts in ein fremdes Rechenzentrum. Wo kein Datenträger
+steckt, am gemieteten Server, trägt die Firma selbst ein Ziel ein: Abschnitt 5c.
+(Eine SMB-Freigabe im Kundennetz, vom Betriebssystem unter `BACKUP_EXTERN_PFAD`
+eingehängt, geht weiterhin.)
 
 **Erkannt wird an der Gerätenummer des Dateisystems.** Ein Bind-Mount auf einen
 Host-Pfad, den niemand eingehängt hat, legt Docker als leeren Ordner an — er ist
@@ -448,6 +453,62 @@ node scripts/ops/sicherung-am-mac.mjs --wiederherstellen [--db arasul_app_belege
 Der Mac braucht `restic`, `rsync` (Homebrew) und für die Wiederherstellung ein
 Postgres (`brew install postgresql@16` oder `--pg-bin <ordner>`). Geprüft ohne
 Gerät von `scripts/test/sicherung-am-mac.sh` (CI).
+
+### 5c. Das Ziel außer Haus (SFTP oder S3, J76)
+
+An einem gemieteten Server steckt keine SSD. Dort trägt ein Admin unter
+**Verwaltung → Daten → Sicherung → Ziel außer Haus** einen Speicher der Firma
+ein. **Ohne Ziel passiert nichts davon.** Die Arbeit macht
+`services/backup-service/ausser-haus.sh`.
+
+**Was hingeht.** Nach jeder Sicherung der neueste Stand, mit `restic copy` in
+ein eigenes Repo am Ziel. Verschlüsselt ist er schon auf der Platte des
+Servers; das Ziel sieht nur Chiffrat, auch keine Namen von Apps. Übertragen wird
+nur, was dort noch fehlt.
+
+**Die Sicherung am Gerät hängt nicht daran.** `backup.sh` ist fertig, bevor die
+Übertragung anfängt: ein eigener Prozess mit eigener Sperre und einer Frist von
+20 Stunden. Was oben ist, bleibt oben, die nächste Nacht macht dort weiter.
+
+| Was am Ziel schiefgeht    | Was geschieht                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| nicht erreichbar          | nach einer Minute ein zweiter Versuch, dann in der nächsten Nacht                 |
+| anderer Hostschlüssel     | es geht nichts hin, auch kein Passwort; der Admin prüft das Ziel neu              |
+| Zugang abgelehnt          | kein zweiter Versuch, damit das Ziel den Server nicht aussperrt                   |
+| voll                      | dort fällt **kein** Stand; nur der abgebrochene Rest dieses Laufs wird weggeräumt |
+| langsam oder ohne Antwort | Ende an der Frist                                                                 |
+
+Jeden Fehler nennt die Seite als Satz, mit dem Zeitpunkt der letzten gelungenen
+Übertragung. Einmal je Störung bekommt der Admin eine Mitteilung
+(`notification_events`, `critical`), ebenso nach 48 Stunden ohne Übertragung.
+
+**Der Hostschlüssel (SFTP).** Beim Einrichten zeigt die Seite den Fingerabdruck,
+bevor sich das Gerät anmeldet. Der Admin vergleicht ihn mit dem des Anbieters
+und bestätigt; ab dann gilt nur dieser. **S3** geht nur über `https://` mit einem
+Zertifikat, dem das Betriebssystem vertraut. Fehlt der Bucket und darf der
+Zugang Buckets anlegen, entsteht er beim Einrichten.
+
+**Aufbewahrung am Ziel:** dieselbe Regel wie am Gerät, 7 Tage, 12 Wochen, 60
+Monate, dazu die fünf neuesten. Gelöscht wird nur im eigenen Ordner
+`arasul-sicherung/staende-<abdruck>` und nur, was Kennzeichen und Rechnername
+eines Stands von Arasul trägt.
+
+**Zugang und Schlüssel.** Der Zugang liegt mit dem Sicherungsschlüssel
+verschlüsselt in `data/backups/ausser-haus/ziel.enc` und steht nur während eines
+Laufs entschlüsselt im Arbeitsspeicher. Keine Antwort der Schnittstelle und kein
+Protokoll nennt ihn. Der Schlüssel ist der Wiederherstellungscode (5a): die
+Seite zeigt ihn nach dem Eintragen, bis jemand bestätigt, dass er verwahrt ist.
+**Ohne ihn kommt vom Ziel nichts zurück, auch nicht mit dem Zugang.**
+
+**Auf einen leeren Server zurück** braucht es Ziel, Zugang und Code:
+[`DISASTER_RECOVERY.md`](DISASTER_RECOVERY.md), Abschnitt 1.3b. Trägt der neue
+Server denselben Schlüssel wie der alte, wartet er mit dem Übertragen, bis
+jemand zurückgeholt oder „Ohne Zurückholen weiter sichern“ gewählt hat; sonst läge sein fast
+leerer Stand als neuester über denen, die er gerade braucht.
+
+Gemessen: `scripts/test/sicherung-ausser-haus.sh` (jeder Ausfall, Aufbewahrung,
+keine Geheimnisse) und `scripts/test/ausser-haus-abnahme.sh` (ganze Plattform,
+von Server zu Server), beide in der CI gegen ein eigenes Ziel.
 
 ### 6. WAL Archive
 
@@ -871,8 +932,8 @@ Dateien ist für alle Stände beschädigt.
 1. **Verschlüsselung** — Stände sind immer verschlüsselt (restic, AES-256-CTR
    mit Poly1305); vor M5 `BACKUP_ENCRYPT=true` (AES-256-CBC).
 2. **Zugriff** — der Sicherungsordner gehört root; nur der Dienst schreibt hinein.
-3. **Kopie außer Haus** — USB oder SMB im Kundennetz. **Kein Cloud-Ziel**: das
-   Gerät steht beim Kunden, die Daten bleiben dort.
+3. **Kopie außer Haus** — USB oder SMB im Kundennetz, oder ein Ziel über SFTP
+   oder S3, das die Firma selbst einträgt (5c). Hinaus geht nur Chiffrat.
 4. **Der Schlüssel gehört nicht nur auf das Gerät.** `backup_encryption_key` ist
    ausdrücklich aus dem Stand ausgenommen; wer eine Sicherung öffnen will,
    braucht ihn vorher — als Wiederherstellungscode (Abschnitt 5a). Ein neuer
