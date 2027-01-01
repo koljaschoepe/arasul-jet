@@ -138,6 +138,10 @@ services:
       - arasul-terminal
     command:
       - '--configFile=/etc/traefik/traefik.yml'
+    environment:
+      # Die eigene Domain (J71), gelesen von `config/traefik/dynamic/domain.yml`.
+      # Leer heisst: nur das Zertifikat der Geraete-CA. `./arasul domain` setzt sie.
+      ARASUL_DOMAIN: ${ARASUL_DOMAIN:-}
     ports:
       # `ARASUL_BIND_ADRESSE` (J69): leer heisst alle Adressen, wie auf jedem
       # Geraet von frueher. Auf einem Server im Internet schreibt die Installation
@@ -164,6 +168,9 @@ services:
       # (Installation) und der Deploy (Update) mit Modus 777 an; root traversiert
       # `logs/` ueber DAC_READ_SEARCH, die 700 am Elternordner halten Fremde fern.
       - ${LOGS_PATH:-../logs}/reverse-proxy:/arasul/logs/reverse-proxy
+      # Schluessel und Zertifikat der eigenen Domain (J71). Ein Volume, damit eine
+      # neue Fassung sie behaelt; ohne Domain bleibt es leer.
+      - arasul-acme:/acme
     depends_on:
       postgres-db:
         condition: service_healthy
@@ -249,5 +256,6 @@ networks:
         - subnet: ${NETZ_BASIS:-172.30.0}.192/26
 
 volumes:
+  arasul-acme:
   arasul-postgres:
   arasul-wal:

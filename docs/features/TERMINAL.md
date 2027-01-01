@@ -192,6 +192,8 @@ Firewall.
   dabei zu holen ist, auf eine Shell als `ara-<id>`. Abhilfe wäre eine eigene
   Herkunft für das Terminal (eigener Port wie beim Firmenordner); bis dahin
   gilt: wer Entwickler ist, öffnet nur Apps, denen er traut (Review 21.10.2026).
+- **Im Zugang `oeffentlich` ist es aus** (J71, `terminal.istAn`): eine Shell am
+  Gerät steht nicht im Internet, auch wenn das Profil läuft.
 - **Schließt der Browser, endet die Sitzung.** ttyd hängt die ssh-Sitzung an
   den WebSocket. Wer Claude Code länger laufen lassen will, startet es in
   `tmux` oder `screen`. Innerhalb der Oberfläche bleibt das Terminal am Leben,

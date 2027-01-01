@@ -10,12 +10,21 @@ vi.mock('../../../hooks/useApi', () => ({
   default: () => mockApi,
 }));
 
+const checkAuth = vi.fn();
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ checkAuth }) }));
+
 import { ZweiterFaktor } from '../ZweiterFaktor';
 
 const GEHEIMNIS = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 const CODES = ['aaaa-bbbb-cccc-dddd', 'eeee-ffff-gggg-hhhh'];
 
-let stand = { aktiv: false, aktivSeit: null as string | null, codesUebrig: 0, firmenordner: true };
+let stand = {
+  aktiv: false,
+  aktivSeit: null as string | null,
+  codesUebrig: 0,
+  firmenordner: true,
+  pflicht: false,
+};
 
 function zeige() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -28,7 +37,7 @@ function zeige() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  stand = { aktiv: false, aktivSeit: null, codesUebrig: 0, firmenordner: true };
+  stand = { aktiv: false, aktivSeit: null, codesUebrig: 0, firmenordner: true, pflicht: false };
   vi.mocked(mockApi.get).mockImplementation(() => Promise.resolve({ data: stand }));
 });
 
@@ -126,4 +135,20 @@ it('zeigt das Ordner-Passwort einmal, und ohne Firmenordner gar nicht', async ()
   await waitFor(() =>
     expect(screen.queryByTestId('zweiter-faktor-ordner-passwort')).not.toBeInTheDocument()
   );
+});
+
+it('auf einem öffentlichen Gerät ist er Pflicht: Ausschalten führt zur Einrichtung (J71)', async () => {
+  const user = userEvent.setup();
+  an();
+  stand = { ...stand, pflicht: true };
+  vi.mocked(mockApi.post).mockResolvedValue({ data: { aktiv: false } });
+  zeige();
+
+  expect(await screen.findByText(/für Administratoren Pflicht/)).toBeInTheDocument();
+  expect(screen.queryByText(/Freiwillig/)).not.toBeInTheDocument();
+  await user.click(screen.getByTestId('zweiter-faktor-aus'));
+  await user.type(screen.getByLabelText('Ihr Passwort'), 'geheim');
+  await user.type(screen.getByLabelText('Code aus der App'), '123456');
+  await user.click(screen.getByRole('button', { name: 'Ausschalten' }));
+  await waitFor(() => expect(checkAuth).toHaveBeenCalled());
 });

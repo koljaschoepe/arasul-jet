@@ -19,7 +19,7 @@ const verwaltung = require('../../src/services/firmenordner/ordnerVerwaltung');
 const MENSCH = { benutzerId: 1, username: 'mia', email: null, passwort: 'das-der-anmeldung' };
 
 /** Ein Mensch und seine Zeile im Spiegel; `stand` haelt fest, was geschrieben wird. */
-function geraet({ gespiegelt = true, faktor = false, vomAdmin = false } = {}) {
+function geraet({ gespiegelt = true, faktor = false, vomAdmin = false, rolle = 'mitarbeiter' } = {}) {
   const stand = { gespiegelt, offen: null, davor: false };
   db.query.mockImplementation(async (sql, params) => {
     if (sql.includes('SELECT * FROM public.firmenordner_nutzer')) {
@@ -36,11 +36,11 @@ function geraet({ gespiegelt = true, faktor = false, vomAdmin = false } = {}) {
       };
     }
     if (sql.includes('AS zweiter_faktor')) {
-      return { rows: [{ passwort_vom_admin: vomAdmin, zweiter_faktor: faktor }] };
+      return { rows: [{ passwort_vom_admin: vomAdmin, role: rolle, zweiter_faktor: faktor }] };
     }
     if (sql.includes('SELECT f.user_id FROM public.firmenordner_nutzer')) {
       return {
-        rows: (stand.gespiegelt || stand.davor) && (faktor || vomAdmin) ? [{ user_id: 1 }] : [],
+        rows: (stand.gespiegelt || stand.davor) && (faktor || vomAdmin || (params[0] && rolle === 'admin')) ? [{ user_id: 1 }] : [],
       };
     }
     if (sql.includes('SET passwort_gespiegelt')) {
@@ -89,6 +89,18 @@ test('das Startpasswort geht im Firmennetz herueber, im oeffentlichen Betrieb ni
 
   process.env.ARASUL_ZUGANG = 'oeffentlich';
   await verwaltung.spiegleNutzer(MENSCH);
+  expect(gesetzt()[1]).not.toBe('das-der-anmeldung');
+  expect(stand.gespiegelt).toBe(false);
+});
+
+test('ein Administrator ohne zweiten Faktor: oeffentlich gilt sein Passwort dort nicht (J71)', async () => {
+  const stand = geraet({ rolle: 'admin' });
+  await verwaltung.spiegleNutzer(MENSCH);
+  expect(gesetzt()).toEqual(['das-der-anmeldung']);
+
+  process.env.ARASUL_ZUGANG = 'oeffentlich';
+  await verwaltung.trenneUebrige();
+  expect(gesetzt()).toHaveLength(2);
   expect(gesetzt()[1]).not.toBe('das-der-anmeldung');
   expect(stand.gespiegelt).toBe(false);
 });

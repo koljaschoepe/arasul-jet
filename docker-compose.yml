@@ -50,6 +50,9 @@ name: arasul-platform
 include:
   - path:
       - ./compose/compose.core.yaml
+      # Traefiks Netz nach draussen (J71): `standard` aendert nichts, `ipv6` nur im
+      # Zugang `oeffentlich`. ARASUL_EINGANG schreibt `./arasul zugang`.
+      - ./compose/eingang/${ARASUL_EINGANG:-standard}.yaml
       - ./compose/compose.ai.yaml
       - ./compose/compose.app.yaml
       - ./compose/compose.monitoring.yaml

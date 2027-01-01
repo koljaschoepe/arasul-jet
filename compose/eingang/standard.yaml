@@ -1,0 +1,4 @@
+# Der Eingang wie immer: Traefik haengt in den Netzen aus compose.core.yaml, hier
+# kommt nichts dazu (J71). Das Gegenstueck ist `ipv6.yaml` daneben; welche der
+# beiden gilt, sagt ARASUL_EINGANG in der .env (docker-compose.yml).
+services: {}

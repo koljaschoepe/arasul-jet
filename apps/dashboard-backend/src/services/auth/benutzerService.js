@@ -255,6 +255,11 @@ async function setzeVerwaltung({ userId, verwaltung }) {
     );
   });
   invalidateUserCache(userId);
+  // Im oeffentlichen Betrieb gilt das Passwort eines Administrators ohne zweiten
+  // Faktor auch im Firmenordner nicht (J71). Wirft nie.
+  if (verwaltung) {
+    await firmenordner.trenneUebrige();
+  }
   logger.warn(`Benutzer ${result.rows[0].username} (id=${userId}) hat jetzt die Rolle ${rolle}`);
   return result.rows[0];
 }

@@ -139,6 +139,25 @@ describe('Terminal', () => {
       expect(res.status).toBe(401);
     });
 
+    test('im oeffentlichen Betrieb ist es zu, auch fuer Entwickler (J71)', async () => {
+      process.env.ARASUL_ZUGANG = 'oeffentlich';
+      try {
+        mitZeile(ENTWICKLER);
+        const res = await request(app())
+          .get('/intern/terminal/tor')
+          .set('Cookie', 'arasul_session=t');
+        expect(res.status).toBe(403);
+        expect(res.headers['x-arasul-terminal-nutzer']).toBeUndefined();
+        expect(terminal.lage(ENTWICKLER).an).toBe(false);
+      } finally {
+        delete process.env.ARASUL_ZUGANG;
+      }
+      const offen = await request(app())
+        .get('/intern/terminal/tor')
+        .set('Cookie', 'arasul_session=t');
+      expect(offen.status).toBe(200);
+    });
+
     test('ungueltiges Token: 401', async () => {
       tokenOderNull.mockResolvedValue(null);
       const res = await request(app())

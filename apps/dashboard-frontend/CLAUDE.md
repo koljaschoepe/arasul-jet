@@ -99,8 +99,8 @@ Wohin etwas gehört:
   **`contexts/`** globalen Zustand, **`stores/`** zustand, **`utils/`** reine
   Funktionen, **`types/`** geteilte Typen. Das Theme des Angemeldeten steht am
   Konto, nicht im `localStorage`.
-- **Vor der Shell** stehen in `App.tsx` nur Anmeldung, `CreateAdmin` und
-  `PasswortWechseln`, kein Einrichtungsassistent.
+- **Vor der Shell** stehen in `App.tsx` nur Anmeldung, `CreateAdmin`,
+  `PasswortWechseln` und `ZweiterFaktorPflicht`, kein Einrichtungsassistent.
 
 **Rule of placement:** if it's used by exactly one feature → live there.
 If it's used by ≥2 features → promote to `components/ui/` or `hooks/`.

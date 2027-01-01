@@ -267,14 +267,14 @@ Wiederherstellungscode gehen daran vorbei.
 Die Wege unter `/api/auth/zweiter-faktor` antworten mit `{ "data": … }` und
 `Cache-Control: no-store`:
 
-| Weg                     | Rumpf                    | `data`                                                 |
-| ----------------------- | ------------------------ | ------------------------------------------------------ |
-| `GET /`                 |                          | `aktiv`, `aktivSeit`, `codesUebrig`, `firmenordner`    |
-| `POST /einrichten`      | `passwort`               | `geheimnis` (Base32), `adresse` (`otpauth://…`)        |
-| `POST /aktivieren`      | `einmalcode`             | `codes` (zehn Wiederherstellungscodes, einmal gezeigt) |
-| `POST /codes`           | `passwort`, `einmalcode` | `codes`                                                |
-| `POST /ordner-passwort` | `passwort`, `einmalcode` | `passwort` (einmal gezeigt)                            |
-| `POST /aus`             | `passwort`, `einmalcode` | `aktiv: false`                                         |
+| Weg                     | Rumpf                    | `data`                                                         |
+| ----------------------- | ------------------------ | -------------------------------------------------------------- |
+| `GET /`                 |                          | `aktiv`, `aktivSeit`, `codesUebrig`, `firmenordner`, `pflicht` |
+| `POST /einrichten`      | `passwort`               | `geheimnis` (Base32), `adresse` (`otpauth://…`)                |
+| `POST /aktivieren`      | `einmalcode`             | `codes` (zehn Wiederherstellungscodes, einmal gezeigt)         |
+| `POST /codes`           | `passwort`, `einmalcode` | `codes`                                                        |
+| `POST /ordner-passwort` | `passwort`, `einmalcode` | `passwort` (einmal gezeigt)                                    |
+| `POST /aus`             | `passwort`, `einmalcode` | `aktiv: false`                                                 |
 
 Ein falsches Passwort ist 403 `PASSWORT_FALSCH`, ein falscher Code 403
 `ZWEITER_FAKTOR_FALSCH`, ein zweites Einrichten 409. `aktivieren` beendet alle
@@ -284,6 +284,14 @@ fragen nie nach einem Code.
 **Startpasswort im öffentlichen Betrieb (J75):** Steht das Gerät auf
 `zugang oeffentlich`, erreicht eine Sitzung mit Startpasswort nur die Wege, die
 der Wechsel braucht; alles andere ist 403 `PASSWORT_WECHSEL_NOETIG`.
+
+**Zweiter Faktor im öffentlichen Betrieb (J71):** Ein Administrator ohne zweiten
+Faktor erreicht dort nur `GET /api/auth/zweiter-faktor`, `einrichten` und
+`aktivieren` samt Sitzung und Abmelden; alles andere ist 403
+`ZWEITER_FAKTOR_PFLICHT`. `login`, `me` und `session` nennen es im Benutzer als
+`zweiterFaktorNoetig`. `POST /api/auth/setup` ist dort immer 403
+`EINRICHTUNG_GESPERRT`, und `GET /api/auth/needs-setup` meldet
+`einrichtungGesperrt`. `GET /api/terminal` meldet `an: false`.
 
 **GET /api/auth/verify:**
 

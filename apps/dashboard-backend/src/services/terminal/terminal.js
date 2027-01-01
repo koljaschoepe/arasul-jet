@@ -30,6 +30,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const { profilAn } = require('../../utils/bausteine');
+const { istOeffentlich } = require('../auth/oeffentlich');
 
 const PRAEFIX = 'ara-';
 
@@ -86,9 +87,12 @@ function siegel(nutzer, geheim) {
  * Laeuft auf diesem Geraet ein Terminal? Dieselbe Frage an denselben Schalter
  * wie beim Firmenordner (`ordnerdienst.istAn`): der Container faehrt hoch,
  * wenn `COMPOSE_PROFILES` das Profil `terminal` nennt.
+ *
+ * Im oeffentlichen Betrieb ist es aus, auch mit Profil (J71): eine Shell am Geraet
+ * gehoert nicht an eine Adresse im Internet. Dort bleibt SSH.
  */
 function istAn() {
-  return profilAn('terminal');
+  return profilAn('terminal') && !istOeffentlich();
 }
 
 /** Was die Shell ueber das Terminal wissen muss, fuer den Angemeldeten. */

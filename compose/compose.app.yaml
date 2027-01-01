@@ -111,6 +111,8 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       # Wer das Geraet erreicht (J69); die Verwaltung nennt es beim Fernzugriff.
       ARASUL_ZUGANG: ${ARASUL_ZUGANG:-}
+      # Die eigene Domain (J71), leer ohne.
+      ARASUL_DOMAIN: ${ARASUL_DOMAIN:-}
       COMPOSE_PROJECT_DIR: ${COMPOSE_PROJECT_DIR:-.}
       DOCKER_HOST: tcp://docker-proxy:2375
       # In welches Netz die App-Container kommen (J38). Rueckweg in einem
@@ -142,7 +144,7 @@ services:
       # `services/firmenordner/ordnerPflege.js`.
       FIRMENORDNER_REVISIONEN_MAX: ${FIRMENORDNER_REVISIONEN_MAX:-10}
       # Und die Adresse, die es einem MENSCHEN nennt (`GET /api/firmenordner`).
-      FIRMENORDNER_ADRESSE: ${FIRMENORDNER_ADRESSE:-https://${MDNS_NAME:-arasul}:${FIRMENORDNER_PORT:-8443}}
+      FIRMENORDNER_ADRESSE: ${FIRMENORDNER_ADRESSE:-https://${ARASUL_DOMAIN:-${MDNS_NAME:-arasul}}:${FIRMENORDNER_PORT:-8443}}
       # KEIN `FIRMENORDNER_ADMIN` mehr (26.09.2026): der Name des
       # Dienst-Administrators steht fest im Backend (`ordnerdienst.DIENST_ADMIN`),
       # weil `admin` dem Menschen gehoert, der das Geraet eingerichtet hat. Eine

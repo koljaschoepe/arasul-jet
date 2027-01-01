@@ -42,7 +42,7 @@ const {
   ServiceUnavailableError,
   UpstreamError,
 } = require('../../utils/errors');
-const { mussErstWechseln } = require('../auth/startpasswort');
+const { istOeffentlich, sperreVon } = require('../auth/oeffentlich');
 const dienst = require('./ordnerdienst');
 const pflege = require('./ordnerPflege');
 
@@ -613,12 +613,14 @@ const platzhalterPasswort = () => crypto.randomBytes(24).toString('base64url');
  *
  *   zweiter_faktor  Der Mensch hat einen zweiten Faktor. Er bekommt ein eigenes
  *                   Passwort fuer den Firmenordner (`setzeEigenesPasswort`).
- *   startpasswort   Oeffentlicher Betrieb, und das Passwort ist noch das
- *                   Startpasswort. Mit dem Wechsel kommt das neue herueber.
+ *   gesperrt        Oeffentlicher Betrieb, und der Mensch hat noch das
+ *                   Startpasswort oder ist Administrator ohne zweiten Faktor
+ *                   (`auth/oeffentlich.js`). Nach dem Wechsel kommt das neue
+ *                   herueber, nach der Einrichtung gilt `zweiter_faktor`.
  */
 async function eigenesPasswortGrund(benutzerId) {
   const { rows } = await db.query(
-    `SELECT u.passwort_vom_admin,
+    `SELECT u.passwort_vom_admin, u.role,
             EXISTS (SELECT 1 FROM public.zweiter_faktor z
                      WHERE z.user_id = u.id AND z.aktiv_seit IS NOT NULL) AS zweiter_faktor
        FROM public.admin_users u WHERE u.id = $1`,
@@ -627,7 +629,7 @@ async function eigenesPasswortGrund(benutzerId) {
   if (rows[0]?.zweiter_faktor) {
     return 'zweiter_faktor';
   }
-  return mussErstWechseln(rows[0]) ? 'startpasswort' : null;
+  return sperreVon(rows[0]) ? 'gesperrt' : null;
 }
 
 /**
@@ -676,9 +678,11 @@ async function trenneUebrige() {
          JOIN public.admin_users u ON u.id = f.user_id
         WHERE (f.passwort_gespiegelt OR f.passwort_davor_moeglich)
           AND (u.passwort_vom_admin
+               OR ($1 AND u.role = 'admin')
                OR EXISTS (SELECT 1 FROM public.zweiter_faktor z
                            WHERE z.user_id = u.id AND z.aktiv_seit IS NOT NULL))
-        ORDER BY f.user_id`
+        ORDER BY f.user_id`,
+      [istOeffentlich()]
     );
     for (const { user_id: benutzerId } of rows) {
       if ((await eigenesPasswortGrund(benutzerId)) !== null) {

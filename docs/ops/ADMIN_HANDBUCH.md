@@ -1202,11 +1202,29 @@ Soll die Oberfläche öffentlich im Internet stehen, wählen Sie das ausdrückli
 2. `./arasul zugang oeffentlich arasul.ihre-firma.de`, der Name ist freiwillig.
    Arasul lehnt ab, solange noch jemand ein Startpasswort hat.
 
-3. Schalten Sie für jeden Administrator den zweiten Faktor ein
-   (**Einstellungen → Zweiter Faktor**). Arasul erinnert daran, verlangt es aber
-   nicht.
+3. Melden Sie sich an. Ohne zweiten Faktor zeigt Arasul Administratoren jetzt nur
+   noch dessen Einrichtung: QR-Code mit einer Authenticator-App lesen, Code
+   eingeben, Wiederherstellungscodes aufheben. Danach öffnet sich alles andere.
+   Das gilt auch für jeden später angelegten Administrator.
 
-Zurück geht es mit `./arasul zugang privat`. Legen Sie im öffentlichen Betrieb
+Im öffentlichen Betrieb sind das Terminal und die Seite für das erste Konto zu.
+Ist das Telefon weg und kein Wiederherstellungscode da, hilft am Server
+`./arasul zweiter-faktor aus <benutzername>`.
+
+**Eigene Domain ohne Browserwarnung:** Legen Sie beim Anbieter Ihrer Domain einen
+A-Eintrag auf den Server. Dann am Server:
+
+```bash
+./arasul domain arasul.ihre-firma.de
+```
+
+Arasul holt ein öffentliches Zertifikat und erneuert es selbst. Port 443 muss aus
+dem Internet offen sein. Zurück geht es mit `./arasul domain aus`.
+
+**IPv6:** Arasul öffnet es nur, wenn sich Aufrufer dort unterscheiden lassen
+(Docker ab Version 28). Sonst bleibt es bei IPv4, und `./arasul zugang` sagt das.
+
+Zurück ins private Netz geht es mit `./arasul zugang privat`; eine Domain ist damit aus. Legen Sie im öffentlichen Betrieb
 neue Personen an, kommen diese mit dem Startpasswort nur bis zur Seite, auf der
 sie ein eigenes wählen. Erst danach öffnen sich Apps und Firmenordner.
 

@@ -155,7 +155,7 @@ export interface ApiMethods {
 
 export function useApi(): ApiMethods {
   const toast = useToast();
-  const { logout } = useAuth();
+  const { logout, benutzerAktualisieren } = useAuth();
 
   // Use ref for logout to prevent request callback recreation on auth state changes.
   // This breaks the useApi→AuthContext dependency chain that causes render loops.
@@ -163,6 +163,8 @@ export function useApi(): ApiMethods {
   // P2.1.2: in-flight latch so parallel 401s do not all call logout simultaneously.
   const logoutInFlightRef = useRef(false);
   logoutRef.current = logout;
+  const aktualisierenRef = useRef(benutzerAktualisieren);
+  aktualisierenRef.current = benutzerAktualisieren;
 
   const request = useCallback(
     async <T = unknown>(path: string, options: RequestOptions = {}): Promise<T> => {
@@ -254,6 +256,11 @@ export function useApi(): ApiMethods {
 
         const rawBody = await res.json().catch(() => null);
         const { message, code, details } = normalizeErrorBody(rawBody, res.status);
+        // Mitten in der Sitzung Administrator geworden, oder das Gerät ging ans
+        // Internet (J71): `App.tsx` zeigt dann die Einrichtung, ohne Neuladen.
+        if (code === 'ZWEITER_FAKTOR_PFLICHT') {
+          aktualisierenRef.current({ zweiterFaktorNoetig: true });
+        }
         if (showError && toast) {
           toast.error(fehlertext(message, res.status));
         }

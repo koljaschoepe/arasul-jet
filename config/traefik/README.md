@@ -30,7 +30,7 @@ Internet/LAN
 Main Traefik configuration:
 
 - **Entrypoints**: HTTP (80), HTTPS (443), Dashboard (8080)
-- **Certificate Resolver**: Let's Encrypt ACME
+- **Certificate Resolver**: `oeffentlich` (Let's Encrypt, TLS-ALPN-01), benutzt nur vom Router `domain`
 - **Providers**: Docker labels + file-based dynamic config
 - **Logging**: JSON format to `/arasul/logs/reverse-proxy/traefik.log`
 - **Metrics**: Prometheus format
@@ -53,6 +53,15 @@ Sprachmodell und Einbettungen erreicht niemand mehr an Backend und
 Warteschlange vorbei: die Direktwege `/models` und `/embeddings` sind am
 06.10.2026 gefallen. Modelle gehen über `/api/models`, Einbettungen über
 `/v1/embeddings`.
+
+#### `dynamic/domain.yml`
+
+Der Router `domain` entsteht nur, wenn `ARASUL_DOMAIN` gesetzt ist
+(`./arasul domain <name>`). Ohne Domain ist die Datei leer.
+
+#### `dynamic/tls.yml`
+
+Das Zertifikat des Geräts als Vorgabe für jeden Aufruf.
 
 #### `dynamic/middlewares.yml`
 
@@ -97,12 +106,9 @@ Routes are matched by priority (higher = first):
 
 ### Das Zertifikat kommt vom Gerät selbst
 
-Hier stand bis zum 27.08.2026 eine Anleitung für Let's Encrypt samt ACME-Resolver
-und daneben ein `openssl req -x509` von Hand. Beides gab es nicht: `traefik.yml`
-hat keinen `certificatesResolvers`-Block, und `arasul.local` ist eine Adresse im
-lokalen Netz — Let's Encrypt kann sie gar nicht bestätigen.
-
-Was es wirklich gibt (Phase C10):
+Das gilt für jedes Gerät, auch für eines mit eigener Domain: unter seiner
+Adresse und seinem Netznamen zeigt Traefik immer dieses Zertifikat. Für
+`arasul.local` könnte kein öffentlicher Aussteller eines geben.
 
 ```
 config/traefik/certs/
@@ -123,6 +129,30 @@ Vorgabezertifikat hätte Traefik an dieser Stelle nichts anzubieten.
 
 Die ganze Geschichte, samt Anleitung zum Verteilen der CA auf Windows, macOS,
 iOS und Android: [`docs/ops/NETZNAME_UND_ZERTIFIKAT.md`](../../docs/ops/NETZNAME_UND_ZERTIFIKAT.md).
+
+### Eigene Domain mit öffentlichem Zertifikat (J71)
+
+Nur im Zugang `oeffentlich`, nur ausdrücklich:
+
+```bash
+./arasul domain arasul.firma.de   # holen und warten, bis es da ist
+./arasul domain                   # welche Domain gilt
+./arasul domain aus               # wieder nur das Zertifikat des Geräts
+```
+
+- `traefik.yml` kennt den Aussteller `oeffentlich`. Er ruht, bis ein Router ihn
+  nennt, und das tut allein `dynamic/domain.yml`. Ohne Domain fragt Traefik nie
+  bei Let's Encrypt an.
+- **TLS-ALPN-01:** der Aussteller prüft den Namen über Port 443. Port 80 und
+  eine E-Mail-Adresse braucht es nicht.
+- Konto und Zertifikat liegen in `/acme/acme.json` im Volume `arasul-acme` und
+  überstehen Updates. Wechselt die Domain oder geht sie aus, legt `./arasul`
+  die Datei unter ihrem Namen daneben: Traefik erneuerte sie sonst weiter. Traefik erneuert 30 Tage vor dem Ablauf; bleiben weniger
+  als 14, meldet es die Selbstheilung (`check_domain_cert`).
+- Dasselbe Zertifikat gilt auf 8443 für den Firmenordner.
+
+Den Beleg führt `scripts/test/mietserver-vm.sh` in der CI gegen Pebble, den
+Testserver von Let's Encrypt.
 
 ### HTTP to HTTPS Redirect
 
@@ -189,10 +219,10 @@ Kopfzeilen kam aus dem Vorbau und steht nicht im Backend-Log.
 
 ```bash
 # Test auth rate limit (30 req/min, burst 10 — die Proben haben ihre eigene)
-for i in {1..10}; do
-  curl -s -o /dev/null -w "%{http_code}\n" https://arasul.local/api/auth/login
+for i in {1..15}; do
+  curl -sk -o /dev/null -w "%{http_code}\n" https://arasul.local/api/auth/login
 done
-# After 5 requests, should get 429 Too Many Requests
+# Nach gut zehn Aufrufen in Folge (burst) kommt 429 Too Many Requests
 ```
 
 ## Health Checks
@@ -280,7 +310,7 @@ Shows:
 
 ```bash
 # Real-time logs
-docker logs -f traefik
+docker logs -f reverse-proxy
 
 # File logs
 tail -f /arasul/logs/reverse-proxy/traefik.log | jq .
@@ -312,10 +342,10 @@ curl -I http://arasul.local/
 
 ```bash
 # Validate static config
-docker exec traefik traefik version
+docker exec reverse-proxy traefik version
 
 # Check dynamic config
-docker exec traefik cat /etc/traefik/dynamic/routes.yml
+docker exec reverse-proxy cat /etc/traefik/dynamic/routes.yml
 
 # Test middleware
 curl -I https://arasul.local/api/health
@@ -343,18 +373,17 @@ curl -I https://arasul.local/api/health
 
 **4. Certificate Errors**
 
-- Let's Encrypt challenge failing
-- Check port 80 is accessible
-- Verify email in config
-- Check `config/traefik/certs/arasul.crt` und `arasul.key` (`./arasul zertifikat` stellt sie neu aus)
+- Gerät: `config/traefik/certs/arasul.crt` und `arasul.key` prüfen (`./arasul zertifikat` stellt sie neu aus)
+- Eigene Domain: der Name muss auf diesen Server zeigen und Port 443 aus dem
+  Internet offen sein. Den Grund nennt `grep ACME logs/reverse-proxy/traefik.log`.
 
 ## Security Best Practices
 
 1. **Keep Traefik Updated**
 
    ```bash
-   docker pull traefik:v2.11
-   docker-compose up -d traefik
+   docker compose pull reverse-proxy
+   docker compose up -d --no-deps reverse-proxy
    ```
 
 2. **Restrict Dashboard Access**
@@ -368,9 +397,8 @@ curl -I https://arasul.local/api/health
    - Block abusive IPs via middleware
 
 4. **Regular Certificate Rotation**
-   - Let's Encrypt auto-renews at 60 days
-   - Monitor certificate expiry
-   - Test renewal: `docker exec traefik traefik healthcheck`
+   - Gerät: die Selbstheilung erneuert ab 60 Tagen Restlaufzeit
+   - Eigene Domain: Traefik erneuert ab 30 Tagen Restlaufzeit
 
 5. **Secure Headers**
    - Keep `security-headers` middleware on all routes

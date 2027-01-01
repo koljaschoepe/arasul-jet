@@ -1,6 +1,7 @@
 /**
  * Der zweite Faktor (J75): bei der Anmeldung kommt zum Passwort ein Code aus
- * einer Authenticator-App. Einrichten kann ihn die Verwaltung, freiwillig; wer
+ * einer Authenticator-App. Einrichten kann ihn die Verwaltung, freiwillig, auf
+ * einem öffentlichen Gerät muss sie (J71, `ZweiterFaktorPflicht.tsx`); wer
  * ihn hat, bekommt hier neue Wiederherstellungscodes, ein eigenes Passwort für
  * den Firmenordner und schaltet ihn aus.
  *
@@ -10,6 +11,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { encode } from 'uqr';
 import { Check, Copy, Download, FolderLock, KeyRound, ShieldCheck } from '@marken/symbole';
 import { Alert, AlertDescription, Button, Feldgruppe, Input, Kopf, Label } from '@marken';
+import { useAuth } from '@/contexts/AuthContext';
 import { fehlertext } from '@/utils/fehlertext';
 import { formatDate } from '@/utils/formatting';
 import { useZweiterFaktor, useZweiterFaktorTun, type Einrichtung } from './useZweiterFaktor';
@@ -98,7 +100,7 @@ function Fehler({ fehler }: { fehler: unknown }) {
 }
 
 /** Die Wiederherstellungscodes, einmal. Erst „Ich habe sie gesichert" schließt. */
-function CodesEinmal({ codes, beiFertig }: { codes: string[]; beiFertig: () => void }) {
+export function CodesEinmal({ codes, beiFertig }: { codes: string[]; beiFertig: () => void }) {
   const text = codes.join('\n');
   const herunterladen = () => {
     const url = URL.createObjectURL(new Blob([`${text}\n`], { type: 'text/plain' }));
@@ -139,7 +141,7 @@ function CodesEinmal({ codes, beiFertig }: { codes: string[]; beiFertig: () => v
 }
 
 /** Einrichten in zwei Schritten: Passwort, dann QR-Code und erster Code. */
-function Einrichten({ beiCodes }: { beiCodes: (codes: string[]) => void }) {
+export function Einrichten({ beiCodes }: { beiCodes: (codes: string[]) => void }) {
   const einrichten = useZweiterFaktorTun<Einrichtung>('einrichten');
   const aktivieren = useZweiterFaktorTun<{ codes: string[] }>('aktivieren');
   const [passwort, setPasswort] = useState('');
@@ -318,6 +320,7 @@ function Handgriff<Antwort>({
 
 export function ZweiterFaktor() {
   const { data, isLoading, isError } = useZweiterFaktor();
+  const { checkAuth } = useAuth();
   const [codes, setCodes] = useState<string[] | null>(null);
   const [ordnerPasswort, setOrdnerPasswort] = useState<string | null>(null);
 
@@ -377,10 +380,17 @@ export function ZweiterFaktor() {
           was="aus"
           titel="Ausschalten"
           symbol={<ShieldCheck />}
-          beschreibung="Danach genügt zum Anmelden wieder das Passwort."
+          beschreibung={
+            data.pflicht
+              ? 'Zum Beispiel für ein neues Telefon. Danach richten Sie ihn sofort wieder ein, vorher öffnet sich nichts anderes.'
+              : 'Danach genügt zum Anmelden wieder das Passwort.'
+          }
           knopf="Ausschalten"
           gefahr
-          beiErfolg={() => setOrdnerPasswort(null)}
+          beiErfolg={() => {
+            setOrdnerPasswort(null);
+            if (data.pflicht) void checkAuth();
+          }}
         />
       </div>
     );
@@ -390,7 +400,11 @@ export function ZweiterFaktor() {
     <>
       <Kopf
         titel="Zweiter Faktor"
-        beschreibung="Zum Passwort kommt bei der Anmeldung ein Code von Ihrem Telefon. Freiwillig, und empfohlen, wenn das Gerät aus dem Internet erreichbar ist."
+        beschreibung={
+          data?.pflicht
+            ? 'Zum Passwort kommt bei der Anmeldung ein Code von Ihrem Telefon. Dieses Gerät ist aus dem Internet erreichbar, deshalb ist er für Administratoren Pflicht.'
+            : 'Zum Passwort kommt bei der Anmeldung ein Code von Ihrem Telefon. Freiwillig, und empfohlen, wenn das Gerät aus dem Internet erreichbar ist.'
+        }
       />
       {inhalt}
     </>

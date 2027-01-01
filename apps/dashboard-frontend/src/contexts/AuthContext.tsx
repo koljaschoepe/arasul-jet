@@ -31,6 +31,8 @@ interface User {
    * Schluss zieht wie die Anmeldung selbst.
    */
   passwortWechselNoetig?: boolean;
+  /** Öffentliches Gerät, und diesem Administrator fehlt der zweite Faktor (J71). */
+  zweiterFaktorNoetig?: boolean;
   /**
    * Die Darstellung der Oberflaeche fuer diesen Menschen (Phase H1,
    * `admin_users.theme`). Sie faehrt in derselben Antwort mit, die sagt, ob

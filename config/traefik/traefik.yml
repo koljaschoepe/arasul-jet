@@ -29,7 +29,7 @@ entryPoints:
   websecure:
     address: ':443'
     http:
-      tls: {} # Uses self-signed cert from tls.yml
+      tls: {} # Zertifikat aus dynamic/tls.yml, mit Domain dazu das aus dynamic/domain.yml
 
   # Der Firmenordner (J33, 22.09.2026) — ein EIGENER Einstiegspunkt.
   #
@@ -71,8 +71,21 @@ entryPoints:
   traefik:
     address: ':8080'
 
-# TLS: Self-signed certificates configured in dynamic/tls.yml
-# Let's Encrypt disabled: arasul.local is a LAN-only domain
+# Das Zertifikat kommt von der Geraete-CA (dynamic/tls.yml). Daneben steht EIN
+# Aussteller fuer die eigene Domain (J71). Er arbeitet nur, wenn ein Router ihn
+# nennt, und das tut allein `dynamic/domain.yml`, wenn `ARASUL_DOMAIN` gesetzt
+# ist. Ohne Domain fragt Traefik dort nie an.
+#
+# `tlsChallenge` und nicht `httpChallenge`: der Nachweis laeuft ueber 443, Port 80
+# darf beim Anbieter zu bleiben. Keine E-Mail-Adresse: Let's Encrypt verlangt
+# keine und schickt seit 2025 auch keine Erinnerungen mehr; dass ein Zertifikat
+# nicht erneuert wird, meldet die Selbstheilung.
+certificatesResolvers:
+  oeffentlich:
+    acme:
+      caServer: 'https://acme-v02.api.letsencrypt.org/directory'
+      storage: /acme/acme.json
+      tlsChallenge: {}
 
 # Providers
 providers:

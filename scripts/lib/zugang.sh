@@ -7,10 +7,11 @@
 # veroeffentlichten Ports nur auf der Adresse eines privaten Netzes, ohne dass
 # jemand daran denken muss. Wer oeffentlich will, waehlt es ausdruecklich.
 #
-# DREI ZEILEN IN DER .env, geschrieben bei der ERSTINSTALLATION:
+# VIER ZEILEN IN DER .env, geschrieben bei der ERSTINSTALLATION:
 #   ARASUL_ZUGANG            firmennetz | privat | oeffentlich
 #   ARASUL_BIND_ADRESSE      worauf 80, 443 und 8443 hoeren (compose.core.yaml)
 #   ARASUL_PRIVATE_ADRESSE   nur wenn jemand die Adresse von Hand genannt hat
+#   ARASUL_EINGANG           standard | ipv6, Traefiks Netz (compose/eingang/, J71)
 #
 # EIN GERAET VON FRUEHER hat keine davon. Leer heisst: alle Adressen, wie immer.
 # Keine Aktualisierung traegt hier etwas nach.
@@ -21,7 +22,8 @@
 #   privat       die Adresse des privaten Netzes (Tailscale, WireGuard,
 #                ZeroTier oder von Hand). Gibt es noch keines: 127.0.0.1.
 #                `zugang_auffrischen` zieht nach, sobald eines da ist.
-#   oeffentlich  alle Adressen. Nur ueber `./arasul zugang oeffentlich`, und das
+#   oeffentlich  alle Adressen; ueber IPv6 nur, wenn Docker die Adresse des
+#                Aufrufers dabei erhaelt (`zugang_eingang`). Nur ueber `./arasul zugang oeffentlich`, und das
 #                lehnt ab, solange ein Startpasswort gilt.
 #
 # WARUM DIE BINDUNG UND NICHT NUR EINE FIREWALL: Docker leitet veroeffentlichte
@@ -201,6 +203,44 @@ zugang_entscheiden() { # <wunsch|leer>
   esac
 }
 
+# Kann Traefik hier Aufrufer ueber IPv6 auseinanderhalten (J71)? Druckt `ipv6`,
+# sonst `standard`. Ohne das saehe er fuer jeden von ihnen dieselbe Adresse, und
+# die Drosseln der Anmeldung traefen alle zusammen.
+#   * Der Rechner hat IPv6, und Docker ist ab 28: erst dort zeigen die Ports ueber
+#     IPv6 auf ein eigenes Netz. `compose config` fragt, ob Compose die Datei kennt.
+#   * Dockers Regeln fuer IPv6 sind nicht abgeschaltet.
+#   * Der Kern holt sich seinen Weg ins Internet nicht selbst per Router
+#     Advertisement: Docker schaltet die Weiterleitung ein, und dann vergaesse er
+#     ihn. systemd-networkd und NetworkManager machen das selbst (accept_ra 0).
+zugang_eingang() {
+  local fassung karte wurzel="${ZUGANG_WURZEL:-}"
+  if [ "$(rechner_ohne_ipv6)" = 1 ]; then echo standard; return 0; fi
+  fassung="$(docker version --format '{{.Server.Version}}' 2>/dev/null | sed -n '1s/^\([0-9]*\)\..*/\1/p' || true)"
+  if [ "${fassung:-0}" -lt 28 ] ||
+    grep -qE '"ip6tables"[[:space:]]*:[[:space:]]*false' "${wurzel}/etc/docker/daemon.json" 2>/dev/null ||
+    ! ARASUL_EINGANG=ipv6 docker compose config -q >/dev/null 2>&1; then
+    echo standard; return 0
+  fi
+  karte="$(ip -6 route show default 2>/dev/null | sed -n '1s/.* dev \([^ ]*\).*/\1/p' || true)"
+  if [ -n "$karte" ] && [ "$(cat "${wurzel}/proc/sys/net/ipv6/conf/${karte}/accept_ra" 2>/dev/null || true)" = 1 ] &&
+    [ "$(cat "${wurzel}/proc/sys/net/ipv6/conf/${karte}/forwarding" 2>/dev/null || true)" = 0 ]; then
+    echo standard; return 0
+  fi
+  echo ipv6
+}
+
+# Ist die einzige oeffentliche Adresse eine IPv6? Hinter dem NAT mancher Anbieter
+# steht daneben eine private IPv4; ob sie jemand von aussen erreicht, weiss der
+# Rechner nicht.
+_zugang_nur_ipv6() {
+  local schnitt adresse v6=nein
+  while read -r schnitt adresse; do
+    [ "$(adresse_art "$adresse")" = oeffentlich ] || continue
+    case "$adresse" in *:*) v6=ja ;; *) return 1 ;; esac
+  done <<<"$(zugang_adressen)"
+  [ "$v6" = ja ]
+}
+
 # Worauf die Ports in dieser Lage hoeren.
 zugang_bindung() { # <zugang> [private adresse von Hand]
   local adresse
@@ -210,6 +250,16 @@ zugang_bindung() { # <zugang> [private adresse von Hand]
       adresse="$(zugang_private_adresse "${2:-}")"
       echo "${adresse:-$ZUGANG_LOKAL}"
       ;;
+    # Kann Traefik Aufrufer ueber IPv6 nicht auseinanderhalten, hoert er dort
+    # nicht. Steht an der Karte nur eine oeffentliche IPv6, bleibt sie: der
+    # Rechner waere sonst weg.
+    oeffentlich)
+      if [ "$(zugang_eingang)" = standard ] && ! _zugang_nur_ipv6; then
+        echo "$ZUGANG_ALLE_V4"
+      else
+        echo ''
+      fi
+      ;;
     *) echo '' ;;
   esac
 }
@@ -217,7 +267,10 @@ zugang_bindung() { # <zugang> [private adresse von Hand]
 zugang_schreiben() { # <env-datei> <zugang> <bindung> [private adresse von Hand]
   _ki_env_schreiben "$1" ARASUL_ZUGANG "$2" || return 1
   _ki_env_schreiben "$1" ARASUL_BIND_ADRESSE "$3" || return 1
-  _ki_env_schreiben "$1" ARASUL_PRIVATE_ADRESSE "${4:-}"
+  _ki_env_schreiben "$1" ARASUL_PRIVATE_ADRESSE "${4:-}" || return 1
+  local eingang=standard
+  if [ "$2" = oeffentlich ]; then eingang="$(zugang_eingang)"; fi
+  _ki_env_schreiben "$1" ARASUL_EINGANG "$eingang"
 }
 
 # -----------------------------------------------------------------------------
@@ -248,6 +301,11 @@ zugang_basis_url() { # [env-datei]
 zugang_auffrischen() { # <env-datei>
   local datei="$1" jetzt neu
   [ -f "$datei" ] || return 0
+  # Oeffentlich seit vor 0.15.0: den Eingang einmal nachtragen (J71).
+  if [ "$(zugang_art "$datei")" = oeffentlich ] && [ -z "$(_ki_env_lesen "$datei" ARASUL_EINGANG)" ]; then
+    zugang_schreiben "$datei" oeffentlich "$(zugang_bindung oeffentlich)"
+    return
+  fi
   [ "$(zugang_art "$datei")" = privat ] || return 0
   jetzt="$(_ki_env_lesen "$datei" ARASUL_BIND_ADRESSE)"
   neu="$(zugang_private_adresse "$(_ki_env_lesen "$datei" ARASUL_PRIVATE_ADRESSE)")"

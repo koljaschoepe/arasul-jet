@@ -12,6 +12,7 @@ Architecture: Composed via mixins from:
 import os
 import time
 import json
+import socket
 import ssl
 import subprocess
 import psutil
@@ -767,6 +768,54 @@ class SelfHealingEngine(DatabaseMixin, RecoveryActionsMixin, CategoryHandlersMix
         except Exception as e:
             logger.debug(f"TLS cert check skipped: {e}")
 
+    # Traefik erneuert 30 Tage vor dem Ablauf und versucht es dann taeglich.
+    # Darunter ist es mehrfach gescheitert, und jemand muss hinsehen.
+    DOMAIN_WARNUNG_TAGE = 14
+
+    def _domain_zertifikat(self, name: Optional[str]) -> bytes:
+        """Das Zertifikat, das Traefik fuer diesen Namen zeigt (None: ohne Namen)."""
+        kontext = ssl.create_default_context()
+        kontext.check_hostname = False
+        kontext.verify_mode = ssl.CERT_NONE  # gelesen, nicht vertraut
+        with socket.create_connection(('reverse-proxy', 443), timeout=5) as leitung:
+            with kontext.wrap_socket(leitung, server_hostname=name) as tls:
+                return tls.getpeercert(binary_form=True)
+
+    def check_domain_cert(self):
+        """Eigene Domain (J71): gibt es ein oeffentliches Zertifikat, und wie lange noch?"""
+        name = os.environ.get('ARASUL_DOMAIN', '').strip()
+        if not name:
+            return
+        try:
+            zertifikat = self._domain_zertifikat(name)
+            if zertifikat == self._domain_zertifikat(None):
+                befund = f'Für {name} gibt es kein öffentliches Zertifikat, Browser warnen'
+                schwere = 'CRITICAL'
+            else:
+                ergebnis = subprocess.run(
+                    ['openssl', 'x509', '-inform', 'DER', '-enddate', '-noout'],
+                    input=zertifikat, capture_output=True, timeout=5, check=True
+                )
+                ablauf = datetime.strptime(
+                    ergebnis.stdout.decode().strip().replace('notAfter=', ''), '%b %d %H:%M:%S %Y %Z')
+                tage = (ablauf - datetime.utcnow()).days
+                if tage >= self.DOMAIN_WARNUNG_TAGE:
+                    return
+                befund = f'Das Zertifikat für {name} läuft in {tage} Tagen ab und wurde nicht erneuert'
+                schwere = 'CRITICAL' if tage < 7 else 'WARNING'
+        except Exception as e:
+            logger.warning(f"Domain cert check skipped: {e}")
+            return
+        heute = datetime.utcnow().date()
+        if getattr(self, '_domain_gemeldet', None) == heute:
+            return
+        self._domain_gemeldet = heute
+        self.log_event(
+            'domain_cert', schwere, befund,
+            f'Port 443 muss aus dem Internet offen sein und {name} auf dieses Gerät zeigen',
+            'reverse-proxy', False
+        )
+
     # Derselbe Ordner, den Traefik unter /etc/traefik/certs sieht, hier
     # eingehaengt (compose/compose.monitoring.yaml). Bis zum 27.08.2026 stand
     # hier /etc/traefik/certs — ein Pfad, den es in DIESEM Container nie gab.
@@ -989,6 +1038,7 @@ class SelfHealingEngine(DatabaseMixin, RecoveryActionsMixin, CategoryHandlersMix
             # TLS certificate expiry check (every 720 cycles = ~2 hours)
             if self.check_count % 720 == 0:
                 self.check_tls_cert_expiry()
+                self.check_domain_cert()
 
             # Storage wear check (every 8640 cycles = ~24 hours)
             if self.check_count % 8640 == 0:

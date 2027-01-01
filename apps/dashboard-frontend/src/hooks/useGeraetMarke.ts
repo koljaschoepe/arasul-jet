@@ -18,6 +18,8 @@ export const GERAET_MARKE_KEY = ['auth', 'needs-setup'] as const;
 
 export interface GeraetMarke {
   needsSetup: boolean;
+  /** Öffentliches Gerät: das erste Konto entsteht nicht im Browser (J71). */
+  einrichtungGesperrt: boolean;
   /** Der Name des Unternehmens, oder null: dann steht der Produktname da. */
   firmenname: string | null;
   /** Der Stand des Logos des Hauses, oder null: es gibt keines. */
@@ -32,6 +34,7 @@ export function useGeraetMarke() {
       const d = await api.get<Partial<GeraetMarke>>('/auth/needs-setup', { showError: false });
       return {
         needsSetup: d.needsSetup === true,
+        einrichtungGesperrt: d.einrichtungGesperrt === true,
         firmenname: d.firmenname ?? null,
         logo: d.logo ?? null,
       };

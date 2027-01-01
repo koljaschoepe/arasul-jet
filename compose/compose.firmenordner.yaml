@@ -91,7 +91,8 @@ services:
       # (`invalid iss value, URL must start with https://`, gemessen am
       # 21.09.2026). Sie traegt den Port, weil der Dienst auf einem eigenen
       # Einstiegspunkt steht -- siehe Kopf dieser Datei.
-      OC_URL: https://${MDNS_NAME:-arasul}:${FIRMENORDNER_PORT:-8443}
+      # Mit eigener Domain (J71) deren Name: von draussen loest `arasul` nicht auf.
+      OC_URL: https://${ARASUL_DOMAIN:-${MDNS_NAME:-arasul}}:${FIRMENORDNER_PORT:-8443}
       # Traefik beendet TLS, dahinter ist es gewoehnliches HTTP. Ohne diese
       # Zeile spricht der Dienst selbst HTTPS mit einem eigenen Zertifikat --
       # so lief die Messung, weil dort kein Traefik davor stand. Im Produkt

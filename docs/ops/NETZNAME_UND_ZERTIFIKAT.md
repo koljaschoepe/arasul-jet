@@ -2,7 +2,7 @@
 
 > Unter welchem Namen ein Mitarbeiter das Gerät erreicht, und was sein Browser
 > beim ersten Aufruf sieht.
-> Stand: 27.08.2026 (Phase C10 des Umbaus vom 26.08.2026).
+> Stand: 01.01.2027 (J71, eigene Domain).
 
 ## Kurz
 
@@ -11,10 +11,11 @@
 | `https://arasul/`                   | DHCP-Name, der Router löst ihn auf | fast immer (Fritzbox und die meisten Firmenrouter) |
 | `https://arasul.local/`             | mDNS über Avahi                    | immer, auch ohne mitspielenden Router              |
 | `https://192.168.1.50/`             | die IP selbst                      | immer                                              |
-| `https://<gerät>.<tailnet>.ts.net/` | Tailscale MagicDNS                 | von unterwegs, mit browser-vertrautem Schloss      |
+| `https://<gerät>.<tailnet>.ts.net/` | Tailscale MagicDNS                 | von unterwegs                                      |
+| `https://arasul.firma.de/`          | Ihr DNS-Eintrag                    | nur im Zugang `oeffentlich`, siehe unten           |
 
-Alle vier zeigen auf dasselbe Traefik. Alle vier stehen im Zertifikat des
-Geräts — bis auf die letzte, die Tailscale selbst absichert.
+Alle zeigen auf dasselbe Traefik. Die ersten vier zeigen das Zertifikat des
+Geräts, die eigene Domain eines, dem jeder Browser vertraut.
 
 ## Der Name
 
@@ -155,6 +156,26 @@ auswählen. Das Gerät verlangt dafür eine Bildschirmsperre.
 
 Der Weg heißt je nach Hersteller anders; die Suche in den Einstellungen nach
 „Zertifikat" führt überall hin.
+
+## Eigene Domain mit öffentlichem Zertifikat (J71)
+
+Für einen gemieteten Server, der im Internet stehen soll. Im Firmennetz und im
+privaten Netz bleibt es bei der Geräte-CA: ein öffentlicher Aussteller prüft den
+Namen, indem er das Gerät aus dem Internet aufruft.
+
+1. Beim Anbieter der Domain einen A-Eintrag auf den Server legen, mit IPv6 auch
+   einen AAAA-Eintrag. Meldet `./arasul zugang`, dass IPv6 zu ist, keinen AAAA.
+2. `./arasul zugang oeffentlich arasul.firma.de`
+3. `./arasul domain arasul.firma.de`
+
+Der Befehl wartet bis zu zwei Minuten auf das Zertifikat. Kommt keines, bleibt
+alles, wie es war, und er nennt den Grund. Let's Encrypt erlaubt nur wenige
+Fehlversuche je Stunde, also erst den Grund beheben. Ein Zertifikat steht in
+öffentlichen Verzeichnissen; der Name ist danach allgemein bekannt.
+
+Das Zertifikat erneuert sich selbst. Gelingt das nicht, steht es 14 Tage vor dem
+Ablauf unter den Ereignissen der Selbstheilung. `./arasul domain aus` nimmt die
+Domain weg, `./arasul zugang privat` ebenfalls.
 
 ## TLS über eine IP-Adresse
 

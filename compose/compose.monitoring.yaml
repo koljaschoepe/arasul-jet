@@ -102,6 +102,9 @@ services:
       # Erneuerung auf "arasul" zurueck, und ein Kunde mit eigenem Namen haette
       # nach der Erneuerung ein Zertifikat auf einen fremden Namen (Phase C10).
       MDNS_NAME: ${MDNS_NAME:-arasul}
+      # Die eigene Domain (J71): ihr Zertifikat erneuert Traefik, die
+      # Selbstheilung meldet, wenn das ausbleibt.
+      ARASUL_DOMAIN: ${ARASUL_DOMAIN:-}
     volumes:
       - ${LOGS_PATH:-../logs}:/arasul/logs
       # Das Zertifikat des Geraets und der Schluessel seiner CA. SCHREIBBAR:
