@@ -14,8 +14,9 @@
  *      darf das Rollen-Modell iterieren.
  *   3. `werkzeug`-Schritt → EIN Werkzeug direkt aufrufen (kein Modell).
  *   4. Danach synthetisiert der Rumpf-Prompt die Antwort AUS den gesammelten
- *      Schritt-Ausgaben (ein letzter Modell-Aufruf, ohne Werkzeuge). Hat das
- *      Geraet keine KI und braucht die Kette keine, entfaellt er (J73).
+ *      Schritt-Ausgaben (ein letzter Modell-Aufruf, ohne Werkzeuge). Braucht die
+ *      Kette keine KI, schreibt ihn nur die lokale, und ohne sie entfaellt er
+ *      (`modellbedarf`, J73 und J77).
  *
  * Der Executor gibt dasselbe `{ result, error, aborted }` zurück wie
  * `runFlowLoop`, damit der Runner (runFlow.js) seinen Abschluss-Pfad unverändert
@@ -32,7 +33,7 @@ const { runFlowLoop } = require('./toolLoop');
 const SubagentTool = require('./subagent');
 const originalDienst = require('./original');
 const runStore = require('./runStore');
-const { ergebnisOhneModell, HINWEIS_OHNE_MODELL } = require('./modellbedarf');
+const { ergebnisOhneModell, HINWEIS_OHNE_MODELL, HINWEIS_OHNE_ANTWORT } = require('./modellbedarf');
 const logger = require('../../utils/logger');
 
 /** Obergrenze der Elemente einer `wiederhole_ueber`-Schleife (Notbremse). */
@@ -387,8 +388,9 @@ function buildSynthesisInput(userInput, schritte, outputs, aenderungen = {}) {
  *   Modell je Schritt (M5, `schrittModelle.planFuerLauf`): womit der Schritt
  *   rechnet. Ein `vermerk` (Modell fehlt am Gerät, Wahl passt nicht mehr) steht
  *   als Hinweis-Schritt im Lauf. Ohne Plan gilt wie bisher `schritt.modell`.
- * @param {boolean} [p.ohneModell] - Es gibt keine KI, und die Kette braucht keine
- *   (`modellbedarf.brauchtModell`): die Ausgaben der Schritte sind das Ergebnis.
+ * @param {boolean} [p.brauchtKi] - `modellbedarf.brauchtModell`. Bei `false` ist der
+ *   Satz zum Schluss eine Zugabe: ohne `model`, oder wenn es nicht antwortet, sind
+ *   die Ausgaben der Schritte das Ergebnis.
  * @param {new()=>object} [p.SubagentToolClass] - für Tests austauschbar.
  * @returns {Promise<{result:string|null, error?:string, aborted?:boolean}>}
  */
@@ -408,7 +410,7 @@ async function executeSteps({
   vorabQuelleLaufId = null,
   fortsetzung = false,
   schrittPlan = null,
-  ohneModell = false,
+  brauchtKi = true,
   SubagentToolClass = SubagentTool,
   felderNachFreigabe = null,
   holeOriginal = originalDienst.hole,
@@ -804,14 +806,17 @@ async function executeSteps({
     outputs[schritt.name] = ausgabe;
   }
 
-  if (ohneModell) {
+  const ohneSatz = async text => {
     try {
       const hinweis = await context.stepRecorder.beginnen({ kind: 'hinweis', name: 'ohne_ki' });
-      await context.stepRecorder.abschliessen({ stepId: hinweis.id, output: HINWEIS_OHNE_MODELL });
+      await context.stepRecorder.abschliessen({ stepId: hinweis.id, output: text });
     } catch (err) {
       logger.warn(`Flow: Hinweis „ohne KI" nicht gespeichert: ${err.message}`);
     }
     return { result: ergebnisOhneModell(flow.schritte, outputs) };
+  };
+  if (!brauchtKi && !model) {
+    return ohneSatz(HINWEIS_OHNE_MODELL);
   }
 
   // Synthese: der Rumpf-Prompt schreibt die Antwort aus den Schritt-Ausgaben.
@@ -820,7 +825,7 @@ async function executeSteps({
   const systemPrompt = fillPlaceholders(flow.systemPrompt, werte);
   const synthInput = buildSynthesisInput(userInput, flow.schritte, outputs, aenderungen);
 
-  return runLoop({
+  const antwort = await runLoop({
     model,
     extern,
     systemPrompt,
@@ -832,6 +837,14 @@ async function executeSteps({
     signal,
     onEvent: emitLive,
   });
+  // Fehlt das Modell am Geraet, merkt es erst dieser Aufruf: `getDefaultModel`
+  // nennt auch eines, das empfohlen und nicht geladen ist. Die Schritte sind
+  // gelaufen, die Freigabe ist erteilt; daran aendert ein fehlender Satz nichts.
+  if (!brauchtKi && antwort.error && !signal?.aborted) {
+    logger.warn(`Flow: ohne Satz zum Schluss, das Modell antwortet nicht: ${antwort.error}`);
+    return ohneSatz(HINWEIS_OHNE_ANTWORT);
+  }
+  return antwort;
 }
 
 module.exports = {

@@ -244,20 +244,26 @@ vor dem Zugang. Eingetragen wird er unter **Verwaltung → KI-Zugang** (J68); �
 je Schritt" steht auf so einem Gerät nicht an der App, es gibt nichts zu wählen. **Mit lokaler KI geht nichts von selbst nach draußen,** auch nicht,
 wenn sie ausfällt; der Lauf scheitert dann mit einem Satz.
 
-**Ein Flow ohne KI-Schritt läuft auch ohne jede KI (J73).** Gibt es weder lokale
-KI noch einen Zugang, entscheidet eine Regel (`apps/dashboard-backend/src/services/flows/modellbedarf.js`),
-vor dem ersten Schritt:
+**Ein Flow ohne KI-Schritt braucht keine KI und fragt keinen Anbieter (J73, J77).**
+Eine Regel entscheidet vor dem ersten Schritt (`apps/dashboard-backend/src/services/flows/modellbedarf.js`):
 
-| Der Flow                                                                                                | ohne jede KI                                                                                   |
-| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| nennt `schritte`, alle `typ: werkzeug`, und kein Ausgabedokument                                        | läuft bis zum Ende, samt Freigaben und `ergebnis_bestaetigen`, auch über einen Neustart hinweg |
-| nennt keine `schritte`, hat einen Schritt `typ: subagent` oder verlangt ein Dokument (`ausgabe.format`) | endet als `fehler` mit „Kein KI-Modell eingerichtet …", ohne Schritt und ohne Freigabe         |
+- **Ohne KI-Schritt** ist ein Flow, der `schritte` nennt, alle `typ: werkzeug`, und
+  kein Ausgabedokument verlangt. Freigaben und `ergebnis_bestaetigen` zählen nicht
+  als KI.
+- **Mit KI** ist jeder andere: keine `schritte`, ein Schritt `typ: subagent` oder ein
+  Dokument (`ausgabe.format`).
 
-Den Text aus dem Rumpf schreibt dann niemand. Das Ergebnis ist die Ausgabe des
+| Das Gerät                                   | Flow ohne KI-Schritt                                                                      | Flow mit KI                                                                            |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| hat weder lokale KI noch Zugang             | läuft bis zum Ende, auch über einen Neustart hinweg                                       | endet als `fehler` mit „Kein KI-Modell eingerichtet …", ohne Schritt und ohne Freigabe |
+| rechnet über den KI-Zugang                  | ebenso; nichts geht an den Anbieter, und fällt er aus, merkt der Lauf es nicht            | rechnet beim Anbieter und scheitert mit ihm                                            |
+| hat lokale KI                               | das Modell schreibt den Satz zum Schluss; fehlt es oder antwortet es nicht, läuft er ohne | rechnet am Gerät                                                                       |
+| hat am Flow einen Anbieter eingestellt (D4) | wie beim KI-Zugang, auch mit lokaler KI                                                   | rechnet bei diesem Anbieter                                                            |
+
+Wo niemand den Text aus dem Rumpf schreibt, ist das Ergebnis die Ausgabe des
 Schritts, bei mehreren je Schritt ein Absatz `<name>: <Ausgabe>`; ein `hinweis` mit
-dem Namen `ohne_ki` sagt es am Lauf und in `hinweise`. Mit KI, lokal oder über den
-Zugang, bleibt alles wie zuvor: das Modell schreibt den Text. Ein Lauf, der nur noch
-auf die Bestätigung seines Ergebnisses wartete, braucht zum Fortsetzen kein Modell.
+dem Namen `ohne_ki` sagt es am Lauf und in `hinweise`. Ein Lauf, der nur noch auf die
+Bestätigung seines Ergebnisses wartete, braucht zum Fortsetzen kein Modell.
 
 **Für das Kit:** `ki.stand.flows_ohne_ki` im Kontrakt (und `ki.flows_ohne_ki` in
 `GET /api/v1/external/models`) ist `true`. Fehlt das Feld, ist das Gerät älter als

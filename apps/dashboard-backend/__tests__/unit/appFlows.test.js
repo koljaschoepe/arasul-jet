@@ -325,6 +325,27 @@ describe('lade mit externem Modell (Phase D4)', () => {
     flowSettings.externerZugang.mockRestore();
     flowSettings.hole.mockRestore();
   });
+
+  test('ohne KI-Schritt bleibt der Schluessel verschluesselt (J77)', async () => {
+    const schritte = [{ name: 'a', typ: 'werkzeug', werkzeug: 'freigabe_anfordern' }];
+    db.query.mockResolvedValueOnce({
+      rows: [{ name: 'bericht', version: '1.0.0', definition: { schritte } }],
+    });
+    jest.spyOn(flowSettings, 'hole').mockResolvedValue({ extern_anbieter: 'OpenAI' });
+    const spion = jest.spyOn(flowSettings, 'externerZugang');
+
+    const flow = await appFlows.lade({
+      appId: 'urlaub',
+      stand: 'live',
+      name: 'bericht',
+      mitZugang: true,
+    });
+
+    expect(spion).not.toHaveBeenCalled();
+    expect(flow.extern).toEqual({ anbieter: 'OpenAI', modell: null });
+    spion.mockRestore();
+    flowSettings.hole.mockRestore();
+  });
 });
 
 describe('artAngabe (M5)', () => {

@@ -13,9 +13,12 @@
  * angehaengter Freigabe (`ergebnis_bestaetigen`). Rollen, an die kein Schritt
  * geht, zaehlen nicht: in einer Kette ruft sie niemand.
  *
- * Der Rumpf eines solchen Flows verlangt meist noch einen Satz zum Schluss. Mit
- * KI wird er wie immer geschrieben; ohne KI sind die Ausgaben der Schritte das
- * Ergebnis (`ergebnisOhneModell`).
+ * Ein solcher Flow geht NIE an einen Anbieter (J77), weder an den KI-Zugang des
+ * Geraets noch an einen, der am Flow eingestellt ist: an einer Freigabe gibt es
+ * nichts zu rechnen, und faellt der Anbieter aus, darf sie nicht daran haengen.
+ * Der Rumpf verlangt meist noch einen Satz zum Schluss. Den schreibt nur die
+ * lokale KI; gibt es sie nicht oder antwortet sie nicht, sind die Ausgaben der
+ * Schritte das Ergebnis (`ergebnisOhneModell`).
  */
 
 const { DOKUMENT_FORMATE } = require('./dokumentAusgabe');
@@ -32,7 +35,11 @@ function brauchtModell(flow) {
 
 /** Steht als Hinweis am Lauf: den Rumpf des Flows hat niemand ausgefuehrt. */
 const HINWEIS_OHNE_MODELL =
-  'An diesem Gerät ist keine KI eingerichtet. Das Ergebnis sind die Ausgaben der Schritte, ohne zusammenfassenden Text.';
+  'An diesem Lauf war keine KI beteiligt, kein Schritt braucht eine. Das Ergebnis sind die Ausgaben der Schritte, ohne zusammenfassenden Text.';
+
+/** Dasselbe, wenn die lokale KI den Satz schreiben sollte und es nicht konnte. */
+const HINWEIS_OHNE_ANTWORT =
+  'Die KI an diesem Gerät konnte keinen zusammenfassenden Text schreiben. Das Ergebnis sind die Ausgaben der Schritte.';
 
 /**
  * Das Ergebnis einer Kette ohne Modell: bei einem Schritt seine Ausgabe, sonst
@@ -45,4 +52,9 @@ function ergebnisOhneModell(schritte, outputs) {
   return schritte.map(s => `${s.name}: ${outputs[s.name] ?? ''}`).join('\n\n');
 }
 
-module.exports = { brauchtModell, ergebnisOhneModell, HINWEIS_OHNE_MODELL };
+module.exports = {
+  brauchtModell,
+  ergebnisOhneModell,
+  HINWEIS_OHNE_MODELL,
+  HINWEIS_OHNE_ANTWORT,
+};

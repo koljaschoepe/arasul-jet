@@ -33,6 +33,11 @@ export function ModellZeile({
   brauchtKi?: boolean;
 }) {
   const { lokal, zugang } = useKiLage();
+  // Ohne KI-Schritt geht nichts an einen Anbieter, auch nicht an einen, der am
+  // Flow eingestellt ist (J77). Nur die lokale KI schreibt den Satz zum Schluss.
+  if (!brauchtKi && (extern || !lokal)) {
+    return <span className="text-sm text-foreground">Läuft ohne KI</span>;
+  }
   // Ohne lokale KI und ohne eigenen Anbieter rechnet der Flow beim Zugang des
   // Geräts; das Modell aus dem Paket gibt es dort nicht (J68).
   if (!extern && !lokal) {
@@ -47,9 +52,7 @@ export function ModellZeile({
             </span>
           </>
         ) : (
-          <span className="text-foreground">
-            {brauchtKi ? 'Kein KI-Modell eingerichtet' : 'Läuft ohne KI'}
-          </span>
+          <span className="text-foreground">Kein KI-Modell eingerichtet</span>
         )}
       </span>
     );

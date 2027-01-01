@@ -199,6 +199,31 @@ describe('AppsSettings', () => {
     expect(screen.getAllByText('Kein KI-Modell eingerichtet')).toHaveLength(1);
   });
 
+  it('mit KI-Zugang nennt ein Flow ohne KI-Schritt keinen Anbieter (J77)', async () => {
+    const live = {
+      ...APP_DETAIL.staende.live,
+      flows: [
+        { ...FLOW, braucht_ki: false },
+        { ...FLOW, name: 'texte', braucht_ki: true },
+      ],
+    };
+    antworte({
+      '/ki-zugang': {
+        data: {
+          zugang: { name: 'Probe', basis_url: 'https://ki.example/v1', modell_text: 'text-1' },
+          lokale_ki: false,
+          wird_benutzt: true,
+        },
+      },
+      '/apps/beispielapp': { data: { ...APP_DETAIL, staende: { live, test: null } } },
+    });
+    await oeffneApp();
+    await flowAufklappen('freigabe');
+    await flowAufklappen('texte');
+    expect(await screen.findAllByText('Läuft ohne KI')).toHaveLength(1);
+    expect(screen.getAllByText('KI-Zugang: Probe')).toHaveLength(1);
+  });
+
   it('nennt einen Stand, dessen Dateien fehlen, rot, trotz gesundem Container', async () => {
     // Auftrag app-leiche: der Container meldete healthy, das Frontend gab es
     // nicht, und niemand sah es. Jetzt steht es in der Liste und in der Karte.

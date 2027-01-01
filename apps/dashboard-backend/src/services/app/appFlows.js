@@ -244,7 +244,7 @@ async function liste({ appId, stand }) {
     ...modellAngabe(z, einstellungen.get(z.name)),
     ...artAngabe(z.definition, einstellungen.get(z.name)),
     ...ablaufAngabe(z.definition),
-    // Laeuft er auch ohne jede KI (J73)?
+    // Laeuft er auch ohne jede KI (J73), und ohne je einen Anbieter zu fragen (J77)?
     braucht_ki: brauchtModell(z.definition),
     aktiv: einstellungen.get(z.name)?.aktiv !== false,
     // Der Zeitplan (M5): wann, ob pausiert, der naechste Termin, was zuletzt
@@ -428,10 +428,16 @@ async function lade({ appId, stand, name, mitZugang = false }) {
   // soll nicht wissen muessen, aus welchen zwei Quellen er zusammengesetzt ist.
   // Der Klartext-Schluessel lebt ab hier nur noch im Speicher dieses Laufs --
   // er wird nicht protokolliert und steht in keiner Antwort.
-  const zugang =
-    mitZugang && einstellung?.extern_anbieter
+  //
+  // Ein Flow ohne KI-Schritt geht nie an den Anbieter (J77): sein Schluessel
+  // wird gar nicht erst entschluesselt. `extern` sagt dem Runner dann nur, dass
+  // der Administrator ihn vom Modell dieses Geraets weggestellt hat.
+  let zugang = null;
+  if (mitZugang && einstellung?.extern_anbieter) {
+    zugang = brauchtModell(definition)
       ? await flowSettings.externerZugang({ appId, flowName: name })
-      : null;
+      : { anbieter: einstellung.extern_anbieter, modell: null };
+  }
   const { art } = artAngabe(definition, einstellung);
   if (zugang) {
     return { ...definition, art, modell: zugang.modell, extern: zugang };

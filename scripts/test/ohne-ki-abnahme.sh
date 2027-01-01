@@ -11,11 +11,15 @@
 #   3. genau die Container ohne KI, alle gesund; Status "OK"
 #   4. anmelden, App einspielen, Flow gegen eine feste OpenAI-Antwort
 #      und der KI-Zugang des Geraets (J67): Beleg, Bild, Rolle mit eigenem Modell;
-#      davor, ganz ohne KI, ein Flow mit Freigabe durch eine zweite Person (J73)
+#      davor, ganz ohne KI, ein Flow mit Freigabe durch eine zweite Person (J73);
+#      derselbe Flow mit Zugang: der Anbieter sieht nichts davon, auch gestoert (J77)
 #   5. sichern und den Datenbankabzug zurueckholen
 #   6. den Stapel neu starten, wie nach einem Stromausfall (systemd-Einheit)
 #   7. danach: Status "OK", App da, und die Selbstheilung hat NICHTS getan
 #   8. Speicher je Dienst
+#   9. derselbe Flow mit lokaler KI: mit Modell schreibt es den Satz zum Schluss,
+#      ohne Modell laeuft die Freigabe trotzdem (J77). Die lokale KI ist auch hier
+#      die Probe-App, sie spricht dafuer wie Ollama.
 #
 # ROT WIRD ER, wenn `llm-service` wieder irgendwo fest eingetragen ist: dann
 # entsteht sein Container (oder der Start scheitert an der NVIDIA-Laufzeit).
@@ -295,10 +299,10 @@ entscheidet() { # <token>: bestaetigt die offene Freigabe des Laufs, setzt $CODE
   ruf POST "/api/freigabe-anfragen/${anfrage:-0}/bestaetigen" '{}'
   TOK="$TOK_ADMIN"
 }
-freigabe_bis_zum_ende() { # <Beschriftung> [neustart]
+freigabe_bis_zum_ende() { # <Beschriftung> <Hinweis am Lauf, leer: der Satz vom Modell> [neustart]
   flow_startet flow=freigabe && lauf_wird wartend && ok=ja || ok=nein
   pruefe "$1: der Lauf haelt an der Freigabe" "$ok" "$STATUS $(rumpf | feld fehler)"
-  if [ "${2:-}" = neustart ]; then
+  if [ "${3:-}" = neustart ]; then
     docker compose restart dashboard-backend >/dev/null 2>&1
     offen="$(gesund 300)" && ok=ja || ok=nein
     pruefe "  das Backend ist nach dem Neustart gesund" "$ok" "$offen"
@@ -311,13 +315,20 @@ freigabe_bis_zum_ende() { # <Beschriftung> [neustart]
   pruefe "  die zweite Person bestaetigt" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE $(rumpf | head -c 200)"
   lauf_wird fertig && ok=ja || ok=nein
   pruefe "  der Lauf geht bis zum Ende" "$ok" "$STATUS $(rumpf | feld fehler)"
+  if [ -z "$2" ]; then
+    pruefe "  das Modell hat den Satz zum Schluss geschrieben, ohne Hinweis" \
+      "$([ "$(rumpf | feld hinweise)" = '[]' ] && grep -q '^Satz vom Modell: .*Freigabe erteilt von' <<<"$(rumpf | feld ergebnis)" && echo ja || echo nein)" \
+      "$(rumpf | feld ergebnis | tr '\n' ' ') $(rumpf | feld hinweise)"
+    return
+  fi
   pruefe "  das Ergebnis nennt die Freigabe und den Schritt danach" \
     "$(rumpf | feld ergebnis | tr '\n' ' ' | grep -q 'freigeben: Freigabe erteilt von .*nachsehen: .*"ok"' && echo ja || echo nein)" \
     "$(rumpf | feld ergebnis | tr '\n' ' ')"
-  pruefe "  und der Lauf sagt, dass keine KI dabei war" "$(ja grep -q 'keine KI eingerichtet' <<<"$(rumpf | feld hinweise.0)")"
+  pruefe "  und der Lauf sagt, warum kein Satz dabei ist" "$(ja grep -q "$2" <<<"$(rumpf | feld hinweise.0)")" "$(rumpf | feld hinweise)"
 }
-freigabe_bis_zum_ende "Flow ohne KI-Schritt"
-freigabe_bis_zum_ende "mit Neustart, waehrend er wartet" neustart
+KEINE_KI='keine KI beteiligt'
+freigabe_bis_zum_ende "Flow ohne KI-Schritt" "$KEINE_KI"
+freigabe_bis_zum_ende "mit Neustart, waehrend er wartet" "$KEINE_KI" neustart
 flow_laeuft flow=gemischt && ok=nein || ok=ja
 pruefe "ein Flow mit KI-Schritt nach der Freigabe scheitert" "$ok" "$STATUS"
 satz_statt_technik "  und sagt, was fehlt"
@@ -346,12 +357,32 @@ pruefe "llm/chat mit Bild: das Bild kommt beim Modell an" \
 belegfoto
 pruefe "Belegfoto auslesen: der Betrag kommt zurueck" "$(ja [ "$(rumpf | feld data.betrag)" = '12,50' ])" "HTTP $CODE $(rumpf | feld data)"
 pruefe "  und das Geraet hat das Foto gelesen" "$(ja grep -qi 'quittung' <<<"$(rumpf | feld extracted_text)")" "$(rumpf | feld extracted_text | tr '\n' ' ' | head -c 120)"
+zaehler() { ruf GET "/apps/$APP/api/zaehler"; rumpf | feld aufrufe; }
+stelle() { # <Abfrage>: die Probe-App verstellt den Anbieter oder die lokale KI
+  ruf POST "/apps/$APP/api/stellen?$1"
+  pruefe "Probe gestellt: $1" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"
+}
+vor="$(zaehler)"
+freigabe_bis_zum_ende "mit Zugang, Flow ohne KI-Schritt" "$KEINE_KI"
+nach="$(zaehler)"
+pruefe "  der Anbieter wurde dafuer nicht gefragt" "$([ -n "$vor" ] && [ "$vor" = "$nach" ] && echo ja || echo nein)" "$vor, danach $nach"
 flow_laeuft 'flow=rollenmodell' && ok=ja || ok=nein
 pruefe "Flow mit Rollenmodell laeuft durch" "$ok" "$STATUS $(rumpf | feld fehler)"
 pruefe "  ohne Hinweis" "$(ja [ "$(rumpf | feld hinweise)" = '[]' ])" "$(rumpf | feld hinweise)"
 flow_laeuft 'flow=rollenmodell&pruefung=HTTP%20500' && ok=ja || ok=nein
 pruefe "scheitert eine Rolle, sagt es der fertige Lauf" \
   "$([ "$ok" = ja ] && grep -q 'pruefer' <<<"$(rumpf | feld hinweise.0)" && echo ja || echo nein)" "$STATUS $(rumpf | feld hinweise)"
+pruefe "  und ihn hat der Anbieter gesehen (Gegenprobe zum Zaehler)" "$(ja [ "$(zaehler)" -gt "${nach:-0}" ])"
+
+echo "-- mit Zugang, der Anbieter ist gestoert (J77)"
+stelle anbieter=weg
+vor="$(zaehler)"
+freigabe_bis_zum_ende "gestoerter Anbieter, Flow ohne KI-Schritt" "$KEINE_KI"
+nach="$(zaehler)"
+pruefe "  der Anbieter wurde dafuer nicht gefragt" "$([ -n "$vor" ] && [ "$vor" = "$nach" ] && echo ja || echo nein)" "$vor, danach $nach"
+flow_laeuft flow=texte
+pruefe "ein Flow mit KI-Schritt scheitert dabei (Gegenprobe)" "$(ja [ "$STATUS" = fehler ])" "$STATUS"
+stelle anbieter=da
 docker compose logs --no-color dashboard-backend > "$ARBEIT/backend.log" 2>&1
 pruefe "der Schluessel steht in keinem Protokoll" "$([ "$(ja grep -q "$GEHEIM" "$ARBEIT/backend.log")" = nein ] && echo ja || echo nein)"
 
@@ -430,5 +461,30 @@ pruefe "die Pruefung nach dem Neustart besteht" "$(ja grep -q '^BESTANDEN' <<<"$
 abschnitt "8. Speicher je Dienst, im Leerlauf"
 docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}' | sort
 df -h / | tail -1
+
+# --- 9. Mit lokaler KI ---------------------------------------------------------------------------------
+abschnitt "9. Mit lokaler KI: der Satz zum Schluss, und ohne Modell trotzdem bis zum Ende"
+# Nur das Backend, und nur ueber seine Umgebung: die `.env` bleibt, wie sie ist.
+# Zuletzt, damit Abschnitt 7 die Selbstheilung ohne diesen Umbau misst.
+COMPOSE_PROFILES=lokale-ki LLM_SERVICE_HOST="arasul-app-$APP-live" LLM_SERVICE_PORT=8080 \
+  docker compose up -d --no-deps --no-build dashboard-backend 2>&1 | tail -3
+offen="$(gesund 300)" && ok=ja || ok=nein
+pruefe "das Backend ist gesund" "$ok" "$offen"
+pruefe "die App antwortet" "$(app_antwortet)" "HTTP $CODE"
+app_ruf contract
+pruefe "der Kontrakt sagt lokal" "$(ja [ "$(rumpf | feld data.ki.stand.betriebsart)" = lokal ])" "$(rumpf | feld data.ki.stand)"
+vor="$(zaehler)"
+stelle modell=da
+freigabe_bis_zum_ende "lokale KI, Flow ohne KI-Schritt" ''
+stelle modell=fehlt
+freigabe_bis_zum_ende "lokale KI ohne Modell, Flow ohne KI-Schritt" 'konnte keinen zusammenfassenden Text schreiben'
+# Nicht `texte`: der Flow hat seit 4c einen eigenen Anbieter.
+flow_laeuft flow=rollenmodell
+pruefe "ein Flow mit KI-Schritt scheitert dabei (Gegenprobe)" "$(ja [ "$STATUS" = fehler ])" "$STATUS"
+nach="$(zaehler)"
+pruefe "der eingetragene Anbieter wurde nie gefragt" "$([ -n "$vor" ] && [ "$vor" = "$nach" ] && echo ja || echo nein)" "$vor, danach $nach"
+docker compose up -d --no-deps --no-build dashboard-backend 2>&1 | tail -3
+offen="$(gesund 300)" && ok=ja || ok=nein
+pruefe "zurueckgestellt, alle Dienste gesund" "$ok" "$offen"
 
 ende
