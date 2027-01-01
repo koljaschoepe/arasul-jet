@@ -2,9 +2,10 @@ name: Release
 
 # Das Auslieferungsartefakt (Phase C10, 27.08.2026).
 #
-# Ein Tag `v<Nummer>` erzeugt ein GitHub-Release mit genau zwei Dateien:
-# `arasul-<Fassung>.tar.gz` und der zugehoerigen `.sha256`. Von dieser Datei
-# holt die Website das Artefakt: `/api/download` nimmt immer das neueste Release.
+# Ein Tag `v<Nummer>` erzeugt ein GitHub-Release mit `arasul-<Fassung>.tar.gz`,
+# der zugehoerigen `.sha256` und den fertigen Images fuer amd64 als `.tgz` (J70).
+# Website und Ara-Kit nehmen die erste Datei auf `.tar.gz`: davon darf es nur EINE
+# geben. `/api/download` nimmt immer das neueste Release.
 # Ein Tag liefert also an jeden zahlenden Kunden aus. Der Ablauf und die Form der
 # Adresse stehen in docs/ops/AUSLIEFERUNG.md.
 #
@@ -83,11 +84,17 @@ jobs:
           echo "fassung=$fassung" >> "$GITHUB_OUTPUT"
           echo "Fassung: $fassung"
 
+      - name: Images bauen (amd64)
+        env:
+          FASSUNG: ${{ steps.fassung.outputs.fassung }}
+        run: bash scripts/deploy/images-bauen.sh --fassung "$FASSUNG" --ausgabe dist/images
+
       - name: Artefakt bauen
+        env:
+          FASSUNG: ${{ steps.fassung.outputs.fassung }}
         run: |
-          bash scripts/deploy/artefakt-bauen.sh \
-            --ausgabe dist \
-            --fassung "${{ steps.fassung.outputs.fassung }}"
+          bash scripts/deploy/artefakt-bauen.sh --ausgabe dist --fassung "$FASSUNG" \
+            --images dist/images/arasul-images.txt
 
       # Ein Artefakt, das sich nicht auspacken laesst, faellt sonst erst am
       # Geraet des Kunden auf. Geprueft wird, was der Installer voraussetzt:
@@ -111,6 +118,20 @@ jobs:
           [ "$gemeldet" = "$fassung" ] || { echo "Fassung im Artefakt: \"$gemeldet\"" >&2; exit 1; }
           bash -n "$wurzel/install.sh"
           echo "Artefakt in Ordnung: $(du -h "dist/arasul-${fassung}.tar.gz" | cut -f1)"
+
+      # Die Dateien, wie sie gleich am Release liegen, mit der Liste aus dem
+      # Artefakt und dem Skript des Geraets. Vorher sind die gebauten Images weg.
+      - name: Images laden, wie es das Geraet tut
+        env:
+          FASSUNG: ${{ steps.fassung.outputs.fassung }}
+        run: |
+          log_info() { echo "$*"; }; log_success() { echo "$*"; }; log_warning() { echo "$*"; }
+          source "pruefung/arasul-$FASSUNG/scripts/lib/fertige-images.sh"
+          for dienst in $EIGENE_DIENSTE; do docker rmi "arasul-platform-$dienst:$FASSUNG" >/dev/null; done
+          ARASUL_IMAGES_QUELLE="$PWD/dist/images"
+          fertige_images_laden "$PWD/pruefung/arasul-$FASSUNG" $EIGENE_DIENSTE
+          [ -z "$IMAGES_ZU_BAUEN" ] || { echo "Nicht zu laden: $IMAGES_ZU_BAUEN" >&2; exit 1; }
+          [ "$(ls dist dist/images | grep -c '\.tar\.gz$')" = 1 ]
 
       - name: Als Workflow-Artefakt anhaengen
         uses: actions/upload-artifact@v4
@@ -143,4 +164,5 @@ jobs:
             --title "Arasul ${FASSUNG}" \
             --notes-file "$notizen" \
             "dist/arasul-${FASSUNG}.tar.gz" \
-            "dist/arasul-${FASSUNG}.tar.gz.sha256"
+            "dist/arasul-${FASSUNG}.tar.gz.sha256" \
+            dist/images/*.tgz

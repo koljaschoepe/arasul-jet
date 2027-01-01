@@ -9,11 +9,10 @@
 #      dist/arasul-20260827-a1b2c3d.tar.gz.sha256
 #
 # WAS DRIN IST: der Quellstand dieses Repos, so wie ihn ein Jetson zum Bauen
-# und Betreiben braucht. KEINE Docker-Images. Das ist keine Sparsamkeit,
-# sondern eine Folge der Hardware: die Images tragen CUDA und laufen auf ARM64
-# mit der NVIDIA-Laufzeit des Geraets. Ein GitHub-Laeufer ist x86 und hat
-# keine GPU; was er baute, liefe am Orin nicht. Das Geraet baut deshalb selbst
-# (`./arasul bootstrap`), und das Artefakt ist der Bauplan, nicht das Gebaeude.
+# und Betreiben braucht. Docker-Images liegen NICHT darin, sondern fuer amd64
+# als eigene Dateien daneben am Release (J70, `scripts/deploy/images-bauen.sh`);
+# mit `--images` traegt das Artefakt die Liste, die sie mit Digest nennt. Ein
+# Jetson baut selbst: seine Images laufen auf ARM64, die der KI mit CUDA.
 #
 # WAS NICHT DRIN IST: `.git`, `.github`, `.claude`, `tests/`, `docs/plans`,
 # `docs/archive`, `node_modules`, alles Unversionierte. Der Inhalt kommt aus
@@ -44,12 +43,16 @@ source "${SCRIPT_DIR}/../lib/fassung.sh"
 AUSGABE="${WURZEL}/dist"
 FASSUNG=""
 COMMIT_ISH="HEAD"
+IMAGES=""
+IMAGES_QUELLE=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --ausgabe)  AUSGABE="$2"; shift 2 ;;
     --fassung)  FASSUNG="$2"; shift 2 ;;
     --commit)   COMMIT_ISH="$2"; shift 2 ;;
+    --images)   IMAGES="$2"; shift 2 ;;
+    --images-quelle) IMAGES_QUELLE="$2"; shift 2 ;;
     --hilfe|-h)
       cat <<'HILFE'
 Aufruf: scripts/deploy/artefakt-bauen.sh [Optionen]
@@ -58,6 +61,9 @@ Aufruf: scripts/deploy/artefakt-bauen.sh [Optionen]
   --fassung <Nummer>       Fassung von Hand (Vorgabe: aus dem Bau, siehe
                            scripts/lib/fassung.sh: Tag oder Datum plus SHA)
   --commit <ref>           welcher Stand (Vorgabe: HEAD)
+  --images <Liste>         arasul-images.txt aus images-bauen.sh; ohne sie baut
+                           das Geraet alle Images selbst
+  --images-quelle <URL>    wo ihre Dateien liegen (Vorgabe: das Release)
 
 Ergebnis: <Ausgabe>/arasul-<Fassung>.tar.gz und die zugehoerige .sha256.
 HILFE
@@ -136,6 +142,19 @@ cat > "${BAUM}/arasul-release.json" <<JSON
   "repo": "${RELEASE_REPO}"
 }
 JSON
+
+# Die Liste der fertigen Images (J70). Die Fassung muss dieselbe sein: unter ihr
+# sucht das Geraet die Images, auch auf dem Weg zurueck.
+if [ -n "$IMAGES" ]; then
+  if [ "$(sed -n 's/^fassung //p' "$IMAGES")" != "$FASSUNG" ]; then
+    echo "${IMAGES} gehoert nicht zur Fassung ${FASSUNG}." >&2
+    exit 1
+  fi
+  {
+    cat "$IMAGES"
+    echo "quelle ${IMAGES_QUELLE:-https://github.com/${RELEASE_REPO}/releases/download/v${FASSUNG}}"
+  } > "${BAUM}/arasul-images.txt"
+fi
 
 # Das Designsystem als Paket (Phase H6, 29.08.2026). Das Artefakt IST der
 # Traeger: das Ara-Kit packt es nach `.ara/mirror/` aus und spiegelt

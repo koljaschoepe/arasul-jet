@@ -582,7 +582,7 @@ Was dabei gleich bleibt: das Administratorpasswort, der Kit-Schlüssel, das
 Zertifikat (kein Browser warnt neu) und die Datenbank. Was sich ändert: die
 Fassung.
 
-Die Images werden gebaut, **während das Gerät noch läuft**; abgeschaltet
+Die Images werden geladen oder gebaut, **während das Gerät noch läuft**; abgeschaltet
 wird erst danach, und der Wechsel kostet ein paar Minuten. Findet `install.sh`
 etwas Zweideutiges, Daten ohne auffindbares Gerät, oder zwei Verzeichnisse,
 die beide das Gerät sein könnten, hält es an und sagt, was zu tun ist.

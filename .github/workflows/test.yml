@@ -653,6 +653,11 @@ jobs:
       - name: Installation wiederholbar, niemand ausgesperrt
         run: bash scripts/test/installation-wiederholbar.sh
 
+      # Fertige Images (J70): was das Geraet laedt, was es baut, und dass ein
+      # falscher Inhalt nie startet. Den echten Weg geht der Job "Fertige Images".
+      - name: Fertige Images laden oder bauen
+        run: bash scripts/test/fertige-images.sh
+
       - name: Drosselzahlen (Backend und Abnahmen nennen dieselben Drosseln)
         run: python3 scripts/test/drosselzahlen.py --wurzel .
 
@@ -1155,6 +1160,122 @@ jobs:
           done
 
   # ----------------------------------------------------------------------------
+  # Fertige Images (J70, 01.01.2027). Dasselbe Skript wie im Release baut sie,
+  # dreimal mit eigener Fassung und damit eigenen Digests. Danach geht ein leerer
+  # x86-Rechner den Weg eines Kunden: installieren, aktualisieren, zurueck, ohne
+  # einen Bau, und einmal mit Luecken. Die Schritte stehen im Kopf von
+  # `scripts/test/fertige-images-abnahme.sh`.
+  # ----------------------------------------------------------------------------
+  fertige-images-bauen:
+    name: Fertige Images bauen (amd64)
+    needs: changes
+    if: needs.changes.outputs.spark == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Drei Fassungen bauen
+        run: |
+          for fassung in 99.0.0 99.0.1 99.0.2; do
+            bash scripts/deploy/images-bauen.sh --fassung "$fassung" --ausgabe "/tmp/images/$fassung"
+          done
+          cat /tmp/images/99.0.0/arasul-images.txt
+
+      - uses: actions/upload-artifact@v4
+        with: { name: fertige-images-99.0.0, path: /tmp/images/99.0.0, retention-days: 1, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: fertige-images-99.0.1, path: /tmp/images/99.0.1, retention-days: 1, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: fertige-images-99.0.2, path: /tmp/images/99.0.2, retention-days: 1, compression-level: 0 }
+
+  fertige-images:
+    name: Fertige Images (installieren, Update, zurueck, ${{ matrix.speicher }})
+    needs: [changes, fertige-images-bauen]
+    if: needs.changes.outputs.spark == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Wo Docker Images ablegt, entscheidet, welchen Digest es als Id nennt.
+        # Beide Arten stehen bei Kunden.
+        speicher: [containerd, overlay2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fertige-images-*
+          path: /tmp/geholt
+
+      # Ein eigener Ordner fuer Docker: was der Laeufer mitbringt, zaehlt sonst als
+      # Grundabbild oder Zwischenspeicher mit.
+      - name: Ein leeres Docker von get.docker.com (${{ matrix.speicher }})
+        env:
+          SPEICHER: ${{ matrix.speicher }}
+        run: |
+          set -eu
+          sudo rm -f /usr/local/lib/docker/cli-plugins/docker-compose /etc/apt/sources.list.d/docker.*
+          curl -fsSL --retry 3 https://get.docker.com -o /tmp/get-docker.sh
+          sudo sh /tmp/get-docker.sh
+          an=false; if [ "$SPEICHER" = containerd ]; then an=true; fi
+          sudo systemctl stop docker.socket docker
+          echo "{\"data-root\": \"/srv/docker\", \"features\": {\"containerd-snapshotter\": $an}}" | sudo tee /etc/docker/daemon.json
+          sudo systemctl start docker
+          stand=$(sudo docker info --format '{{.Driver}} {{.DriverStatus}}')
+          echo "$stand"
+          case "$stand" in *containerd.snapshotter*) ist=containerd ;; *) ist=overlay2 ;; esac
+          [ "$ist" = "$SPEICHER" ]
+
+      - name: Drei Artefakte, die ihre Images nennen
+        run: |
+          set -eu
+          mkdir -p /tmp/images
+          for fassung in 99.0.0 99.0.1 99.0.2; do
+            bash scripts/deploy/artefakt-bauen.sh --ausgabe /tmp/dist --fassung "$fassung" \
+              --images "/tmp/geholt/fertige-images-$fassung/arasul-images.txt" --images-quelle http://127.0.0.1:8099
+            mv "/tmp/geholt/fertige-images-$fassung"/*.tgz /tmp/images/
+          done
+
+      # Warum UID 1000 und /srv: siehe Job ohne-ki.
+      - name: Benutzer mit UID 1000
+        run: |
+          set -eu
+          name=$(getent passwd 1000 | cut -d: -f1 || true)
+          if [ -z "$name" ]; then
+            name=arasul
+            sudo useradd -m -u 1000 -s /bin/bash "$name"
+          fi
+          sudo usermod -aG docker "$name"
+          echo "$name ALL=(ALL) NOPASSWD:ALL" | sudo tee "/etc/sudoers.d/90-$name" >/dev/null
+          sudo mkdir -p /srv/arasul
+          sudo cp -R scripts /srv/pruefung
+          sudo chown -R "$name": /srv/arasul /srv/pruefung /tmp/images /tmp/dist
+          echo "GERAET_BENUTZER=$name" >> "$GITHUB_ENV"
+
+      - name: Installieren, aktualisieren, zurueck, mit Luecken
+        timeout-minutes: 50
+        run: |
+          sudo -H -u "$GERAET_BENUTZER" bash /srv/pruefung/test/fertige-images-abnahme.sh \
+            /tmp/dist /tmp/images /srv/arasul > >(tee /tmp/abnahme.log) 2>&1
+          sed -n '/^| Schritt/,/^Zu laden/p' /tmp/abnahme.log >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Wenn es rot ist, Container und Protokolle
+        if: failure() || cancelled()
+        run: |
+          docker ps -a || true
+          docker images || true
+          df -h / || true
+          for d in $(docker ps -a --format '{{.Names}}'); do
+            echo "::group::logs $d"
+            docker logs --tail 60 "$d" 2>&1 || true
+            echo "::endgroup::"
+          done
+
+  # ----------------------------------------------------------------------------
   # Ein gemieteter Server (J69, 31.12.2026): eine VM mit 2 Kernen, 4 GB, ohne
   # IPv6 im Kern, nur mit `root` und mit einer oeffentlichen Adresse. Darin laeuft
   # dieselbe Abnahme wie im Job darueber; danach prueft der Laeufer von aussen,
@@ -1162,11 +1283,15 @@ jobs:
   # waehlt. Die Schritte stehen im Kopf von `scripts/test/mietserver-vm.sh`.
   # ----------------------------------------------------------------------------
   mietserver:
-    name: Mietserver (VM, 4 GB, ohne IPv6, Ports von aussen)
-    needs: changes
+    name: Mietserver (VM, 4 GB, ohne IPv6, Images ${{ matrix.images }})
+    needs: [changes, fertige-images-bauen]
     if: needs.changes.outputs.spark == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        images: [gebaut, geladen]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -1178,12 +1303,28 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils wireguard-tools
           ls -l /dev/kvm
 
-      - name: Artefakt bauen
+      - name: Artefakt bauen (der Server baut selbst)
+        if: matrix.images == 'gebaut'
         run: bash scripts/deploy/artefakt-bauen.sh --ausgabe /tmp/dist
+
+      - name: Fertige Images holen
+        if: matrix.images == 'geladen'
+        uses: actions/download-artifact@v4
+        with:
+          name: fertige-images-99.0.0
+          path: /tmp/images
+
+      - name: Artefakt bauen (es nennt fertige Images)
+        if: matrix.images == 'geladen'
+        run: |
+          bash scripts/deploy/artefakt-bauen.sh --ausgabe /tmp/dist --fassung 99.0.0 \
+            --images /tmp/images/arasul-images.txt --images-quelle http://203.0.113.1:8099
 
       - name: Mieten, installieren, von aussen pruefen
         timeout-minutes: 65
-        run: sudo bash scripts/test/mietserver-vm.sh /tmp/dist/arasul-*.tar.gz tests/probe-arten
+        env:
+          IMAGES: ${{ matrix.images == 'geladen' && '/tmp/images' || '' }}
+        run: sudo bash scripts/test/mietserver-vm.sh /tmp/dist/arasul-*.tar.gz tests/probe-arten ${IMAGES:+"$IMAGES"}
 
   # ----------------------------------------------------------------------------
   # Haertung und Wiederaufnahme (J72, 31.12.2026): eine VM, von aussen gemessen und
@@ -1276,6 +1417,8 @@ jobs:
         installation,
         spark-trockenlauf,
         ohne-ki,
+        fertige-images-bauen,
+        fertige-images,
         mietserver,
         haertung,
       ]
@@ -1304,6 +1447,8 @@ jobs:
             Installation=${{ needs.installation.result }}
             SparkTrockenlauf=${{ needs.spark-trockenlauf.result }}
             OhneKI=${{ needs.ohne-ki.result }}
+            ImagesBauen=${{ needs.fertige-images-bauen.result }}
+            FertigeImages=${{ needs.fertige-images.result }}
             Mietserver=${{ needs.mietserver.result }}
             Haertung=${{ needs.haertung.result }}
         run: |
@@ -1318,7 +1463,7 @@ jobs:
             # Pfadpruefungszeile setzt fehler=1. Wer hier etwas aendert, darf
             # sich also nicht auf eine Reihenfolge verlassen, die dieser Block
             # gar nicht erzwingt. Aus der Review von #454.
-            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "Mietserver" ] || [ "$name" = "Haertung" ]; } && [ "$ergebnis" = "skipped" ]; then
+            if { [ "$name" = "Docker" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "ImagesBauen" ] || [ "$name" = "FertigeImages" ] || [ "$name" = "Mietserver" ] || [ "$name" = "Haertung" ]; } && [ "$ergebnis" = "skipped" ]; then
               printf '%-13s %s (keine betroffenen Pfade)\n' "$name" "$ergebnis"
               continue
             fi

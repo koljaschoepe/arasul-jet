@@ -6,9 +6,10 @@
 > Aktualisierung 29.08.).
 
 Ein Satz vorweg: **das Artefakt ist der Bauplan, nicht das Gebäude.** Es
-enthält den Quellstand, keine Docker-Images. Die Images tragen CUDA, laufen auf
-ARM64 mit der NVIDIA-Laufzeit des Jetson, und ein GitHub-Läufer ist x86 ohne
-GPU. Das Gerät baut deshalb selbst, beim ersten Start.
+enthält den Quellstand, keine Docker-Images. Für x86-Server liegen die Images
+fertig daneben am Release, und das Artefakt nennt sie mit Digest
+([Fertige Images](#fertige-images-j70)). Ein Jetson baut selbst, beim ersten
+Start: seine Images laufen auf ARM64, die der KI mit CUDA.
 
 ## Der Weg in drei Schritten
 
@@ -16,7 +17,7 @@ GPU. Das Gerät baut deshalb selbst, beim ersten Start.
 Tag `v1.2.0` im Jet-Repo
    └─ .github/workflows/release.yml
         └─ scripts/deploy/artefakt-bauen.sh
-             └─ arasul-1.2.0.tar.gz  (+ .sha256)
+             └─ arasul-1.2.0.tar.gz  (+ .sha256, + arasul-image-*.tgz)
                   └─ GitHub-Release am öffentlichen Jet-Repo
                        └─ /api/download der Website nimmt das neueste
                             └─ curl …/api/install | sh -s -- --token=…
@@ -169,6 +170,51 @@ ist, kommt aus der machine-id des Hosts (`/etc/machine-id`, nur lesbar nach
 `/arasul/host/machine-id`), nicht aus dem Container — dessen MAC ist nach jedem
 Deploy eine andere. Er ändert sich mit einer Neuinstallation des
 Betriebssystems, nicht mit einem Update von Arasul.
+
+### Fertige Images (J70)
+
+Der Release-Lauf baut die sieben eigenen Images für **amd64**
+(`scripts/deploy/images-bauen.sh`, mit dem Compose des Produkts) und hängt je
+Dienst eine Datei an das Release: `arasul-image-<Dienst>-<Fassung>-amd64.tgz`.
+Im Artefakt liegt dazu `arasul-images.txt`:
+
+```
+fassung 1.2.0
+image amd64 <Dienst> <Bytes> <SHA-256 der Datei> <Digest Konfiguration> <Digest Manifest> <Datei>
+quelle https://github.com/<Repo>/releases/download/v1.2.0
+```
+
+Zwei Digests, weil Docker je nach Speicherart den einen oder den anderen als
+Kennung eines Images nennt.
+
+**Was das Gerät tut** (`scripts/lib/fertige-images.sh`, gerufen vom Bootstrap,
+also bei Installation, Update und Rückweg): Datei holen, Prüfsumme prüfen,
+laden, Digest prüfen, erst dann unter dem Namen ablegen, den Compose startet.
+**Was sich nicht laden lässt, baut es wie bisher**, je Dienst einzeln; nach zwei
+vergeblichen Versuchen hintereinander fragt es nicht weiter. Jedes geladene
+Image behält daneben den Namen seiner Fassung. Der Rückweg findet die Images der
+vorigen Fassung deshalb am Gerät und lädt nichts. Aufgeräumt wird beim
+Einspielen: die neue und die vorige Fassung bleiben.
+
+**Gebaut wird weiterhin:**
+
+- auf ARM64 (Jetson, DGX Spark), dafür gibt es keine fertigen Images;
+- die KI-Dienste `llm-service` und `embedding-service`, auf jedem Gerät;
+- das Terminal, wenn es jemand einschaltet;
+- in einem Git-Verzeichnis, dort kann der Quellstand ein anderer sein;
+- mit `ARASUL_SELBST_BAUEN=ja ./install.sh`, etwa nach einer Änderung an den Quellen.
+
+**Warum Dateien am Release und keine Registry:** sie liegen dort, wo das
+Artefakt liegt, kosten nichts und brauchen am Gerät keine Anmeldung. Die Adresse
+steht im Artefakt (`artefakt-bauen.sh --images-quelle`); zieht der Download um,
+ziehen die Images mit, ohne dass sich am Gerät etwas ändert. Zugangsdaten gehören
+nie in die Liste. Ohne Internet: die Dateien in einen Ordner legen und
+`ARASUL_IMAGES_QUELLE=/pfad ./install.sh` (Postgres, Traefik und der Docker-Proxy
+kommen weiter von Docker Hub).
+
+**Der Name endet auf `.tgz` und nie auf `.tar.gz`.** Website und Ara-Kit nehmen am
+Release die erste Datei auf `.tar.gz`; das muss das Artefakt bleiben. Der
+Release-Lauf prüft das.
 
 ### Das Artefakt trägt das Designsystem (Phase H6)
 
@@ -483,7 +529,8 @@ token`), danach ein zweiter Rückweg. Jetzt: der Hilfscontainer hat keinen
   seine Kennung schon im Protokoll, tut das Skript nichts).
 - Der **Rückweg baut Images** und hängt damit an der Registry. Er versucht es
   deshalb bis zu dreimal. Ein Rückweg, der offline gehen soll, müsste ohne
-  Metadatenabfrage bauen; das ist offen.
+  Metadatenabfrage bauen; das ist auf ARM64 offen. Auf x86 liegen die Images
+  der vorigen Fassung noch am Gerät (J70).
 
 **Zweiter Versuch am echten Orin am 02.10.2026, 11:14 bis 11:33: GRÜN.** Von
 `arasul-0.8.14` auf `v0.8.15`, `POST /api/v1/external/update` mit einem Schlüssel
@@ -571,7 +618,7 @@ letzten nicht.
 
 ### `./arasul update` ist weiterhin kein Update
 
-Es baut nur den lokalen Baum neu (`docker compose pull|build|up`) und holt
+Es lädt oder baut nur die Images des lokalen Baums neu und holt
 keinen neuen Stand. Den alten Weg über ein `.araupdate`-Paket gibt es seit dem
 06.10.2026 nicht mehr; er lief an keinem Gerät (kein `docker`-Programm im
 Backend-Container). Der Weg auf eine neue Fassung ist das Artefakt, und seit
@@ -635,7 +682,7 @@ Bootstrap voraussetzt und was ein unbeaufsichtigter Lauf nicht erfragen kann:
    der Bootstrap mit der Erstausgabe endet und nichts sie nach oben schieben
    soll. Bei einer Aktualisierung ist derselbe Schritt der, der die Unit vom
    alten auf das neue Verzeichnis umhängt.
-7. `./arasul bootstrap` — Hardware, Zertifikate, Images bauen, Datenbank,
+7. `./arasul bootstrap` — Hardware, Zertifikate, Images laden oder bauen, Datenbank,
    Dienste, Admin, Kit-Schlüssel, **Standardmodell** (im Hintergrund, siehe
    unten), Rauchtest, Härtung, **Erstausgabe**. Der Bootstrap
    sagt das letzte Wort; `install.sh` gibt an ihn ab (`exec`). Bei einer
@@ -712,8 +759,8 @@ den Schaltern.
 ### Kleine Server (J69)
 
 Ab 2 Kernen und 4 GB Arbeitsspeicher. Unter 14 GB nimmt die Installation
-kleinere Grenzen je Dienst und `postgresql.klein.conf`, und die Images werden
-nacheinander gebaut. 8 GB sind die Empfehlung, sobald Apps dazukommen.
+kleinere Grenzen je Dienst und `postgresql.klein.conf`. Die Images kommen fertig
+vom Release; was gebaut werden muss, entsteht nacheinander. 8 GB sind die Empfehlung, sobald Apps dazukommen.
 
 ### Das Standardmodell kommt mit (J35, 25.09.2026)
 
@@ -913,7 +960,8 @@ Drei Stufen, und jede misst etwas, das die anderen nicht sehen:
 | CI, `aktualisierung-abnahme.sh`     | Derselbe Job, zweiter Zug: Artefakt A installieren, den Zustand eines benutzten Geräts anlegen (Geheimnisse, Geräte-CA, eine App, ein Flow, eine Sicherung, Protokolle), Artefakt B daneben auspacken und `./install.sh` darin — **ohne** ihm zu sagen, wo A steht. Gemessen wird: dieselben Geheimnisse, jedes Zustandsstück da, neue Fassung, Rechte unverändert, A leer und mit `ABGEGEBEN.txt`, `./arasul` weigert sich dort. Dazu die Gegenprobe (Volumes ohne auffindbare Installation → Abbruch, ohne eine `.env` zu schreiben) und der Weg von Hand (`--uebernehmen`). |
 | CI, `aktualisierung-von-release.sh` | Derselbe Job: das veröffentlichte Paket 0.9.0 (an seiner Prüfsumme gemessen) legt das Gerät an und spielt diesen Stand mit seinem eigenen `fassung-einspielen.sh` ein. Beide KI-Dienste, jeder andere Dienst und jedes Volume von vorher bleiben, auch neben dem Firmenordner und nach dem Rückweg. Gemessen an dem, was Compose starten würde, ohne Bau der Images.                                                                                                                                                                                                           |
 | CI, Job `Ohne lokale KI`            | `./install.sh --ohne-lokale-ki` bis zum Ende auf x86 ohne Grafikkarte: anmelden, App einspielen, ein Flow ohne KI-Schritt mit Freigabe durch eine zweite Person, auch über einen Neustart (J73), Flow gegen eine feste OpenAI-Antwort, der KI-Zugang des Geräts mit Belegfoto, Bild und Rollenmodell (J67), sichern, Neustart über die systemd-Einheit, Status OK, keine Heilung, Speicher je Dienst (`scripts/test/ohne-ki-abnahme.sh`, J66).                                                                                                                                 |
-| CI, Job `Mietserver`                | Eine VM mit 2 Kernen, 4 GB, ohne IPv6 im Kern und mit öffentlicher Adresse: Vorabprüfung, Benutzer anlegen, die Abnahme ohne lokale KI, dann Portprüfung von einer zweiten Adresse über IPv4 und IPv6, mit Gegenprobe (`scripts/test/mietserver-vm.sh`).                                                                                                                                                                                                                                                                                                                       |
+| CI, Job `Fertige Images`            | Ein leerer x86-Rechner installiert, aktualisiert und geht zurück, ohne einen Bau: jeder Container läuft mit dem Digest aus dem Artefakt, der Bau-Zwischenspeicher bleibt leer. Danach ein Update, bei dem Dateien fehlen und eine verdreht ist. Mit Dauer und Platte, in beiden Speicherarten von Docker (`scripts/test/fertige-images-abnahme.sh`, J70). |
+| CI, Job `Mietserver`                | Zweimal, mit gebauten und mit geladenen Images. Eine VM mit 2 Kernen, 4 GB, ohne IPv6 im Kern und mit öffentlicher Adresse: Vorabprüfung, Benutzer anlegen, die Abnahme ohne lokale KI, dann Portprüfung von einer zweiten Adresse über IPv4 und IPv6, mit Gegenprobe (`scripts/test/mietserver-vm.sh`).                                                                                                                                                                                                                                                                                                                       |
 | `bootstrap-abnahme.sh`              | Am Gerät nach dem Reset: laufen alle Dienste bis `document-indexer` und `self-healing-agent`, gibt es einen gültigen Kit-Schlüssel, antwortet `/api/health`, sind die App-Container von vorher weg.                                                                                                                                                                                                                                                                                                                                                                            |
 | `auslieferung-abnahme.sh`           | Über die Schnittstelle: Fassung, CA-Zertifikat, Namen im Zertifikat, TLS ohne SNI, Kit-Schlüssel.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 

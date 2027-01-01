@@ -52,6 +52,8 @@
 
 ## 4. Images bauen & pullen
 
+- [ ] Auf x86 meldet der Bootstrap „Fertige Images der Fassung … 7 von 7 bereit“ und
+      baut nur, was er nicht laden konnte (J70).
 - [ ] ⚠️ **Regressionsschutz — alle Custom-Images gebaut.** `build_images` baut u. a.
       `llm-service` **und** `document-indexer` (früher fehlten beide → versteckter Build
       mitten im Start). `docker compose build` läuft ohne „missing service".

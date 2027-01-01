@@ -24,7 +24,7 @@
 #   1. Das neue Artefakt neben das laufende Verzeichnis auspacken
 #      (`arasul-<fassung>/`) und pruefen, dass es die Fassung ist, die es sein soll.
 #   2. `install.sh` darin laufen lassen. Das uebernimmt den Zustand (rename,
-#      keine Kopie), baut die Images WAEHREND der alte Stapel noch laeuft und
+#      keine Kopie), laedt oder baut die Images WAEHREND der alte Stapel noch laeuft und
 #      schaltet erst danach um -- docs/ops/AUSLIEFERUNG.md.
 #   3. Warten, bis die Container gesund sind.
 #   4. Aufraeumen: abgegebene Fassungsordner bis auf den letzten Vorgaenger,
@@ -57,6 +57,8 @@ ABGEGEBEN='ABGEGEBEN.txt'
 
 # shellcheck source=../lib/fassung.sh
 source "${ALT}/scripts/lib/fassung.sh"
+# shellcheck source=../lib/fertige-images.sh
+source "${ALT}/scripts/lib/fertige-images.sh"
 
 ART="${1:-}"
 LAUF=""
@@ -251,7 +253,8 @@ rueckweg() {
   local zusatz=()
   [ "${FASSUNG_NUR_VORBEREITEN:-}" = 1 ] && zusatz+=(--nur-vorbereiten)
   [ -n "$name" ] && zusatz+=(--name "$name")
-  # Bis zu dreimal: der Rueckweg baut Images, und eine Registry, die gerade 502
+  # Bis zu dreimal: liegen die Images der vorigen Fassung nicht mehr da (J70),
+  # laedt oder baut der Rueckweg sie, und eine Registry, die gerade 502
   # sagt (Docker Hub am Orin am 02.10.2026, "failed to fetch anonymous token"),
   # soll das Geraet nicht auf der neuen Fassung stehen lassen. Der zweite Anlauf
   # findet den Zustand schon im Zielordner und baut nur weiter.
@@ -306,8 +309,11 @@ aufraeumen() {
 
   # Verwaiste Images: nur, was keinen Namen mehr traegt und von keinem Container
   # gebraucht wird. Zusammen mit dem Weg zurueck vertraeglich -- ein Image der
-  # vorigen Fassung hat seinen Namen.
-  [ "${FASSUNG_NUR_VORBEREITEN:-}" = 1 ] || docker image prune -f >/dev/null 2>&1 || true
+  # vorigen Fassung hat seinen Namen. Davor fallen die Namen aller aelteren (J70).
+  if [ "${FASSUNG_NUR_VORBEREITEN:-}" != 1 ]; then
+    fertige_images_aufraeumen "$NACH" "$VON"
+    docker image prune -f >/dev/null 2>&1 || true
+  fi
   sagen "Aufgeraeumt: ${entfernt} Fassungsordner, davon bleibt der letzte Vorgaenger (${behalten})."
 }
 
@@ -397,7 +403,7 @@ zusatz=(--ssh-behalten)
 [ "${FASSUNG_NUR_VORBEREITEN:-}" = 1 ] && zusatz+=(--nur-vorbereiten)
 [ -n "$NETZNAME" ] && zusatz+=(--name "$NETZNAME")
 
-status laeuft installieren "Die Images werden gebaut, das Gerät läuft solange weiter"
+status laeuft installieren "Die Images werden geladen oder gebaut, das Gerät läuft solange weiter"
 sagen "install.sh in ${NEU}"
 (cd "$NEU" && bash ./install.sh --uebernehmen "$ALT" "${zusatz[@]}")
 ERGEBNIS=$?
@@ -426,6 +432,7 @@ if rueckweg "$ALT" "$NEU" && gesund_warten; then
   # frisch ausgepackt. Liegt der Zustand noch im alten Ordner, hat er ohnehin
   # nie ein Geraet getragen.
   if [ -f "${NEU}/${ABGEGEBEN}" ] || [ -f "${ALT}/.env" ]; then loeschen "$NEU"; fi
+  [ "${FASSUNG_NUR_VORBEREITEN:-}" = 1 ] || fertige_images_aufraeumen "$VON"
   exit 1
 fi
 status rueckweg_fehlgeschlagen rueckweg "Die Fassung ${NACH} ließ sich nicht einspielen, und auch der Weg zurück ist gescheitert. Protokoll: lauf.log"

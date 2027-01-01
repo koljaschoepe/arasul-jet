@@ -107,9 +107,17 @@ pruefe "hat keine .env geschrieben" "$(ja [ ! -e .env ])"
 
 # --- 2. Die Installation -------------------------------------------------------------
 abschnitt "2. ./install.sh --ohne-lokale-ki"
+belegt_mb() { df -Pm . | awk 'NR == 2 { print $3 }'; }
+vor_mb="$(belegt_mb)"; vor_s=$SECONDS
 bash ./install.sh --ohne-lokale-ki --ssh-behalten --passwort "$PASSWORT" </dev/null
 rc=$?
 pruefe "install.sh endet mit 0" "$(ja [ "$rc" -eq 0 ])" "Rueckgabe $rc"
+echo "Gemessen: Installation $((SECONDS - vor_s)) s, danach $(($(belegt_mb) - vor_mb)) MB mehr belegt"
+# Nennt das Artefakt fertige Images (J70), darf hier nichts gebaut worden sein.
+if [ -f arasul-images.txt ]; then
+  gebaut="$(docker system df --format '{{.Type}} {{.TotalCount}}' | sed -n 's/^Build Cache //p')"
+  pruefe "fertige Images geladen, nichts gebaut" "$(ja [ "$gebaut" = 0 ])" "Bau-Zwischenspeicher: $gebaut"
+fi
 [ -f .env ] || ende
 pruefe "die .env haelt die Wahl fest" "$(ja [ "$(lokale_ki_wahl .env)" = nein ])"
 pruefe "die .env nennt das Profil nicht" "$([ "$(ja lokale_ki_an .env)" = nein ] && echo ja || echo nein)"

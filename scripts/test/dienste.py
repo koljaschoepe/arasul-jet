@@ -23,7 +23,8 @@ WAS HIER GEPRUEFT WIRD, dreierlei:
      genannt zu werden). Gerechnet wird die Huelle, nicht die Liste: sonst
      waere `docker-proxy` ein falscher Alarm und `backup-service` -- den zieht
      niemand mit -- waere durchgerutscht.
-  2. BAU. Jeder Dienst mit `build:` steht in der Liste von `build_images()`.
+  2. BAU. Jeder Dienst mit `build:` steht in `EIGENE_DIENSTE`
+     (scripts/lib/fertige-images.sh), aus der `build_images()` laedt und baut.
      Fehlt er dort, baut ihn `docker compose up` spaeter unsichtbar mit; der
      Bootstrap meldet dann Minuten nichts und sieht aus wie haengend.
   3. DAUERLAUF. Die Soll-Dienste in `dauerlauf-bericht.sh` sind genau die
@@ -216,6 +217,15 @@ def ki_pruefen(wurzel: Path, dienste: dict[str, dict], arasul: str) -> int:
     return fehler
 
 
+def eigene_dienste(wurzel: Path) -> set[str]:
+    """Was Bootstrap und Release bauen oder laden (J70)."""
+    lib = (wurzel / "scripts/lib/fertige-images.sh").read_text(encoding="utf-8")
+    m = re.search(r"^EIGENE_DIENSTE='([^']*)'", lib, re.M)
+    if not m:
+        raise SystemExit("scripts/lib/fertige-images.sh: EIGENE_DIENSTE nicht gefunden")
+    return set(m.group(1).split())
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--wurzel", default=Path(__file__).resolve().parents[2], type=Path)
@@ -227,7 +237,7 @@ def main() -> int:
 
     arasul = (args.wurzel / "arasul").read_text(encoding="utf-8")
     gestartet = genannt(block(arasul, "start_services"), r"docker compose up -d (.+)$")
-    gebaut = genannt(block(arasul, "build_images"), r"docker compose build --parallel (.+?) 2>&1")
+    gebaut = eigene_dienste(args.wurzel)
 
     fehler = 0
 
@@ -237,7 +247,13 @@ def main() -> int:
         fehler += 1
 
     for name in sorted(zu_bauen - gebaut):
-        print(f"FEHLT  arasul build_images(): {name} hat build:, wird aber nicht gebaut")
+        print(f"FEHLT  EIGENE_DIENSTE: {name} hat build:, wird aber weder geladen noch gebaut")
+        fehler += 1
+    for name in sorted(gebaut - zu_bauen):
+        print(f"ZUVIEL EIGENE_DIENSTE: {name} hat kein build: oder traegt ein Profil")
+        fehler += 1
+    if "EIGENE_DIENSTE" not in block(arasul, "build_images"):
+        print("FEHLT  arasul build_images(): nimmt EIGENE_DIENSTE nicht")
         fehler += 1
 
     bericht = (args.wurzel / "scripts/test/dauerlauf-bericht.sh").read_text(encoding="utf-8")

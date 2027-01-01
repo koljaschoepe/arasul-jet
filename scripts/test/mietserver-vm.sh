@@ -24,11 +24,15 @@
 # es gibt sie im Internet nicht, und fuer Arasul gelten sie als oeffentlich.
 #
 # Aufruf, als root auf einem WEGWERF-Rechner:
-#   mietserver-vm.sh <artefakt.tar.gz> <tests/probe-arten>
+#   mietserver-vm.sh <artefakt.tar.gz> <tests/probe-arten> [ordner mit fertigen images]
+# Mit dem dritten Wert liegen die Images auf http://203.0.113.1:8099, und das
+# Artefakt muss diese Quelle nennen; ohne ihn baut der Server selbst (J70).
 # =============================================================================
 set -uo pipefail
 ARTEFAKT="$(realpath "${1:?Artefakt fehlt}")"
 PROBE_APP="$(realpath "${2:?Pfad zu tests/probe-arten fehlt}")"
+IMAGES="${3:+$(realpath "$3")}"
+WEB_PID=''
 WG=10.99.0.1
 # Docker, wie es heute jeder bekommt: get.docker.com liefert Compose 5 (J72).
 VM_CLOUD="$(cat <<'YAML'
@@ -43,7 +47,7 @@ YAML
 )"
 # shellcheck source=scripts/test/vm.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vm.sh"
-aufraeumen() { ip link del wgprobe 2>/dev/null; vm_aufraeumen; }
+aufraeumen() { [ -z "$WEB_PID" ] || kill "$WEB_PID" 2>/dev/null; ip link del wgprobe 2>/dev/null; vm_aufraeumen; }
 trap aufraeumen EXIT
 ende() {
   if [ "$rot" -ne 0 ]; then
@@ -101,6 +105,12 @@ pruefe "Arasul liegt in seinem Heimatordner, ohne .env" "$(ja als_kunde 'test -x
 
 # --- 3. Die Abnahme ------------------------------------------------------------------------
 abschnitt "3. ohne-ki-abnahme.sh, 4 GB und ohne IPv6"
+if [ -n "$IMAGES" ]; then
+  (cd "$IMAGES" && exec python3 -m http.server 8099 --bind 203.0.113.1) >/dev/null 2>&1 &
+  WEB_PID=$!
+  sleep 2
+  pruefe "der Server erreicht die fertigen Images" "$(ja als_kunde 'curl -fsS -o /dev/null http://203.0.113.1:8099/')"
+fi
 start=$SECONDS
 als_kunde 'cd arasul && PROBE_APP=/srv/probe-arten bash scripts/test/ohne-ki-abnahme.sh'
 rc=$?

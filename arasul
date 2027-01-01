@@ -17,6 +17,8 @@ source "${SCRIPT_DIR}/scripts/lib/lokale-ki.sh"
 source "${SCRIPT_DIR}/scripts/lib/zugang.sh"
 # shellcheck source=scripts/lib/vorabpruefung.sh
 source "${SCRIPT_DIR}/scripts/lib/vorabpruefung.sh"
+# shellcheck source=scripts/lib/fertige-images.sh
+source "${SCRIPT_DIR}/scripts/lib/fertige-images.sh"
 
 # Ein Verzeichnis, das sein Geraet abgegeben hat, ist kein Geraet mehr.
 #
@@ -806,7 +808,7 @@ pull_images() {
 
 # Build custom images
 build_images() {
-    log_info "Building custom Docker images..."
+    log_info "Preparing custom Docker images..."
 
     # BUILD_HASH aus dem echten Git-Stand. In .env.template steht woertlich
     # "dev-build", und dieser Wert wird auf der Einstellungsseite als "Build"
@@ -819,22 +821,30 @@ build_images() {
         log_info "BUILD_HASH=${BUILD_HASH}"
     fi
 
-    # Capture exit code separately from output filtering
-    local build_output
-    # All services with a build: directive must be listed here, otherwise they are
-    # built implicitly (and invisibly) later during `docker compose up`.
-    # backup-service (compose.monitoring.yaml) fehlte bis zum 28.08.2026 -- siehe
-    # `start_services`. Gehalten wird die Liste von `scripts/test/dienste.py`.
-    # Die KI-Dienste kommen aus `ki_dienste` (scripts/lib/lokale-ki.sh): leer,
+    # Jeder Dienst mit `build:` muss hier durch, sonst baut ihn `docker compose
+    # up` spaeter unsichtbar mit. Die Liste steht in EIGENE_DIENSTE
+    # (scripts/lib/fertige-images.sh), gehalten von `scripts/test/dienste.py`.
+    # Was das Release fertig mitbringt, wird geladen (J70); gebaut wird der Rest
+    # und immer, was aus `ki_dienste` kommt (scripts/lib/lokale-ki.sh): leer,
     # wenn dieses Geraet lokale KI nicht gewaehlt hat.
-    # shellcheck disable=SC2046
+    # shellcheck disable=SC2086
+    fertige_images_laden "$SCRIPT_DIR" $EIGENE_DIENSTE
+    local bauen build_output
+    bauen="$(xargs <<<"$IMAGES_ZU_BAUEN $(ki_dienste)")"
+    # Ohne Namen baute Compose alles.
+    if [ -z "$bauen" ]; then
+        log_success "Custom images ready, nothing to build"
+        return 0
+    fi
+    log_info "Wird hier gebaut: ${bauen}"
+
     # Auf einem kleinen Server eines nach dem anderen: sieben Baue zugleich
     # brauchen mehr als 4 GB (J69).
     local nebeneinander
     nebeneinander="$(env_wert BAU_NEBENEINANDER)"
     if [ -n "$nebeneinander" ]; then export COMPOSE_PARALLEL_LIMIT="$nebeneinander"; fi
-    # shellcheck disable=SC2046
-    build_output=$(docker compose build --parallel metrics-collector dashboard-backend dashboard-frontend egress-proxy document-indexer self-healing-agent backup-service $(ki_dienste) 2>&1) || {
+    # shellcheck disable=SC2086
+    build_output=$(docker compose build --parallel $bauen 2>&1) || {
         log_error "Docker build failed — check Dockerfiles and build context"
         echo "$build_output" | tail -20
         return 1
@@ -2105,8 +2115,18 @@ cmd_update() {
     ki_profil_nachtragen
     log_info "Pulling latest images..."
     docker compose pull
-    log_info "Rebuilding custom images..."
-    docker compose build
+    # Was das Release fertig mitbringt, wird geladen, der Rest gebaut (J70).
+    log_info "Preparing custom images..."
+    local dienst rest=''
+    # shellcheck disable=SC2086
+    fertige_images_laden "$SCRIPT_DIR" $EIGENE_DIENSTE
+    if [ -n "$IMAGES_GELADEN" ]; then
+        for dienst in $(docker compose config --services); do
+            case " $IMAGES_GELADEN " in *" $dienst "*) ;; *) rest="$rest $dienst" ;; esac
+        done
+    fi
+    # shellcheck disable=SC2086
+    docker compose build $rest
     log_info "Restarting services..."
     docker compose up -d
     # Einheiten und udev-Regeln neu schreiben und laden (J37): sonst gilt eine
