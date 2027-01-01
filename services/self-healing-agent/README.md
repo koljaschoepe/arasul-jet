@@ -34,6 +34,11 @@ self-healing-agent/
 
 Container healthcheck fails 3 consecutive times.
 
+Docker also reports `unhealthy` the moment it stops a container, without a single
+failed probe. The agent tells the two apart by `FailingStreak`: a container that
+is only being stopped or restarted gets 60 seconds to come back healthy, then it
+is healed like any other (`_nur_angehalten`).
+
 **Actions (escalating):**
 
 1. Restart container

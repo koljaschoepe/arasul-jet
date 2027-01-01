@@ -99,6 +99,10 @@ class SelfHealingEngine(DatabaseMixin, RecoveryActionsMixin, CategoryHandlersMix
         self._last_quarantine_notified: Dict[str, float] = {}
         self._quarantine_notify_interval_seconds = 3600  # 1h between repeat alerts
 
+        # Seit wann ein Container angehalten ist, ohne dass er ungesund war
+        # (`_nur_angehalten`). Weg, sobald er wieder gesund gesehen wird.
+        self._angehalten_seit: Dict[str, float] = {}
+
         logger.info("Self-Healing Engine initialized")
 
     def should_record_failure(self, service_name: str) -> bool:
@@ -407,6 +411,41 @@ class SelfHealingEngine(DatabaseMixin, RecoveryActionsMixin, CategoryHandlersMix
             logger.error(f"Failed to check services: {e}")
 
         return services_status
+
+    # So lange darf ein Container angehalten sein, bevor das ein Ausfall ist. Mehr
+    # als die laengste `stop_grace_period` im Compose (35 s), denn ein Neustart
+    # dauert so lange, wie der Dienst zum Herunterfahren braucht.
+    ANGEHALTEN_GEDULD_SEKUNDEN = 60
+
+    @staticmethod
+    def _health_check_gescheitert(container) -> bool:
+        """Hat der Healthcheck wirklich so oft versagt, wie er darf?
+
+        Docker setzt `unhealthy` auch, sobald es einen Container ANHAELT: der
+        Waechter endet, und der Zustand springt um, ohne dass eine Probe
+        gescheitert waere. Den Unterschied sagt `FailingStreak`. Laesst er sich
+        nicht lesen, gilt der Container als ungesund, wie gemeldet.
+        """
+        try:
+            fehlschlaege = int(container.attrs['State']['Health']['FailingStreak'])
+            erlaubt = int(container.attrs['Config']['Healthcheck'].get('Retries') or 3)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return True
+        return fehlschlaege >= erlaubt
+
+    def _nur_angehalten(self, service_name: str, container) -> bool:
+        """True, solange der Container nur gerade neu gestartet wird.
+
+        In der CI gemessen (01.01.2027): der Agent sah das Backend mitten in
+        einem `docker compose restart`, startete es gleich noch einmal neu und
+        beendete damit den Lauf, der eben weitergegangen war. Wer angehalten
+        bleibt oder nie gesund wird, wird nach der Geduld geheilt wie bisher.
+        """
+        if self._health_check_gescheitert(container):
+            return False
+        jetzt = time.time()
+        seit = self._angehalten_seit.setdefault(service_name, jetzt)
+        return jetzt - seit < self.ANGEHALTEN_GEDULD_SEKUNDEN
 
     def update_heartbeat(self):
         """Update heartbeat file for health check monitoring"""
@@ -1001,6 +1040,9 @@ class SelfHealingEngine(DatabaseMixin, RecoveryActionsMixin, CategoryHandlersMix
                     logger.debug(f"Uebersprungen: {service_name} ist ein App-Rest ohne Stand")
                     continue
 
+                if service_info['health'] == 'healthy':
+                    self._angehalten_seit.pop(service_name, None)
+
                 if service_info['health'] == 'unhealthy':
                     if in_wartung:
                         # Weder eingreifen NOCH den Fehler zaehlen: sonst steht
@@ -1008,6 +1050,9 @@ class SelfHealingEngine(DatabaseMixin, RecoveryActionsMixin, CategoryHandlersMix
                         logger.debug(
                             f"{service_name} ungesund, aber ein Deploy laeuft — nichts tun"
                         )
+                        continue
+                    if self._nur_angehalten(service_name, service_info['container']):
+                        logger.info(f"{service_name} wird gerade angehalten oder neu gestartet, abwarten")
                         continue
                     self.handle_category_a_service_down(service_name, service_info['container'])
 
