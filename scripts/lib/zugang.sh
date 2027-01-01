@@ -229,6 +229,18 @@ zugang_eingang() {
   echo ipv6
 }
 
+# Ist die einzige oeffentliche Adresse eine IPv6? Hinter dem NAT mancher Anbieter
+# steht daneben eine private IPv4; ob sie jemand von aussen erreicht, weiss der
+# Rechner nicht.
+_zugang_nur_ipv6() {
+  local schnitt adresse v6=nein
+  while read -r schnitt adresse; do
+    [ "$(adresse_art "$adresse")" = oeffentlich ] || continue
+    case "$adresse" in *:*) v6=ja ;; *) return 1 ;; esac
+  done <<<"$(zugang_adressen)"
+  [ "$v6" = ja ]
+}
+
 # Worauf die Ports in dieser Lage hoeren.
 zugang_bindung() { # <zugang> [private adresse von Hand]
   local adresse
@@ -239,9 +251,10 @@ zugang_bindung() { # <zugang> [private adresse von Hand]
       echo "${adresse:-$ZUGANG_LOKAL}"
       ;;
     # Kann Traefik Aufrufer ueber IPv6 nicht auseinanderhalten, hoert er dort
-    # nicht. Ein Rechner ohne jede IPv4 behaelt IPv6, sonst waere er weg.
+    # nicht. Steht an der Karte nur eine oeffentliche IPv6, bleibt sie: der
+    # Rechner waere sonst weg.
     oeffentlich)
-      if [ "$(zugang_eingang)" = standard ] && grep -qE ' [0-9.]+$' <<<"$(zugang_adressen)"; then
+      if [ "$(zugang_eingang)" = standard ] && ! _zugang_nur_ipv6; then
         echo "$ZUGANG_ALLE_V4"
       else
         echo ''

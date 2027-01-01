@@ -53,7 +53,7 @@ case "$1 $2" in
   "inspect --format") cat "$A/proxy" 2>/dev/null || exit 1 ;;
   "version --format") cat "$A/docker-fassung" 2>/dev/null ;;
   "compose exec") case "$*" in *"AS konten"*) cat "$A/konten" 2>/dev/null || echo 1 ;; *zweiter_faktor*) cat "$A/ohne_faktor" 2>/dev/null ;; *) cat "$A/startpasswoerter" ;; esac ;;
-  "compose up") echo "true $ARASUL_BIND_ADRESSE" > "$A/proxy" ;;
+  "compose up") [ ! -e "$A/up-rot" ] || exit 1; echo "true $ARASUL_BIND_ADRESSE" > "$A/proxy" ;;
 esac
 exit 0
 SH
@@ -311,6 +311,11 @@ echo 0 > "$W/proc/sys/net/ipv6/conf/eth0/accept_ra"; gleich "  networkd haelt ih
 mv "$W/proc/net/if_inet6" "$TMP/if6"; gleich "Rechner ohne IPv6: nur IPv4" 'standard 0.0.0.0' "$(eingang)"; mv "$TMP/if6" "$W/proc/net/if_inet6"
 cp "$A/adressen" "$TMP/adr"; echo 27.5.1 > "$A/docker-fassung"; echo 'eth0 2a01:4f8::1/64' > "$A/adressen"
 gleich "nur IPv6 und altes Docker: bleibt erreichbar" 'standard ' "$(eingang)"; cp "$TMP/adr" "$A/adressen"
+printf 'eth0 10.0.0.2/32\neth0 2a01:4f8::1/64\n' > "$A/adressen"
+gleich "  auch mit privater IPv4 daneben" 'standard ' "$(eingang)"; cp "$TMP/adr" "$A/adressen"
+z privat >/dev/null; : > "$A/up-rot"
+gleich "Traefik startet so nicht: zurueck auf privat" 'nein privat 127.0.0.1 standard' "$(ja z oeffentlich) $(wert ARASUL_ZUGANG) $(wert ARASUL_BIND_ADRESSE) $(wert ARASUL_EINGANG)"
+rm "$A/up-rot"
 printf 'ARASUL_ZUGANG=oeffentlich\nARASUL_BIND_ADRESSE=\n' > "$B/.env"; echo 29.1.4 > "$A/docker-fassung"; zugang_auffrischen "$B/.env" >/dev/null
 gleich "oeffentlich seit vor 0.15.0: der Eingang kommt beim Update dazu" 'ipv6 ' "$(wert ARASUL_EINGANG) $(wert ARASUL_BIND_ADRESSE)"
 echo 2 > "$A/ohne_faktor"
@@ -323,7 +328,8 @@ for n in arasul 203.0.113.10 arasul.local 'a b.de' 'arasul.firma.de;x' -x.de ara
 gleich "Domain ohne DNS-Eintrag: abgelehnt" ja "$(ja grep -q 'nirgendwohin' <<<"$(d $D)")"
 echo 203.0.113.10 > "$A/dns"; echo geraet > "$A/gezeigt"
 gleich "es kommt kein Zertifikat: Fehler, und es bleibt ohne" 'nein ' "$(ja d $D) $(wert ARASUL_DOMAIN)"
-echo fremd > "$A/gezeigt"; : > "$A/docker.log"
+: > "$A/up-rot"; gleich "Traefik startet so nicht: es bleibt ohne" 'nein ' "$(ja d $D) $(wert ARASUL_DOMAIN)"; rm "$A/up-rot"
+echo fremd > "$A/gezeigt"
 gleich "Zertifikat da: gesetzt, Grossschreibung egal" "ja $D" "$(ja d Arasul.Example.ORG) $(wert ARASUL_DOMAIN)"
 gleich "  die Anmeldung kennt den Namen" ja "$(ja grep -q "https://$D" <<<"$(wert ALLOWED_ORIGINS)")"
 gleich "  kein Hinweis auf eine fremde Adresse" nein "$(ja grep -q 'keine dieser Adressen' <<<"$(d $D)")"

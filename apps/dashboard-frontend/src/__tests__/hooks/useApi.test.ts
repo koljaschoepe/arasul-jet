@@ -5,13 +5,20 @@ import React from 'react';
 // Mock dependencies before importing useApi
 const mockToast = { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() };
 const mockLogout = vi.fn();
+const mockAktualisieren = vi.fn();
 
 vi.mock('../../contexts/ToastContext', () => ({
   useToast: () => mockToast,
 }));
 
 vi.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({ logout: mockLogout, isAuthenticated: true, loading: false, login: vi.fn() }),
+  useAuth: () => ({
+    logout: mockLogout,
+    benutzerAktualisieren: mockAktualisieren,
+    isAuthenticated: true,
+    loading: false,
+    login: vi.fn(),
+  }),
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -57,6 +64,20 @@ describe('useApi', () => {
         }),
       })
     );
+  });
+
+  it('zeigt die Einrichtung, sobald das Gerät den zweiten Faktor verlangt', async () => {
+    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: () => Promise.resolve({ error: { code: 'ZWEITER_FAKTOR_PFLICHT', message: 'Bitte' } }),
+    });
+    const { result } = renderHook(() => useApi());
+    await act(async () => {
+      await result.current.get('/apps').catch(() => null);
+    });
+    expect(mockAktualisieren).toHaveBeenCalledWith({ zweiterFaktorNoetig: true });
+    expect(mockLogout).not.toHaveBeenCalled();
   });
 
   it('makes POST request with JSON body', async () => {

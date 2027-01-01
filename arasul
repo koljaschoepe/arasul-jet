@@ -1120,7 +1120,7 @@ start_services() {
     if [ "$(rechner_ohne_ipv6)" = 1 ] && [ "$(env_wert DOCKER_PROXY_DISABLE_IPV6)" != 1 ]; then
         _ki_env_schreiben .env DOCKER_PROXY_DISABLE_IPV6 1 || log_warning ".env ist nicht zu schreiben"
     fi
-    zugang_auffrischen .env >/dev/null || log_warning ".env ist nicht zu schreiben"
+    zugang_beim_start
 
     # Layer 1: Data stores
     docker compose up -d postgres-db
@@ -1963,6 +1963,15 @@ zugang_anwenden() { # [immer]
         docker compose up -d --no-deps reverse-proxy
 }
 
+# Vor jedem `docker compose up` der ganzen Plattform. Wer schon oeffentlich war,
+# bekommt dabei einmal seinen Eingang (J71) und erfaehrt, wenn IPv6 zugeht.
+zugang_beim_start() {
+    local vorher
+    vorher="$(_ki_env_lesen .env ARASUL_EINGANG)"
+    zugang_auffrischen .env >/dev/null || log_warning ".env ist nicht zu schreiben"
+    if [ -z "$vorher" ] && [ "$(zugang_art .env)" = oeffentlich ]; then zugang_zeigen; fi
+}
+
 # Nach einem neuen privaten Netz: die Bindung nachziehen. Laeuft nach Tailscale im
 # Bootstrap und alle 30 Sekunden aus dem Docker-Watchdog; meistens ist nichts zu tun.
 zugang_nachziehen() {
@@ -2033,6 +2042,9 @@ zugang_zeigen() {
                 [ "$(rechner_ohne_ipv6)" = 1 ] || echo "  IPv6 ist zu: erst ab Docker 28 sind Aufrufer dort zu unterscheiden. Nach einem Update von Docker diesen Befehl wiederholen."
             else
                 echo "Zugang: oeffentlich, auf allen Adressen dieses Rechners"
+                if [ "$(rechner_ohne_ipv6)" != 1 ] && [ "$(_ki_env_lesen .env ARASUL_EINGANG)" != ipv6 ]; then
+                    echo "  Ueber IPv6 zaehlen Fehlversuche erst ab Docker 28 je Anschluss. Nach einem Update von Docker diesen Befehl wiederholen."
+                fi
             fi
             [ -z "$(domain_name .env)" ] || echo "Domain: https://$(domain_name .env)/" ;;
         firmennetz) echo "Zugang: im Firmennetz (IPv4)" ;;
@@ -2042,7 +2054,7 @@ zugang_zeigen() {
 }
 
 cmd_zugang() {
-    local wahl="${1:-}" adresse="${2:-}" satz zahl grund
+    local wahl="${1:-}" adresse="${2:-}" satz zahl grund davor
     [ -f .env ] || { log_error "Hier ist Arasul noch nicht installiert"; exit 1; }
     case "$wahl" in
         '') zugang_zeigen; return 0 ;;
@@ -2085,6 +2097,7 @@ cmd_zugang() {
             ;;
         *) log_error "Aufruf: ./arasul zugang [privat [adresse] | firmennetz | oeffentlich [name]]"; exit 1 ;;
     esac
+    davor=("$(zugang_art .env)" "$(_ki_env_lesen .env ARASUL_BIND_ADRESSE)" "$(_ki_env_lesen .env ARASUL_PRIVATE_ADRESSE)" "$(_ki_env_lesen .env ARASUL_EINGANG)")
     zugang_schreiben .env "$wahl" "$(zugang_bindung "$wahl" "$adresse")" "$adresse" || { log_error ".env ist nicht zu schreiben"; exit 1; }
     # Ohne den Weg aus dem Internet laesst sich das Zertifikat nicht erneuern (J71).
     if [ "$wahl" != oeffentlich ] && [ -n "$(domain_name .env)" ]; then
@@ -2092,7 +2105,15 @@ cmd_zugang() {
         _ki_env_schreiben .env ARASUL_DOMAIN '' || { log_error ".env ist nicht zu schreiben"; exit 1; }
         domain_dienste_nachziehen
     fi
-    zugang_anwenden immer || { log_error "Der Reverse Proxy ist nicht umgestellt: ./arasul logs reverse-proxy"; exit 1; }
+    if ! zugang_anwenden immer; then
+        log_error "Der Reverse Proxy ist nicht umgestellt: ./arasul logs reverse-proxy"
+        # Oeffnen ging nicht: zurueck. Schliessen ging nicht: die .env bleibt zu.
+        if [ "$wahl" = oeffentlich ]; then
+            zugang_schreiben .env "${davor[0]}" "${davor[1]}" "${davor[2]}" && _ki_env_schreiben .env ARASUL_EINGANG "${davor[3]}" &&
+                zugang_anwenden immer && log_info "Es bleibt, wie es war."
+        fi
+        exit 1
+    fi
     # Das Netz mit IPv6 bleibt sonst leer stehen, wenn niemand mehr darin haengt.
     if [ "$(_ki_env_lesen .env ARASUL_EINGANG)" != ipv6 ]; then
         docker network rm arasul-platform_arasul-eingang >/dev/null 2>&1 || true
@@ -2171,7 +2192,13 @@ cmd_domain() {
     fi
     log_info "Das Zertifikat stellt Let's Encrypt aus. Der Name steht danach in oeffentlichen Verzeichnissen."
     zugang_adressen_erlauben "$wahl" || { log_error "Die Anmeldung kennt den Namen nicht: ./arasul logs dashboard-backend"; exit 1; }
-    domain_setzen "$wahl" || { log_error "Der Reverse Proxy ist nicht umgestellt: ./arasul logs reverse-proxy"; exit 1; }
+    # Bis das Zertifikat da ist, gilt der Name nicht: auch ein Abbruch nimmt ihn zurueck.
+    trap 'domain_setzen "$alt"; exit 130' INT TERM
+    if ! domain_setzen "$wahl"; then
+        log_error "Der Reverse Proxy ist nicht umgestellt: ./arasul logs reverse-proxy"
+        domain_setzen "$alt" || true
+        exit 1
+    fi
     frist=$((SECONDS + ${DOMAIN_WARTEN:-120}))
     until domain_zertifikat_da "$wahl" config/traefik/certs/arasul.crt; do
         if [ "$SECONDS" -ge "$frist" ]; then
@@ -2183,6 +2210,7 @@ cmd_domain() {
         fi
         sleep 2
     done
+    trap - INT TERM
     domain_dienste_nachziehen
     log_success "https://${wahl}/ hat ein oeffentliches Zertifikat. Es erneuert sich von selbst."
 }
@@ -2249,6 +2277,7 @@ cmd_update() {
     fi
     # shellcheck disable=SC2086
     docker compose build $rest
+    zugang_beim_start
     log_info "Restarting services..."
     docker compose up -d
     # Einheiten und udev-Regeln neu schreiben und laden (J37): sonst gilt eine

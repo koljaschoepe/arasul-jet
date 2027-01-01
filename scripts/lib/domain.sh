@@ -55,7 +55,7 @@ domain_lage() { # <name>
 # Zertifikat? Das des Geraets zaehlt nicht.
 domain_zertifikat_da() { # <name> <geraetezertifikat>
   local pem eigenes
-  pem="$(openssl s_client -connect 127.0.0.1:443 -servername "$1" </dev/null 2>/dev/null | openssl x509 2>/dev/null || true)"
+  pem="$(timeout 10 openssl s_client -connect 127.0.0.1:443 -servername "$1" </dev/null 2>/dev/null | openssl x509 2>/dev/null || true)"
   [ -n "$pem" ] || return 1
   eigenes="$(openssl x509 -in "$2" -noout -fingerprint -sha256 2>/dev/null || true)"
   [ "$(openssl x509 -noout -fingerprint -sha256 <<<"$pem" 2>/dev/null)" != "$eigenes" ] || return 1
