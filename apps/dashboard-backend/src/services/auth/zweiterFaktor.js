@@ -213,7 +213,7 @@ async function aktiviere({ userId, code, sitzung }) {
     };
   });
   await blacklistAllUserTokens(userId, { ausser: sitzung });
-  await firmenordner.trennePasswort(userId);
+  await firmenordner.trennePasswort(userId, { immer: true });
   return { codes, cookie };
 }
 

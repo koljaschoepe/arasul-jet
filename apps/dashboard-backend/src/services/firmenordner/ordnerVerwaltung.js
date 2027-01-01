@@ -646,11 +646,13 @@ async function merkePasswortstand(benutzerId, gespiegelt, offen) {
 
 /**
  * Das Passwort der Anmeldung im Dienst durch eines ersetzen, das niemand kennt.
- * Ging es nicht, versucht `trenneUebrige` es beim naechsten Lauf wieder. App-Token verbundener Rechner gelten weiter.
+ * Ging es nicht, versucht `trenneUebrige` es beim naechsten Lauf wieder.
+ * `immer` fragt nicht, was die Zeile sagt: beim Einschalten des zweiten Faktors
+ * gibt es noch kein eigenes Passwort. App-Token verbundener Rechner gelten weiter.
  */
-async function trennePasswort(benutzerId) {
+async function trennePasswort(benutzerId, { immer = false } = {}) {
   const spiegel = dienst.istAn() ? await spiegelZeile(benutzerId) : null;
-  if (!spiegel?.passwort_gespiegelt && !spiegel?.passwort_davor_moeglich) {
+  if (!spiegel || !(immer || spiegel.passwort_gespiegelt || spiegel.passwort_davor_moeglich)) {
     return;
   }
   const offen = await mitDienst(`Passwort von ${spiegel.dienst_name} trennen`, () =>

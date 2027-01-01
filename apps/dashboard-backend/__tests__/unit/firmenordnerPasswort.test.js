@@ -138,6 +138,14 @@ test('ein Passwortwechsel waehrend der Dienst steht laesst das alte nicht stehen
   expect(stand).toEqual({ gespiegelt: false, offen: null, davor: false });
 });
 
+test('beim Einschalten wird das Passwort immer ersetzt', async () => {
+  geraet({ gespiegelt: false, faktor: true });
+  await verwaltung.trennePasswort(1);
+  expect(global.fetch).not.toHaveBeenCalled();
+  await verwaltung.trennePasswort(1, { immer: true });
+  expect(gesetzt()).toHaveLength(1);
+});
+
 test('der Lauf wirft nie', async () => {
   db.query.mockRejectedValue(new Error('db weg'));
   await expect(verwaltung.trenneUebrige()).resolves.toBeUndefined();
