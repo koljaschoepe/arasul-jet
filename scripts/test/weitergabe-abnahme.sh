@@ -70,7 +70,7 @@ ruf() { # <verb> <pfad> [leib]: setzt $CODE, der Rumpf liegt in $T/rumpf
   local -a mehr=()
   [ -n "${3:-}" ] && mehr=(-H 'content-type: application/json' --data-binary @-)
   [ -n "$TOK" ] && mehr+=(-H "authorization: Bearer $TOK")
-  CODE="$(printf '%s' "${3:-}" | curl -sk -o "$T/rumpf" -w '%{http_code}' --max-time 900 -X "$1" \
+  CODE="$(printf '%s' "${3:-}" | curl -sk -o "$T/rumpf" -w '%{http_code}' --max-time "${GEDULD:-600}" -X "$1" \
     "${mehr[@]}" "$BASIS$2")"
 }
 anmelden() { # <passwort>
@@ -115,7 +115,7 @@ finde_gepackt() { # <musterdatei> <pfad...>
   local muster="$1"; shift
   # shellcheck disable=SC2016
   sudo find "$@" -type f -name '*.gz' -exec sh -c \
-    'm="$1"; shift; for d; do gzip -dc "$d" 2>/dev/null | grep -aqF -f "$m" && echo "$d"; done' sh "$muster" {} + 2>/dev/null
+    'm="$1"; shift; for d; do gzip -dc "$d" 2>/dev/null | grep -aF -f "$m" >/dev/null && echo "$d"; done' sh "$muster" {} + 2>/dev/null
 }
 wal_hat_marke() { [ -n "$(finde_gepackt "$T/marke" "$(ordner_von arasul-wal)")" ]; }
 person_und_app() { # hinterlaesst beides in der Datenbank und die App als Image
@@ -296,6 +296,7 @@ KENNUNG="$(feld .kennung)"
 pruefe "gestartet" "$(ja [ "$CODE ${#KENNUNG}" = '202 64' ])" "HTTP $CODE $(feld .error.message)"
 [ "$rot" -eq 0 ] || ende
 TOK=''
+GEDULD=10 # wie die Seite im Browser
 start=$SECONDS; frist=$((SECONDS + 300)); schritte=0; letzter=''
 while [ "$SECONDS" -lt "$frist" ]; do
   ruf POST /api/werksreset/weitergabe/stand "{\"kennung\":\"$KENNUNG\"}"
@@ -316,6 +317,7 @@ pruefe "  er nennt Firmenordner, Sicherungen, WAL, Zugang, Zertifikate" \
   "$(ja [ "$(jq -r '.punkte[]?.was' "$T/rumpf" | grep -cE '^(Firmenordner|Sicherungen auf|Datenbank samt .*WAL|Zugang zum Ziel|Zertifikate)')" = 5 ])"
 ruf POST /api/werksreset/weitergabe/abgeholt "{\"kennung\":\"$KENNUNG\"}"
 pruefe "  und ist abgeholt" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"
+GEDULD=''
 # Der Hilfscontainer geht als Letzter, nach dem Bericht am Geraet.
 frist=$((SECONDS + 180))
 while [ "$SECONDS" -lt "$frist" ]; do
