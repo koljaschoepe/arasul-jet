@@ -32,17 +32,21 @@ const WARNUNG = {
     'Diese Dateien sind danach weg und lassen sich nicht zurückholen. Die Stände dieses Geräts bleiben.',
 } as const;
 
-function umfang({ art, anzahl }: AlteSicherung): string {
+function umfang({ art, anzahl, bytes }: AlteSicherung): string {
   if (art === 'schluessel') {
-    return anzahl === 1 ? `${formatZahl(1)} Stand` : `${formatZahl(anzahl)} Stände`;
+    return anzahl === 1
+      ? `${formatBytes(bytes)} in ${formatZahl(1)} Stand`
+      : `${formatBytes(bytes)} in ${formatZahl(anzahl)} Ständen`;
   }
-  return anzahl === 1 ? `${formatZahl(1)} Datei` : `${formatZahl(anzahl)} Dateien`;
+  return anzahl === 1
+    ? `${formatBytes(bytes)} in ${formatZahl(1)} Datei`
+    : `${formatBytes(bytes)} in ${formatZahl(anzahl)} Dateien`;
 }
 
 function alter({ aeltester, neuester }: AlteSicherung): string | null {
   if (!aeltester || !neuester) return null;
   return aeltester === neuester
-    ? `vom ${formatDate(aeltester)}`
+    ? formatDate(aeltester)
     : `vom ${formatDate(aeltester)} bis ${formatDate(neuester)}`;
 }
 
@@ -74,7 +78,6 @@ export function AlteSicherungen({ alte, gesperrt }: { alte: AlteSicherung[]; ges
               <span className="text-sm font-medium text-foreground">{TITEL[a.art]}</span>
               <span className="flex flex-wrap gap-x-3 text-sm text-foreground">
                 <span>{a.ort === 'extern' ? 'Auf dem Datenträger' : 'Auf diesem Gerät'}</span>
-                <span>{formatBytes(a.bytes)}</span>
                 <span>{umfang(a)}</span>
                 {alter(a) && <span>{alter(a)}</span>}
               </span>

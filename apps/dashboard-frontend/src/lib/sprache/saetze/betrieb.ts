@@ -144,11 +144,10 @@ export const SAETZE_BETRIEB: Record<string, string> = {
   'Die Frist gilt auf diesem Gerät ab {}. Dann entfallen {} Kopien, die älter sind.':
     'On this device the limit applies from {1}. {2} older copies will then be deleted.',
   'vom {} bis {}': 'from {1} to {2}',
-  '{} Stand': '{} snapshot',
-  '{} Stände': '{} snapshots',
-  '{} Datei': '{} file',
-  '{} Dateien': '{} files',
-  'vom {}': 'from {}',
+  '{} in {} Stand': '{1} in {2} snapshot',
+  '{} in {} Ständen': '{1} in {2} snapshots',
+  '{} in {} Datei': '{1} in {2} file',
+  '{} in {} Dateien': '{1} in {2} files',
   'Zuletzt wiederhergestellt: {} ({}).': 'Last restored: {1} ({2}).',
 
   // Zurückholen
