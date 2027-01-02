@@ -48,7 +48,8 @@ EINSTELLUNGEN = ('Profil', 'Passwort', 'Zweiter Faktor', 'Angemeldete Rechner', 
 # Abschnitte, die der Pfeil unter einem Bereich nennen darf. Fehlt ein Bereich
 # hier, ist der dritte Schritt dort nicht geprüft.
 ABSCHNITTE = {
-    'Gerät': ('Unternehmen', 'Aktualisierung', 'Lizenz', 'Fernzugriff', 'Über Arasul'),
+    'Gerät': ('Unternehmen', 'Aktualisierung', 'Lizenz', 'Fernzugriff',
+              'Schlüssel für das Ara-Kit', 'Hilfe', 'Über Arasul'),
     'Daten': ('Sicherung', 'Auskunft und Export', 'Person löschen', 'Werksreset',
               'Löschen und Zurücksetzen'),
     'System': ('Dienste', 'Selbstheilung'),

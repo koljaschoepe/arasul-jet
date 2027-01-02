@@ -415,7 +415,8 @@ für diese Frage.
    alte Stapel noch läuft** — ein Baufehler nach dem Abschalten ließe das Gerät
    unten. Erst danach `docker compose down --remove-orphans` (ohne `-v`, die
    Volumes bleiben) und der geordnete Start aus dem neuen Verzeichnis.
-   Administrator und Kit-Schlüssel bleiben, wie sie sind.
+   Administrator und Kit-Schlüssel bleiben, wie sie sind. Steht in der `.env` noch
+   ein lesbares Startpasswort und es gibt schon ein Konto, wird es entfernt.
    Zum Start gehört seit J35 auch, was die `.env` per Profil einschaltet
    (`COMPOSE_PROFILES`, etwa `firmenordner`): am 26.09.2026 nahm das `down`
    bei der Aktualisierung von 0.8.10 auf 0.8.11 am Orin den Firmenordner weg,
@@ -1005,7 +1006,11 @@ mit `1`, und die Zusammenfassung stand im grünen Zweig. Der Kit-Schlüssel war
 angelegt, und gesehen hat ihn niemand. Ein Fehlerbericht ist nachlesbar, ein
 einmal gezeigtes Geheimnis nicht.
 
-Verloren? Ein neuer Schlüssel, der alte wird entwertet:
+Der Kit-Schlüssel läuft nicht ab. In der Oberfläche steht er unter **Verwaltung →
+Gerät → Schlüssel für das Ara-Kit**, dort lässt er sich ersetzen und widerrufen.
+
+Verloren? Einen neuen anlegen und den alten widerrufen, denn `anlegen` entwertet
+keinen. In der Oberfläche geht beides in einem Schritt, am Gerät so:
 
 ```bash
 bash scripts/util/kit-schluessel.sh liste

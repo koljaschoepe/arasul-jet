@@ -64,4 +64,12 @@ const ALLE_ENDPUNKTE = Object.freeze([
   'feedback:agent',
 ]);
 
-module.exports = { VORGABE_ENDPUNKTE, ALLE_ENDPUNKTE };
+/**
+ * Die Bereiche, mit denen das Ara-Kit arbeitet: was die Verwaltung unter
+ * „Schlüssel für das Ara-Kit" zeigt und widerruft (J83). Dieselbe Liste steht
+ * als `KIT_BEREICHE` in `scripts/util/kit-schluessel.sh`; `kitSchluesselSkript.test.js`
+ * hält beide aneinander.
+ */
+const KIT_BEREICHE = Object.freeze(['app:deploy', 'system:update', 'feedback:agent']);
+
+module.exports = { VORGABE_ENDPUNKTE, ALLE_ENDPUNKTE, KIT_BEREICHE };

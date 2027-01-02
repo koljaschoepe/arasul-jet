@@ -134,6 +134,54 @@ pruefe "Gegenprobe: kann auch das Backend nicht, steht die Warnung da" \
   "$([ "$rc" != 0 ] && hat 'WARNUNG Hash-Generierung fehlgeschlagen' "$aus" && echo ja || echo nein)" "$aus"
 pruefe "  und der Platzhalter kommt nie in die Datenbank" "$(ja [ ! -e "$TMP/sql" ])"
 
+echo "== Startpasswort in der .env (J83) =="
+# Ein Server ohne Hash-Werkzeug, eingerichtet vor 0.21.0: das Backend legte den
+# Administrator an, das Startpasswort blieb lesbar stehen. Die Datenbank ist eine
+# Attrappe: `konten` und `start` nennen, was sie zaehlt.
+SELBST="$TMP/selbst"; mkdir -p "$SELBST/scripts/util"
+# `sed -i` ohne Endung kennt nur GNU; die Attrappe macht es am Mac gleich.
+attrappe sed 'if [ "$1" = -i ]; then shift; /usr/bin/sed "$1" "$2" > "$2.neu" && mv "$2.neu" "$2"; else exec /usr/bin/sed "$@"; fi'
+[ -x /usr/bin/sed ] || rm -f "$TMP/bin/sed"
+echo 'echo "ERSTAUSGABE $*"' > "$SELBST/scripts/util/erstausgabe.sh"
+schritt15() { # <aktualisierung> <fortsetzung> <konten> <startpasswoerter> [zeilen der .env]
+  printf '%b' "${5:-ADMIN_USERNAME=admin\nADMIN_PASSWORD=Geheim2026x\nPOSTGRES_DB=arasul_db\n}" > "$SELBST/.env"
+  (cd "$SELBST" || exit 9
+   export PATH="$TMP/bin:$PATH"
+   SCRIPT_DIR="$SELBST" AKTUALISIERUNG="$1" FORTSETZUNG="$2" zahl="$3" start="$4"
+   log_info() { echo "INFO $1"; }; log_success() { echo "GUT $1"; }
+   log_warning() { echo "WARNUNG $1"; }; log_error() { echo "FEHLER $1"; }
+   eval "$(funktion "$WURZEL/arasul" env_wert administrator_einrichten redact_plaintext_password)"
+   konten() { printf '%s' "$zahl"; }; startpasswoerter() { printf '%s' "$start"; }
+   init_admin_user() { echo ANGELEGT; }; init_kit_schluessel() { echo KIT; KIT_SCHLUESSEL=aras_x; }
+   erstausgabe_nachlesen() { echo NACHGELESEN; }
+   administrator_einrichten; echo "ANZEIGE=${STARTPASSWORT}") 2>&1
+}
+lesbar() { ja grep -q 'Geheim2026x' "$SELBST/.env"; }
+aus="$(schritt15 true false 3 0)"
+pruefe "Update: das Startpasswort steht nicht mehr in der .env" "$(nicht "$(lesbar)")" "$aus"
+pruefe "  der Rest der .env bleibt" "$(ja [ "$(grep -cE '^(ADMIN_USERNAME=admin|ADMIN_PASSWORD=REDACTED_AFTER_BOOTSTRAP|POSTGRES_DB=arasul_db)$' "$SELBST/.env")" = 3 ])"
+pruefe "  das Konto und die Schluessel bleiben, wie sie sind" "$(nicht "$(ja hat 'ANGELEGT|KIT|ERSTAUSGABE' "$aus")")" "$aus"
+pruefe "  und niemand bekommt das alte Passwort gezeigt" "$(ja hat '^ANZEIGE=$' "$aus")" "$aus"
+aus="$(schritt15 true false 3 0 'ADMIN_PASSWORD=Geheim2026x\nADMIN_PASSWORD=REDACTED_AFTER_BOOTSTRAP\n')"
+pruefe "Update: auch eine zweite, aeltere Zeile wird geraeumt" "$(nicht "$(lesbar)")" "$aus"
+aus="$(schritt15 true false '' '')"
+pruefe "Gegenprobe: schweigt die Datenbank, bleibt alles stehen" \
+  "$([ "$(lesbar)" = ja ] && hat WARNUNG "$aus" && ! hat ANGELEGT "$aus" && echo ja || echo nein)" "$aus"
+aus="$(schritt15 true false 0 0)"
+pruefe "ohne ein Konto wird der Administrator angelegt, dann geraeumt" \
+  "$(hat ANGELEGT "$aus" && hat 'ERSTAUSGABE.*Geheim2026x.*aras_x' "$aus" && nicht "$(lesbar)")" "$aus"
+aus="$(schritt15 true true 1 1)"
+pruefe "fortgesetzte Erstinstallation, das Startpasswort gilt noch: wie beim ersten Mal" \
+  "$(hat ANGELEGT "$aus" && hat 'ERSTAUSGABE.*Geheim2026x.*aras_x' "$aus" && nicht "$(lesbar)")" "$aus"
+aus="$(schritt15 true true 1 0)"
+pruefe "fortgesetzt, das Passwort ist schon gewaehlt: nur der Schluessel" \
+  "$(hat 'ERSTAUSGABE.*aras_x' "$aus" && ! hat 'ANGELEGT|Geheim2026x' "$aus" && nicht "$(lesbar)")" "$aus"
+aus="$(schritt15 false false 1 1)"
+pruefe "Erstinstallation wie bisher" "$(hat ANGELEGT "$aus" && hat KIT "$aus" && nicht "$(lesbar)")" "$aus"
+pruefe "ein selbst gewaehltes Passwort ersetzt der Bootstrap nie" \
+  "$(ja grep -q 'WHERE admin_users.passwort_vom_admin;' <<<"$(funktion "$WURZEL/arasul" init_admin_user)")"
+rm -f "$TMP/bin/sed"
+
 echo "== validate-config =="
 mkdir -p "$TMP/v/scripts/validate" "$TMP/v/scripts/lib" "$TMP/v/config/secrets" "$TMP/v/config/traefik/dynamic"
 cp "$WURZEL/scripts/validate/validate-config.sh" "$TMP/v/scripts/validate/"

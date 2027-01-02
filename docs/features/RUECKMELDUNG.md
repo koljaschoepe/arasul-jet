@@ -301,7 +301,7 @@ bash scripts/util/kit-schluessel.sh anlegen "Rückmeldungen" feedback:agent
 Der Klartext erscheint genau einmal. Ein Schlüssel mit nur `app:deploy` (der
 zum Ausrollen) oder `system:update` liest **keine** Meldungen: in ihnen stehen
 Namen von Mitarbeitern. Widerrufen wie jeder Schlüssel
-(`kit-schluessel.sh widerrufen <präfix>`).
+(Verwaltung → Gerät, oder `kit-schluessel.sh widerrufen <präfix>`).
 
 ### Der Schalter je App: „Bildschirmfotos an den Agenten“
 

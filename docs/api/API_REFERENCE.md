@@ -4237,6 +4237,48 @@ fünf ersten, **ohne** `app:deploy`.
 Ein Schlüssel für das Ara-Kit entsteht am Gerät auch ohne Sitzung:
 `bash scripts/util/kit-schluessel.sh anlegen "Kit von Firma Meier"`.
 
+`GET` und `DELETE` hier kennen nur die Schlüssel des angemeldeten Kontos. Die
+Verwaltung geht über den folgenden Weg.
+
+### Schlüssel für das Ara-Kit in der Verwaltung (J83)
+
+| Method | Endpoint                  | Auth  | Beschreibung                                                        |
+| ------ | ------------------------- | ----- | ------------------------------------------------------------------- |
+| GET    | `/api/kit-schluessel`     | Admin | Alle gültigen Schlüssel für das Kit, egal welches Konto sie anlegte |
+| POST   | `/api/kit-schluessel`     | Admin | Einen anlegen, auf Wunsch statt eines bisherigen                    |
+| DELETE | `/api/kit-schluessel/:id` | Admin | Einen davon widerrufen; er gilt ab der nächsten Anfrage nicht mehr  |
+
+Gemeint ist jeder Schlüssel mit `app:deploy`, `system:update` oder
+`feedback:agent`, der weder widerrufen noch abgelaufen ist. Die Schlüssel der
+Apps und solche mit anderen Bereichen stehen nicht darin, und `DELETE` antwortet
+für sie mit `404`.
+
+```json
+{
+  "data": [
+    {
+      "id": 12,
+      "praefix": "aras_ab12cd3",
+      "name": "Ara-Kit (Erstinstallation)",
+      "bereiche": ["app:deploy"],
+      "herkunft": "einrichtung",
+      "konto": "admin",
+      "angelegt_am": "2026-12-01T10:00:00.000Z",
+      "zuletzt_benutzt_am": null,
+      "laeuft_ab_am": null
+    }
+  ]
+}
+```
+
+`herkunft` ist `einrichtung` (der Installer), `geraet` (`kit-schluessel.sh`),
+`verwaltung` oder `schnittstelle` (`POST /api/v1/external/api-keys`).
+
+`POST` nimmt `name`, `bereich` und wahlweise `ersetzt` (die Nummer eines gültigen
+Schlüssels). Die Antwort (`201`) nennt `schluessel` im Klartext, nur dieses eine
+Mal. Ersetzen ist ein Schritt: gilt der bisherige nicht mehr, kommt `409`, und es
+entsteht kein neuer. Im Zustand „nur lesen“ bleibt `DELETE` offen, `POST` nicht.
+
 ---
 
 ## Documentation API

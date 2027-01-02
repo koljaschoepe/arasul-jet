@@ -274,6 +274,15 @@ der Modelle regelt das Gerät selbst nach Nutzung.
 - **Fernzugriff:** ein Schalter und die Adresse, unter der das Gerät unterwegs
   erreichbar ist, dazu die Adresse im Firmennetz und das Gerätezertifikat
   (Abschnitt 8). Die Technik (IP, Tailnet, Geräte im Tailnet, SSH) klappt auf.
+- **Schlüssel für das Ara-Kit:** jeder gültige Schlüssel, mit dem das Ara-Kit
+  ohne Anmeldung auf dieses Gerät kommt: wofür er gilt, woher er stammt, wem er
+  gehört und wann ihn zuletzt jemand benutzt hat. „Widerrufen“ entwertet ihn
+  sofort und endgültig, die Apps laufen weiter. Das geht auch, wenn das Gerät
+  nach Ablauf der Lizenz nur noch zum Lesen bereitsteht. Der Schlüssel aus der
+  Einrichtung steht oben als Hinweis: er läuft nicht ab, also ersetzen oder
+  widerrufen Sie ihn. „Neuer Schlüssel“ legt einen an und fragt, ob er einen
+  bisherigen ersetzt; ohne Ihre Wahl gelten beide. Angezeigt wird der neue nur
+  einmal.
 - **Hilfe:** der Export für uns, wenn etwas nicht läuft. „Export ansehen“ zeigt
   die ganze Datei, „Herunterladen“ speichert genau diesen Text. Darin stehen
   Zustand, Zahlen und Zeitpunkte, keine Passwörter, keine Namen und nichts aus
@@ -1250,7 +1259,8 @@ eigenen Code.
 baut, holt die Meldungen einer App mit einem eigenen Schlüssel in seine
 Sitzung mit Claude Code oder Codex und trägt dort ein, was daraus wurde
 (angenommen, umgesetzt, abgelehnt mit Grund). Den Schlüssel legen Sie am Gerät
-an: `bash scripts/util/kit-schluessel.sh anlegen "Rückmeldungen" feedback:agent`.
+an: **Verwaltung → Gerät → Schlüssel für das Ara-Kit**, oder am Gerät mit
+`bash scripts/util/kit-schluessel.sh anlegen "Rückmeldungen" feedback:agent`.
 Der Schlüssel zum Ausrollen liest keine Meldungen.
 
 Ob dabei auch die **Bildschirmfotos** an den Agenten gehen, legen Sie je App

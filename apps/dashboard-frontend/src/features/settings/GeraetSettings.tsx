@@ -7,6 +7,7 @@
  *   Lizenz           Stufe, Personen genutzt von erlaubt, gültig bis,
  *                    „Einspielen"; Fingerabdruck aufgeklappt
  *   Fernzugriff      ein Schalter mit der Adresse; Technik aufgeklappt
+ *   Schlüssel        womit das Ara-Kit auf das Gerät kommt, widerrufen (J83)
  *   Hilfe            der Export für uns, erst ansehen, dann herunterladen (J85)
  *   Über Arasul      die Fußzeile
  *
@@ -22,6 +23,7 @@ import { Unternehmen } from './geraet/Unternehmen';
 import { Aktualisierung } from './geraet/Aktualisierung';
 import { Lizenz } from './geraet/Lizenz';
 import { Fernzugriff } from './geraet/Fernzugriff';
+import { KitSchluessel } from './geraet/KitSchluessel';
 import { Hilfe } from './geraet/Hilfe';
 import { UeberArasul } from './geraet/UeberArasul';
 
@@ -40,7 +42,7 @@ export function GeraetSettings({ abschnitt }: { abschnitt?: string }) {
     <div className="animate-in fade-in flex flex-col gap-8" data-testid="geraet-seite" ref={seite}>
       <Kopf
         titel="Gerät"
-        beschreibung="Name des Unternehmens, Aktualisierung, Lizenz, Fernzugriff und Hilfe."
+        beschreibung="Name des Unternehmens, Aktualisierung, Lizenz, Fernzugriff, Schlüssel und Hilfe."
       />
       <Formularseite>
         <ComponentErrorBoundary componentName="Unternehmen">
@@ -54,6 +56,9 @@ export function GeraetSettings({ abschnitt }: { abschnitt?: string }) {
         </ComponentErrorBoundary>
         <ComponentErrorBoundary componentName="Fernzugriff">
           <Fernzugriff />
+        </ComponentErrorBoundary>
+        <ComponentErrorBoundary componentName="Schlüssel für das Ara-Kit">
+          <KitSchluessel />
         </ComponentErrorBoundary>
         <ComponentErrorBoundary componentName="Hilfe">
           <Hilfe />

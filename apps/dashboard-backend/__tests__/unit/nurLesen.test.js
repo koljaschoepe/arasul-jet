@@ -70,10 +70,17 @@ describe('nurLesen', () => {
     ['post', '/api/ausweise'],
     ['put', '/api/darstellung'],
     ['post', '/api/werksreset/weitergabe'],
+    ['delete', '/api/kit-schluessel/7'],
   ])('im Zustand bleibt %s %s offen', async (methode, pfad) => {
     licenseService.istNurLesen.mockResolvedValue(true);
     const res = await request(baueApp())[methode](pfad).send({});
     expect(res.status).toBe(200);
+  });
+
+  it('einen neuen Kit-Schluessel gibt es dann nicht (J83)', async () => {
+    licenseService.istNurLesen.mockResolvedValue(true);
+    const res = await request(baueApp()).post('/api/kit-schluessel').send({});
+    expect(res.body.error.code).toBe('NUR_LESEN');
   });
 
   it('pruefeMethode haelt die Forward-Auth einer App nur bei schreibenden Methoden an', async () => {
