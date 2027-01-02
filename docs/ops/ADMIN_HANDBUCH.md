@@ -492,7 +492,7 @@ Weg steht in [BACKUP_SYSTEM.md](BACKUP_SYSTEM.md#der-weg-zurück).
 
 **Was vorher da war, geht nicht verloren:** vor dem Zurückspielen legt das
 Gerät einen Abzug des jetzigen Standes unter
-`data/backups/vor_wiederherstellung/` ab.
+`data/backups/vor_wiederherstellung/` ab, verschlüsselt und für 90 Tage.
 
 ### Aufbewahrung
 
@@ -509,7 +509,16 @@ neueste von vor einer Änderung bleibt seine 90 Tage auf jeden Fall.
 
 **Bevor ein Gerät zum ersten Mal solche Stände löscht, kündigt es das 14 Tage
 vorher an:** unter Verwaltung → Daten stehen der Tag und die Zahl der Stände.
-Bis dahin löscht es keinen von ihnen wegen seines Alters.
+Bis dahin löscht es keinen von ihnen wegen seines Alters. Für die Kopien, die ein
+Zurückholen vorher anlegt, gilt dasselbe, mit eigener Ankündigung.
+
+**Ältere Sicherungen löschen Sie selbst.** Stände mit einem anderen Schlüssel
+(von einer früheren Installation oder einem anderen Gerät) und die Tagesordner
+aus Fassungen vor Oktober 2026 entfallen nie von selbst. Liegt so etwas auf dem
+Gerät oder dem angesteckten Datenträger, steht es unter Verwaltung → Daten →
+**Ältere Sicherungen** mit Alter und Größe. „Löschen“ verlangt Ihr Passwort und
+lässt sich nicht rückgängig machen. Prüfen Sie vorher, ob Sie daraus noch etwas
+brauchen, auch wegen gesetzlicher Aufbewahrungsfristen.
 
 ---
 

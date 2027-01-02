@@ -38,6 +38,20 @@ test('meldet einmal, mit Tag und Frist, und nicht als Störung', async () => {
   expect(JSON.parse(metadata)).toEqual({ frist: '2099-01-16T01:00:00Z', betroffen: 3 });
 });
 
+test('meldet die Frist der Kopien von vor einem Zurückholen für sich', async () => {
+  const loeschtAb = '2099-01-16T01:00:00Z';
+  status.mockResolvedValue({
+    staende: { aufbewahrung: { vorherTage: 90 }, vorherFrist: { loeschtAb, betroffen: 3 } },
+    weitereKopien: { vorZurueckholen: { tage: 90, frist: { loeschtAb, betroffen: 1 } } },
+  });
+  expect(await waechter.pruefe()).toBe(true);
+  expect(await waechter.pruefe()).toBe(false);
+  expect(eingefuegt()).toHaveLength(2);
+  const [, [, text, metadata]] = eingefuegt()[1];
+  expect(text).toContain('löscht das Gerät Kopien, die es vor einem Zurückholen angelegt hat');
+  expect(JSON.parse(metadata)).toEqual({ frist: `kopien:${loeschtAb}`, betroffen: 1 });
+});
+
 test('nach einem Neustart nicht noch einmal', async () => {
   frist(inTagen(5));
   db.query.mockResolvedValue({ rows: [{ '?column?': 1 }] });

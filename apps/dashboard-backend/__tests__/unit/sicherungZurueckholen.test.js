@@ -411,6 +411,88 @@ describe('die Routen verlangen das Passwort', () => {
     expect(r.body.data.vorher.id).toBe(VORHER);
   });
 
+  // J86: eine alte Sicherung faellt nur mit Passwort, Kennung und Kennzeichen.
+  const ALTE = { id: 'lokal:tagesordner', kennzeichen: '0123456789abcdef' };
+  const loesche = body => request(app()).post('/api/backup/alte/loeschen').send(body);
+
+  it('alte Sicherung: ohne oder mit falschem Passwort passiert nichts', async () => {
+    container();
+    expect((await loesche(ALTE)).status).toBe(400);
+    mockBestaetige.mockRejectedValueOnce(
+      new ForbiddenError('Das Passwort stimmt nicht.', 'PASSWORT_FALSCH')
+    );
+    expect((await loesche({ ...ALTE, passwort: 'falsch' })).status).toBe(403);
+    expect(mockExec).not.toHaveBeenCalled();
+  });
+
+  it.each(['lokal:postgres', 'lokal:../staende', 'extern:orin-restic', 'lokal:staende-abc'])(
+    'alte Sicherung: %s ist keine Kennung',
+    async id => {
+      container();
+      expect((await loesche({ ...ALTE, id, passwort: 'richtig' })).status).toBe(400);
+      expect(mockExec).not.toHaveBeenCalled();
+    }
+  );
+
+  it('alte Sicherung: mit Passwort geht genau sie an kopien.sh, und es steht im Protokoll', async () => {
+    container({ ausgaben: { 'kopien.sh': 'eine Zeile\nERGEBNIS geloescht=42 bytes=1000\n' } });
+    const r = await loesche({ ...ALTE, passwort: 'richtig' });
+    expect(r.status).toBe(200);
+    expect(r.body.data).toEqual({ id: ALTE.id, anzahl: 42, bytes: 1000 });
+    expect(befehle()).toEqual([
+      ['/usr/local/bin/kopien.sh', 'loeschen', ALTE.id, ALTE.kennzeichen],
+    ]);
+    const { logSecurityEvent } = require('../../src/utils/auditLog');
+    expect(logSecurityEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'alte_sicherung_geloescht', userId: 7 })
+    );
+  });
+
+  it('alte Sicherung: der Grund des Geraets kommt als Satz, kein stiller Erfolg', async () => {
+    container({
+      codes: { 'kopien.sh': 1 },
+      ausgaben: { 'kopien.sh': 'ERGEBNIS grund=kein_eigener_stand\n' },
+    });
+    const r = await loesche({ ...ALTE, passwort: 'richtig' });
+    expect(r.status).toBe(409);
+    expect(r.body.error.message).toContain('Sichern Sie zuerst');
+  });
+
+  it('Status: weitere Kopien, Externes nur mit Datentraeger', async () => {
+    zweiStaende();
+    const eintrag = (id, ort) => ({
+      id,
+      art: 'tagesordner',
+      ort,
+      anzahl: 1,
+      bytes: 5,
+      aeltester: '2026-09-26T02:00:00+0100',
+      neuester: null,
+      kennzeichen: ALTE.kennzeichen,
+    });
+    fs.writeFileSync(
+      path.join(ORDNER, 'weitere_kopien.json'),
+      JSON.stringify({
+        vor_wiederherstellung: {
+          anzahl: 2,
+          bytes: 9,
+          aelteste: '2026-09-26T10:03:44+0100',
+          unverschluesselt: 0,
+          tage: 90,
+          frist: { angekuendigt: 'x', loescht_ab: '2099-01-16T01:00:00Z', betroffen: 1 },
+        },
+        alte: [eintrag('lokal:tagesordner', 'lokal'), eintrag('extern:tagesordner', 'extern')],
+      })
+    );
+    const { weitereKopien } = await sicherungsdienst.status();
+    expect(weitereKopien.vorZurueckholen).toMatchObject({
+      aelteste: '2026-09-26T09:03:44.000Z',
+      frist: { loeschtAb: '2099-01-16T01:00:00Z', betroffen: 1 },
+    });
+    expect(weitereKopien.alte.map(a => a.id)).toEqual(['lokal:tagesordner']);
+    expect(weitereKopien.alte[0].aeltester).toBe('2026-09-26T01:00:00.000Z');
+  });
+
   it('GET /staende liefert die Liste', async () => {
     zweiStaende();
     const r = await request(app()).get('/api/backup/staende');

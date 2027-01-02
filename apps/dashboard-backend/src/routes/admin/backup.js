@@ -29,6 +29,8 @@
  *   /api/backup/ziel/...                 Das Ziel ausser Haus (J76): pruefen,
  *                                        eintragen, uebertragen, Staende,
  *                                        der Schluessel zum Wegschliessen.
+ *   POST /api/backup/alte/loeschen       Eine alte Sicherung loeschen, die nie von
+ *                                        selbst entfaellt (J86).
  *   POST /api/backup/test                Der Wiederherstellungstest, ohne den
  *                                        Betrieb anzufassen.
  *
@@ -54,6 +56,7 @@ const sicherungsdienst = require('../../services/betrieb/sicherungsdienst');
 const ausserHaus = require('../../services/betrieb/ausserHaus');
 const { bestaetigeMitProtokoll } = require('../../services/auth/passwortBestaetigung');
 const {
+  AlteLoeschenBody,
   WiederherstellungBody,
   AppWiederherstellungParams,
   AppWiederherstellungBody,
@@ -406,6 +409,34 @@ router.post(
       data: { erfolg: ergebnis.erfolg, bericht: ergebnis.bericht, ausgabe: ergebnis.ausgabe },
       timestamp: new Date().toISOString(),
     });
+  })
+);
+
+/**
+ * POST /api/backup/alte/loeschen
+ *
+ * Staende eines anderen Schluessels oder Tagesordner aus alten Fassungen (J86).
+ * Sie entfallen nie von selbst; hier loescht sie ein Administrator, einzeln und
+ * mit seinem Passwort. Was es gibt, steht in `GET /status` unter `weitereKopien`.
+ */
+router.post(
+  '/alte/loeschen',
+  requireAuth,
+  requireRole('admin'),
+  zurueckholenDrossel,
+  validateBody(AlteLoeschenBody),
+  asyncHandler(async (req, res) => {
+    const { id, kennzeichen } = req.body;
+    await passwortBestaetigt(req, 'alte_sicherung_geloescht');
+    const ergebnis = await sicherungsdienst.loescheAlte({ id, kennzeichen });
+    logSecurityEvent({
+      userId: req.user.id,
+      action: 'alte_sicherung_geloescht',
+      details: ergebnis,
+      ipAddress: req.ip,
+      requestId: req.headers['x-request-id'],
+    });
+    res.json({ data: ergebnis, timestamp: new Date().toISOString() });
   })
 );
 

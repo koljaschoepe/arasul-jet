@@ -1899,6 +1899,7 @@ zweite hat eine eigene: `ausserhalb`.
 | POST   | `/api/backup/wiederherstellung/app/:id`          | Nur die Daten **einer** App zurück (J35)                   |
 | POST   | `/api/backup/wiederherstellung/bereich/:kennung` | Nur die Dateien **eines** Bereichs des Firmenordners (M5)  |
 | POST   | `/api/backup/test`                               | Wiederherstellungstest gegen eine Wegwerf-Datenbank        |
+| POST   | `/api/backup/alte/loeschen`                      | Eine alte Sicherung ohne Frist löschen (J86)               |
 | POST   | `/api/backup/ziel/pruefen`                       | Ziel außer Haus: verbinden, nichts behalten (J76)          |
 | PUT    | `/api/backup/ziel`                               | Ziel eintragen, danach gleich übertragen                   |
 | POST   | `/api/backup/ziel/entfernen`                     | Ziel vergessen; was dort liegt, bleibt                     |
@@ -1926,6 +1927,21 @@ schreibt (restic, verschlüsselt; aufbewahrt 7 Tage, 12 Wochen, 60 Monate —
 `staende.vorherFrist` sagt, ab wann solche Stände nach dieser Frist entfallen und
 wie viele es an dem Tag trifft; `null`, solange nichts angekündigt ist. Liegt
 `loeschtAb` in der Vergangenheit, gilt die Frist.
+
+`weitereKopien` nennt, was außer den Ständen liegt (J86); `null` bis zur ersten
+Sicherung mit dieser Fassung. `vorZurueckholen` sind die Kopien, die ein
+Zurückholen vorher anlegt, mit derselben Frist und einer eigenen Ankündigung.
+`alte` sind Sicherungen, die nie von selbst entfallen: `art` ist `schluessel`
+(Stände eines anderen Schlüssels, `anzahl` zählt Stände) oder `tagesordner` (von
+vor M5, `anzahl` zählt Dateien), `ort` ist `lokal` oder `extern`, dieses nur bei
+angestecktem Datenträger.
+
+**POST /api/backup/alte/loeschen** (Admin) löscht genau einen Eintrag aus `alte`:
+`{ "id": "lokal:tagesordner", "kennzeichen": "…", "passwort": "…" }`, `id` und
+`kennzeichen` aus dem Status. Antwort: `{ "data": { "id", "anzahl", "bytes" } }`.
+`403 PASSWORT_FALSCH` bei falschem Passwort; `409`, wenn eine Sicherung läuft, es
+noch keinen eigenen lesbaren Stand gibt, der Datenträger fehlt oder sich der
+Eintrag seit dem Lesen geändert hat.
 
 App-**Volumes** stehen nicht in dieser Liste, weil es keine gibt: eine App
 bekommt weder Bind-Mount noch benanntes Volume
@@ -1975,6 +1991,32 @@ bekommt weder Bind-Mount noch benanntes Volume
       },
       "hinweis": null,
       "entfallenWegenPlatz": []
+    },
+    "weitereKopien": {
+      "vorZurueckholen": {
+        "anzahl": 3,
+        "bytes": 4202009,
+        "aelteste": "2026-09-26T08:03:44.000Z",
+        "unverschluesselt": 0,
+        "tage": 90,
+        "frist": {
+          "angekuendigt": "2027-01-03T01:00:12Z",
+          "loeschtAb": "2027-01-17T01:00:12Z",
+          "betroffen": 1
+        }
+      },
+      "alte": [
+        {
+          "id": "lokal:tagesordner",
+          "art": "tagesordner",
+          "ort": "lokal",
+          "anzahl": 42,
+          "bytes": 11000000000,
+          "aeltester": "2026-09-26T00:00:54.000Z",
+          "neuester": "2026-10-03T00:00:54.000Z",
+          "kennzeichen": "0123456789abcdef"
+        }
+      ]
     },
     "ausserhalb": {
       "vorhanden": true,
@@ -2278,7 +2320,7 @@ abgetippt) geht noch, muss dann aber stimmen. `stand_id` wählt den Zeitpunkt
 Weg zurück darüber ersetzt die **ganze** Datenbank des Geräts und nähme jeder
 anderen App und jedem Menschen, was seit der Sicherung geschah — dieser Weg
 fasst je Stand genau die eine Datenbank `arasul_app_<id>_<stand>` an: vorher
-abgezogen nach `vor_wiederherstellung/`, dann neu angelegt und **als Rolle der
+abgezogen nach `vor_wiederherstellung/` (verschlüsselt, 90 Tage), dann neu angelegt und **als Rolle der
 App** eingespielt (sonst gehörten die Tabellen `arasul`, und die App bekäme auf
 ihre eigenen Daten „permission denied").
 

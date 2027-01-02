@@ -267,7 +267,7 @@ jobs:
           - name: backup-service
             dockerfile: services/backup-service/Dockerfile
             context: services/backup-service
-            smoke_sh: restic version && rsync --version && ionice -c 3 true && bash -n /usr/local/bin/staende.sh && bash -n /usr/local/bin/wiederherstellen.sh && bash -c 'exec 9>/tmp/sperre; timeout 5 flock 9'
+            smoke_sh: restic version && rsync --version && ionice -c 3 true && bash -n /usr/local/bin/staende.sh && bash -n /usr/local/bin/kopien.sh && bash -n /usr/local/bin/wiederherstellen.sh && bash -c 'exec 9>/tmp/sperre; timeout 5 flock 9'
           # Der Indexer stand hier bis zum 24.08.2026 nicht drin, und seine
           # Requirements werden im pytest-Job bewusst nicht installiert (siehe
           # dort). Damit war er der einzige Dienst, dessen Abhaengigkeiten in
@@ -805,6 +805,14 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends restic >/dev/null
           bash scripts/test/sicherung-vorher-frist.sh
+
+      # J86 (02.01.2027): Kopien von vor einem Zurueckholen sind verschluesselt
+      # und fallen nach derselben Frist; alte Sicherungen faellt nur ein Mensch.
+      # Gegenprobe ist jedes Mal die ganze Liste der Dateien davor und danach.
+      - name: Kopien davor und alte Sicherungen (Frist, von Hand, sonst faellt nichts)
+        run: |
+          sudo apt-get install -y --no-install-recommends restic rsync >/dev/null
+          bash scripts/test/sicherung-kopien.sh
 
       # J76 (01.01.2027): die Kopie an einem Ziel ueber SFTP oder S3, gegen einen
       # eigenen sshd und versitygw auf diesem Laeufer. Aufbewahrung, Ausfaelle,

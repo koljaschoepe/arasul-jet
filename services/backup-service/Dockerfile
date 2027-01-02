@@ -45,6 +45,10 @@ ENV BACKUP_DIR=/backups
 COPY staende.sh /usr/local/bin/staende.sh
 RUN chmod +x /usr/local/bin/staende.sh
 
+# Was ausser den Staenden an Kopien liegt: Frist, Liste, Loeschen (J86).
+COPY kopien.sh /usr/local/bin/kopien.sh
+RUN chmod +x /usr/local/bin/kopien.sh
+
 COPY backup.sh /usr/local/bin/backup.sh
 RUN chmod +x /usr/local/bin/backup.sh
 

@@ -39,12 +39,12 @@
 # in einen Tagesordner (`/backups/<ziel>/<ziel>_<zeit>.tar.gz`), dazu Kopien
 # fuer Woche und Monat und ein `tar` des ganzen WAL-Ordners; am Orin waren das
 # 17,8 GB fuer 48 Naechte. Diese Ordner werden SEIT M5 WEDER BESCHRIEBEN NOCH
-# GELOESCHT: sie bleiben lesbar (`wiederherstellen.sh --datei`), bis jemand
-# entscheidet, sie wegzuraeumen.
+# GELOESCHT: sie bleiben lesbar (`wiederherstellen.sh --datei`), bis ein
+# Administrator sie in der Verwaltung loescht (kopien.sh, J86).
 #
 # Die Aufbewahrung der Staende: 7 taegliche, 12 woechentliche, 60 monatliche.
 # Ein Stand von vor einem Zurueckholen, Live-Schalten oder Einspielen entfaellt
-# nach 90 Tagen (J80). Ist das Ziel voll, faellt der aelteste Stand, und der
+# nach 90 Tagen (J80), eine Kopie unter vor_wiederherstellung/ ebenso (J86). Ist das Ziel voll, faellt der aelteste Stand, und der
 # Bericht sagt es.
 #
 # DER SICHERUNGSSCHLUESSEL IST NICHT IM STAND. `config/secrets/backup_encryption_key`
@@ -82,6 +82,8 @@ fi
 STAENDE_SKRIPT="${STAENDE_SKRIPT:-/usr/local/bin/staende.sh}"
 # shellcheck source=staende.sh
 source "$STAENDE_SKRIPT"
+# shellcheck source=kopien.sh
+source "${KOPIEN_SKRIPT:-$(dirname "$STAENDE_SKRIPT")/kopien.sh}"
 
 # Ein Stand ist IMMER verschluesselt (restic kennt keinen Klartext). Ohne
 # Schluessel gibt es deshalb keinen, und das ist ein Fehlschlag, kein stiller
@@ -458,6 +460,10 @@ if [ "$VERSCHLUESSELUNG_ERFOLGT" = true ]; then
         if [ "${ARASUL_STAND_ANLASS:-}" != vorher ]; then
             stand_aufbewahren "$STAND_REPO" "$BACKUP_ENCRYPT_KEY_FILE" "$STAND_VORHER_DATEI" || echo "[$TIMESTAMP] [WARNING] Aufbewahrung liess sich nicht anwenden"
         fi
+        if [ "${ARASUL_STAND_ANLASS:-}" != vorher ]; then
+            kopien_ablaufen /backups || echo "[$TIMESTAMP] [WARNING] Die Frist der Kopien von vor einem Zurueckholen liess sich nicht anwenden"
+            [ "$KOPIEN_ENTFALLEN" -gt 0 ] && echo "[$TIMESTAMP] ${KOPIEN_ENTFALLEN} Kopie(n) von vor einem Zurueckholen entfallen (${STAND_VORHER_TAGE} Tage)" || true
+        fi
         STAND_LOKAL_ENTFALLEN="${STAND_ENTFALLEN:-0}"
         STAND_LOKAL_VORHER_ENTFALLEN="${STAND_VORHER_ENTFALLEN:-0}"
         [ "$STAND_LOKAL_ENTFALLEN" -gt 0 ] && echo "[$TIMESTAMP] Aufbewahrung: ${STAND_LOKAL_ENTFALLEN} Stand/Staende entfallen (${STAND_TAGE} Tage, ${STAND_WOCHEN} Wochen, ${STAND_MONATE} Monate), davon ${STAND_LOKAL_VORHER_ENTFALLEN} von vor einer Aenderung (${STAND_VORHER_TAGE} Tage)" || true
@@ -779,12 +785,18 @@ if [ -n "$STAND_REPO" ] && [ -d "$STAND_REPO" ]; then
 fi
 
 # -----------------------------------------------------------------------------
+# Was sonst noch an Kopien liegt (kopien.sh, J86)
+# -----------------------------------------------------------------------------
+kopien_schuetzen /backups "$BACKUP_ENCRYPT_KEY_FILE" || true
+kopien_bericht /backups "$BACKUP_ENCRYPT_KEY_FILE" || echo "[$TIMESTAMP] [WARNING] Die Liste der uebrigen Kopien liess sich nicht schreiben"
+
+# -----------------------------------------------------------------------------
 # Aufraeumen: nur noch die WAL-Segmente
 # -----------------------------------------------------------------------------
 # Die Tagesordner von vor M5 (postgres/, apps/, flows/, firmenordner/,
 # config/, je mit weekly/ und monthly/, dazu wal-archive/) werden NICHT mehr
-# aufgeraeumt. Wer sie nicht mehr braucht, entscheidet das; bis dahin bleiben
-# sie lesbar. Die Aufbewahrung der Staende macht `stand_aufbewahren`.
+# aufgeraeumt. Ein Administrator loescht sie in der Verwaltung; bis dahin
+# bleiben sie lesbar. Die Aufbewahrung der Staende macht `stand_aufbewahren`.
 #
 # Plan 023 S5: die Segmente selbst wurden bis dahin NIE geloescht. Mit
 # eingeschalteter Archivierung waere /backups/wal unbegrenzt gewachsen. Sie
@@ -846,6 +858,7 @@ cat > /backups/backup_report.json << EOF
   "staende_bytes": $STAENDE_BYTES,
   "staende_entfallen": ${STAND_LOKAL_ENTFALLEN:-0},
   "staende_vorher_entfallen": ${STAND_LOKAL_VORHER_ENTFALLEN:-0},
+  "kopien_entfallen": ${KOPIEN_ENTFALLEN:-0},
   "stand_hinweis": $(jq -Rn --arg h "$STAND_HINWEIS" 'if $h=="" then null else $h end'),
   "extern_status": "$EXTERN_STATUS",
   "extern_dateien": $EXTERN_KOPIERT,
@@ -880,6 +893,8 @@ if [ "$BACKUP_EIGNER" != "0:0" ]; then
     find /backups -path /backups/wal -prune -o ! -user "${BACKUP_EIGNER%%:*}" \
         -exec chown -h "$BACKUP_EIGNER" {} + 2>/dev/null || true
 fi
+# Ausser einer Kopie von vor einem Zurueckholen, die noch im Klartext liegt (J86).
+kopien_sperren /backups
 
 if [ "$BACKUP_OK" = true ]; then
     echo "[$TIMESTAMP] Backup completed successfully (total: ${TOTAL_SIZE})"

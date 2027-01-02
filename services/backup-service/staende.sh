@@ -489,32 +489,46 @@ stand_aufbewahren() { # repo schluesseldatei [ankuendigungsdatei]
 # angekuendigt wird nur, wenn die Frist spaeter kuerzer wird oder der Zeitpunkt
 # in der Zukunft liegt (die Uhr ging falsch). Laesst sie sich nicht schreiben
 # oder nicht lesen, faellt nichts.
-stand_vorher_ablaufen() { # repo schluesseldatei ankuendigungsdatei
-    local liste jetzt plan ids=()
+#
+# Dieselbe Regel gilt fuer die Kopien, die ein Zurueckholen vorher anlegt
+# (kopien.sh, J86), mit eigener Ankuendigungsdatei.
+#
+# Die Liste ist JSON: {id, zeit, vorher}. Setzt FRIST_FAELLIG (Kennungen, die
+# jetzt fallen); leer, solange nur angekuendigt ist.
+FRIST_FAELLIG=()
+frist_pruefen() { # liste ankuendigungsdatei was
+    local liste="$1" jetzt plan
+    FRIST_FAELLIG=()
     jetzt=$(date +%s)
-    liste=$(stand_liste "$1" "$2") || return 1
     if ! jq -e --argjson jetzt "$jetzt" --argjson tage "$STAND_VORHER_TAGE" "$STAND_JQ_SEKUNDEN"'
             (.angekuendigt | sekunden) as $a | (.loescht_ab | sekunden) as $ab
             | $a != null and $ab != null and $a <= $jetzt and $ab > $a and (.tage | type == "number") and .tage <= $tage' \
-            "$3" >/dev/null 2>&1; then
+            "$2" >/dev/null 2>&1; then
         plan=$(jq -c --argjson jetzt "$jetzt" --argjson tage "$STAND_VORHER_TAGE" \
             --argjson vorlauf "$STAND_VORHER_ANKUENDIGUNG_TAGE" "$STAND_JQ_SEKUNDEN"'
             if any(.[]; .vorher and ((.zeit | sekunden) // $jetzt) <= $jetzt - ($tage - $vorlauf) * 86400)
             then {angekuendigt: ($jetzt | todateiso8601), loescht_ab: ($jetzt + $vorlauf * 86400 | todateiso8601), tage: $tage}
             else empty end' <<<"$liste") || return 1
         [ -n "$plan" ] || return 0
-        { printf '%s\n' "$plan" >"$3.neu" && mv -f "$3.neu" "$3"; } || return 1
-        stand_log "Angekuendigt: ab $(jq -r .loescht_ab <<<"$plan") entfallen Staende von vor einem Zurueckholen, Live-Schalten oder Einspielen nach ${STAND_VORHER_TAGE} Tagen"
+        { printf '%s\n' "$plan" >"$2.neu" && mv -f "$2.neu" "$2"; } || return 1
+        stand_log "Angekuendigt: ab $(jq -r .loescht_ab <<<"$plan") entfallen $3 nach ${STAND_VORHER_TAGE} Tagen"
         return 0
     fi
     while IFS= read -r plan; do
-        [ -n "$plan" ] && ids+=("$plan")
-    done < <(jq -r --argjson jetzt "$jetzt" --argjson tage "$STAND_VORHER_TAGE" --slurpfile frist "$3" "$STAND_JQ_SEKUNDEN"'
+        [ -n "$plan" ] && FRIST_FAELLIG+=("$plan")
+    done < <(jq -r --argjson jetzt "$jetzt" --argjson tage "$STAND_VORHER_TAGE" --slurpfile frist "$2" "$STAND_JQ_SEKUNDEN"'
         select(($frist[0].loescht_ab | sekunden) <= $jetzt)
         | .[] | select(.vorher and ((.zeit | sekunden) // $jetzt) <= $jetzt - $tage * 86400) | .id' <<<"$liste")
-    [ "${#ids[@]}" -gt 0 ] || return 0
-    stand_restic "$1" "$2" forget "${ids[@]}" >/dev/null 2>&1 || return 1
-    STAND_VORHER_ENTFALLEN=${#ids[@]}
+    return 0
+}
+
+stand_vorher_ablaufen() { # repo schluesseldatei ankuendigungsdatei
+    local liste
+    liste=$(stand_liste "$1" "$2") || return 1
+    frist_pruefen "$liste" "$3" "Staende von vor einem Zurueckholen, Live-Schalten oder Einspielen" || return 1
+    [ "${#FRIST_FAELLIG[@]}" -gt 0 ] || return 0
+    stand_restic "$1" "$2" forget "${FRIST_FAELLIG[@]}" >/dev/null 2>&1 || return 1
+    STAND_VORHER_ENTFALLEN=${#FRIST_FAELLIG[@]}
     return 0
 }
 
