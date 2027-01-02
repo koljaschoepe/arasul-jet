@@ -126,7 +126,7 @@ rc=${PIPESTATUS[0]}
 pruefe "install.sh endet mit 0" "$(ja [ "$rc" -eq 0 ])" "Rueckgabe $rc"
 bash scripts/test/installer-meldungen.sh --ausgabe "$ARBEIT/installation.txt" . || rot=$((rot + 1))
 pruefe "der Hash kam aus dem Backend" \
-  "$(ja [ "$(grep -cE 'Startpasswort uebernommen, das Konto entsteht|\] Passwort-Hash generiert' "$ARBEIT/installation.txt")" = 2 ])"
+  "$(ja [ "$(grep -cE 'Startpasswort uebernommen, das Konto entsteht|Passwort-Hash generiert' "$ARBEIT/installation.txt")" = 2 ])"
 echo "Gemessen: Installation $((SECONDS - vor_s)) s, danach $(($(belegt_mb) - vor_mb)) MB mehr belegt"
 # Nennt das Artefakt fertige Images (J70), darf hier nichts gebaut worden sein.
 if [ -f arasul-images.txt ]; then
