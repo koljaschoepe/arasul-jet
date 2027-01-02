@@ -215,11 +215,11 @@ altes_repo() { # adresse ordner
   mkdir -p "$TMP/altquelle"
   head -c 300000 /dev/urandom >"$TMP/altquelle/a"
   "${r[@]}" init -q && "${r[@]}" backup -q "$TMP/altquelle" && echo b >"$TMP/altquelle/b" && "${r[@]}" backup -q "$TMP/altquelle"
-  for datei in "$2/$ALTNAME"/snapshots/*; do touch -d "$n days ago" "$datei"; n=40; done
+  for datei in "$2/$ALTNAME"/snapshots/*; do touch -d "@$(($(date +%s) - n * 86400))" "$datei"; n=40; done
 }
 altes_soll() { # ordner
   jq -nc --arg n "$ALTNAME" --argjson b "$(find "$1/$ALTNAME" -type f -printf '%s\n' | awk '{s += $1} END {print s}')" \
-    --arg a "$(date -d '200 days ago' +%F)" --arg z "$(date -d '40 days ago' +%F)" '[{name: $n, anzahl: 2, bytes: $b, aeltester: $a, neuester: $z}]'
+    --arg a "$(date -d "@$(($(date +%s) - 200 * 86400))" +%F)" --arg z "$(date -d "@$(($(date +%s) - 40 * 86400))" +%F)" '[{name: $n, anzahl: 2, bytes: $b, aeltester: $a, neuester: $z}]'
 }
 altes_ist() { fremde | jq -c 'map(.aeltester |= .[0:10] | .neuester |= .[0:10])'; }
 altes_abbild() { (cd "$1/$ALTNAME" && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum); }
@@ -254,8 +254,11 @@ pruefe "setzen gelingt" "$(gleich "$(jq -c '[.ok, .wartet]' <<<"$(ergebnis "$aus
 pruefe "der Zugang liegt nur als Chiffrat da" "$(gleich "$(head -c 8 "$BACKUP_DIR/ausser-haus/ziel.enc")" Salted__)"
 
 # --- 3. Uebertragen -------------------------------------------------------------------
+# Ein beendeter Lauf haelt seine Sperre im Image noch bis zu einer Sekunde (timeout von busybox).
+(exec 7>"$BACKUP_DIR/ausser-haus/.sperre"; flock -n 7; exec sleep 1) &
+sleep 0.2
 haus uebertragen >/dev/null
-pruefe "uebertragen" "$(gleich "$(bericht .status)" ok)" "$(bericht .)"
+pruefe "uebertragen, auch gleich nach einem beendeten Lauf" "$(gleich "$(bericht .status)" ok)" "$(bericht .)"
 pruefe "ein Stand am Ziel, mit Inhalt" \
   "$(gleich "$(jq -c '[(.staende | length), .staende[0].inhalt.apps, .staende[0].inhalt.bereiche]' "$BACKUP_DIR/ziel_staende.json")" '[1,["demo"],["probe"]]')"
 ZREPO="$Z/heim/ablage/arasul-sicherung/$(basename "$REPO")"

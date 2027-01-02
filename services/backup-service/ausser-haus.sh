@@ -550,10 +550,16 @@ ziel_einmal() {
 }
 
 ziel_uebertragen() {
-    local versuch beginn hinweis=null gelungen=false
+    local versuch beginn hinweis=null gelungen=false frei=false
     [ -f "$ZIEL_DATEI" ] || return 0
     exec 8>"$ZIEL_ORDNER/.sperre"
-    if ! flock -n 8; then
+    # Das `timeout` von busybox laesst bis zu einer Sekunde einen Waechter zurueck,
+    # der die geerbte Sperre eines beendeten Laufs noch haelt.
+    for _ in $(seq 8); do
+        flock -n 8 && { frei=true; break; }
+        sleep 0.3
+    done
+    if [ "$frei" = false ]; then
         ziel_log "es laeuft schon eine Uebertragung"
         return 0
     fi

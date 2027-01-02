@@ -210,10 +210,10 @@ pruefe "... ohne Schluessel entsteht keiner, und der Deploy haelt an" "$(gleich 
 printf '#!/bin/bash\necho halb\n' >"$TMP/bin/pg_dump"
 deploy_abzug "$A/pre-deploy_halb.sql.gz.enc" "$S"
 pruefe "... ein unvollstaendiger zaehlt nicht" "$(gleich "$? $(ls "$A")" "1 pre-deploy_neu.sql.gz.enc")"
-for t in 13 15; do echo x >"$A/pre-deploy_$t.sql.gz.enc"; touch -d "$t days ago" "$A/pre-deploy_$t.sql.gz.enc"; done
+for t in 13 15; do echo x >"$A/pre-deploy_$t.sql.gz.enc"; touch -d "@$(($(date +%s) - t * 86400))" "$A/pre-deploy_$t.sql.gz.enc"; done
 echo alt >"$A/pre-deploy_0046fd16_20261003_185251.sql"
 echo eigenes >"$A/export.sql.gz.enc"
-touch -d '90 days ago' "$A"/pre-deploy_0046fd16_20261003_185251.sql "$A/export.sql.gz.enc"
+touch -d "@$(($(date +%s) - 90 * 86400))" "$A"/pre-deploy_0046fd16_20261003_185251.sql "$A/export.sql.gz.enc"
 deploy_abzuege_ablaufen "$A"
 pruefe "nach 14 Tagen entfaellt er, GEGENPROBE: juengere, alte im Klartext und Eigenes bleiben" \
   "$(gleich "$(cd "$A" && printf '%s ' *)" "export.sql.gz.enc pre-deploy_0046fd16_20261003_185251.sql pre-deploy_13.sql.gz.enc pre-deploy_neu.sql.gz.enc ")" "$(ls "$A")"
