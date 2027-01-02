@@ -208,8 +208,12 @@ pruefe "Skript: dieselben Abschnitte wie die Oberflaeche" \
   "$(ja [ "$(grep '^== ' "$T/Skript.txt")" = "$(grep '^== ' "$T/oberflaeche.txt")" ])"
 pruefe "Skript: warnt vor Archiven frueherer Fassungen" "$(ja grep -q support-logs-alt "$T/Skript.log")"
 
-# Die Selbstheilung startete sie sonst mitten in der Probe wieder.
-docker stop self-healing-agent dashboard-backend >/dev/null
+# Die Selbstheilung startete sie sonst mitten in der Probe wieder, und der
+# Waechter am Rechner die Selbstheilung samt Datenbank. Nacheinander: sie braucht
+# zehn Sekunden zum Anhalten und hob in der Zeit das Backend wieder hoch.
+sudo systemctl stop deadman-switch.timer docker-watchdog.timer deadman-switch.service docker-watchdog.service
+docker stop self-healing-agent >/dev/null
+docker stop dashboard-backend >/dev/null
 skript Ohne-Verwaltung
 traegt Ohne-Verwaltung "$T/Ohne-Verwaltung.txt" 'dashboard-backend: beendet'
 traegt Ohne-Verwaltung "$T/Ohne-Verwaltung.txt" 'Tabelle oder Spalte fehlt'
