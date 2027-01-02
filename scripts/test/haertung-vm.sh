@@ -111,13 +111,21 @@ if [ "$VM_UBUNTU" = noble ]; then
   pruefe "  er haelt es nicht fuer eine Aktualisierung" "$(nicht "$(ja grep -q 'haertet nicht nach' <<<"$aus")")"
   pruefe "  die Erstausgabe nennt Passwort, Schluessel und Code" \
     "$(ja [ "$(grep -cE 'Startpasswort AbnahmeCi2026x|aras_|Wiederherstellungscode' <<<"$aus")" -ge 3 ])"
+  printf '%s\n' "$aus" > "$(dirname "$ARTEFAKT")/installation.txt"
+  bash "$(dirname "${BASH_SOURCE[0]}")/installer-meldungen.sh" --ausgabe "$(dirname "$ARTEFAKT")/installation.txt" "$ARTEFAKT" || rot=$((rot + 1))
+  PROTOKOLL='arasul/logs/bootstrap_*.log'
   pruefe "  der Zettel ist weg" "$(ja als_kunde '! test -e arasul/config/device/erstinstallation-offen')"
 else
   abschnitt "2. Nur die Haertung"
   als_root 'bash /root/arasul/scripts/setup/benutzer-anlegen.sh /root/arasul' 2>&1
   aus="$(als_kunde 'cd arasul && NODE_ENV=production ARASUL_ZUGANG=privat bash scripts/security/haerten.sh' 2>&1)"
   echo "$aus"
+  PROTOKOLL=/var/log/arasul-pakete.log
 fi
+# J88: die Hinweise der Paketverwaltung stehen im Protokoll und nur dort.
+pruefe "fail2ban: Ausgabe der Paketverwaltung im Protokoll" \
+  "$(ja als_kunde "sudo -n grep -hA 400 'Paketverwaltung: fail2ban' $PROTOKOLL | grep 'Setting up fail2ban'")"
+pruefe "  und nicht auf dem Bildschirm" "$(nicht "$(ja grep -qE 'SyntaxWarning|Setting up fail2ban|Unpacking' <<<"$aus")")"
 pruefe "gemeldet: SSH gehaertet, Port 2222" "$(ja [ "$(grep -cE '^ARASUL_SSH_PORT=2222$|SSH gehaertet: Port 22 -> 2222, Anmeldung nur mit Schluessel, fail2ban und Firewall' <<<"$aus")" -ge 2 ])"
 
 # --- 3. Der Anbieter sperrt 2222 ------------------------------------------------------------

@@ -356,6 +356,17 @@ export const MUSTER: Array<[RegExp, (...teile: string[]) => string]> = [
     },
   ],
   [/^wartet seit eben$/, () => 'waiting since just now'],
+  // Eine Laufzeit aus `formatUptime`: „12 Tage, 5 Stunden" (Fußzeile „Über Arasul", J88).
+  [
+    /^([\d.]+) (Tage?|Stunden?|Minuten?)(?:, (\d+) (Stunden?|Minuten?))?$/,
+    (_, n1 = '', e1 = '', n2, e2) => {
+      const teil = (n: string, e: string) => {
+        const einheit = e.startsWith('Tag') ? 'day' : e.startsWith('Stunde') ? 'hour' : 'minute';
+        return `${n.replace(/\./g, ',')} ${einheit}${n === '1' ? '' : 's'}`;
+      };
+      return n2 && e2 ? `${teil(n1, e1)}, ${teil(n2, e2)}` : teil(n1, e1);
+    },
+  ],
   [
     /^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), (\d+)\. (\S+) (\d{4})$/,
     (_, t = '', d, m = '', j) => `${TAGE[t] ?? t}, ${d} ${MONATE[m] ?? m} ${j}`,

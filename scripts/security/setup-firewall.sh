@@ -71,9 +71,9 @@ echo ""
 # 1. Install UFW if needed
 if ! command -v ufw &> /dev/null; then
     echo "[1/6] Installing UFW..."
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get -o DPkg::Lock::Timeout=300 update -qq || true
-    apt-get -o DPkg::Lock::Timeout=300 install -y -qq ufw
+    # shellcheck source=../lib/paket.sh
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/paket.sh"
+    paket_installieren ufw
 else
     echo "[1/6] UFW already installed"
 fi

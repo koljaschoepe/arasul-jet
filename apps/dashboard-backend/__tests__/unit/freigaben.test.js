@@ -197,19 +197,35 @@ describe('/api/freigaben', () => {
   });
 
   test('POST fuer eine unbekannte App ist 400 (Fremdschluessel seit 169)', async () => {
-    db.query.mockRejectedValueOnce(Object.assign(new Error('fk'), { code: '23503' }));
+    db.query.mockRejectedValueOnce(
+      Object.assign(new Error('fk'), { code: '23503', constraint: 'app_members_app_id_fkey' })
+    );
     const res = await request(app())
       .post('/api/freigaben')
       .send({ app_id: 'gibt-es-nicht', benutzer_id: 2 });
     expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe(
+      'Die App „gibt-es-nicht“ gibt es auf diesem Gerät nicht. Spielen Sie sie zuerst ein, dann lässt sie sich freigeben.'
+    );
   });
 
   test('POST fuer einen unbekannten Benutzer ist 400 (Fremdschluessel)', async () => {
-    db.query.mockRejectedValueOnce(Object.assign(new Error('fk'), { code: '23503' }));
+    db.query.mockRejectedValueOnce(
+      Object.assign(new Error('fk'), { code: '23503', constraint: 'app_members_user_id_fkey' })
+    );
     const res = await request(app())
       .post('/api/freigaben')
       .send({ app_id: 'urlaub', benutzer_id: 999 });
     expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe('Den Benutzer mit der Nummer 999 gibt es nicht.');
+  });
+
+  test('POST: ein echter Datenbankfehler bleibt ein 500 und wird nicht umgedeutet', async () => {
+    db.query.mockRejectedValueOnce(Object.assign(new Error('weg'), { code: '57P01' }));
+    const res = await request(app())
+      .post('/api/freigaben')
+      .send({ app_id: 'urlaub', benutzer_id: 2 });
+    expect(res.status).toBe(500);
   });
 
   test('POST weist ein unbekanntes Feld mit 400 ab', async () => {

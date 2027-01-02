@@ -418,11 +418,7 @@ Bitte halten Sie folgende Informationen bereit:
 
 ### Kontakt
 
-| Kanal   | Adresse               |
-| ------- | --------------------- |
-| E-Mail  | support@arasul.de     |
-| Telefon | +49 (0) XXX XXXXXXX   |
-| Zeiten  | Mo-Fr 09:00-17:00 Uhr |
+E-Mail: [info@arasul.de](mailto:info@arasul.de)
 
 ### Fernwartung
 

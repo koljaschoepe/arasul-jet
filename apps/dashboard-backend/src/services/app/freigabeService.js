@@ -18,7 +18,7 @@
  */
 
 const db = require('../../database');
-const { NotFoundError } = require('../../utils/errors');
+const { NotFoundError, ValidationError } = require('../../utils/errors');
 const logger = require('../../utils/logger');
 
 const SPALTEN = `f.app_id, f.user_id, f.stand, f.freigegeben_von, f.freigegeben_am,
@@ -54,6 +54,26 @@ async function listeFreigaben({ appId, benutzerId } = {}) {
 }
 
 /**
+ * Der Fremdschluessel hat abgelehnt: welcher, sagt `constraint`, und daraus wird
+ * ein Satz, mit dem jemand etwas anfangen kann. Bis 0.20.0 stand hier nur
+ * „Invalid reference" (J88). Jeder andere Fehler bleibt, wie er ist.
+ */
+function unbekannt(err, { appId, benutzerId }) {
+  if (err.code !== '23503') {
+    return err;
+  }
+  if (err.constraint === 'app_members_app_id_fkey') {
+    return new ValidationError(
+      `Die App „${appId}“ gibt es auf diesem Gerät nicht. Spielen Sie sie zuerst ein, dann lässt sie sich freigeben.`
+    );
+  }
+  if (err.constraint === 'app_members_user_id_fkey') {
+    return new ValidationError(`Den Benutzer mit der Nummer ${benutzerId} gibt es nicht.`);
+  }
+  return err;
+}
+
+/**
  * Eine App fuer einen Benutzer freigeben.
  *
  * Zweimal dieselbe Freigabe ist kein Fehler, sondern derselbe Zustand: der
@@ -76,9 +96,9 @@ async function listeFreigaben({ appId, benutzerId } = {}) {
  * fuer einen Klick, der nichts kaputt macht.
  *
  * Eine unbekannte App oder einen unbekannten Benutzer faengt der
- * Fremdschluessel ab (PG 23503 -> 400). Vorab zu pruefen waere ein zweiter Ort,
- * an dem dieselbe Regel steht, und zwischen Pruefung und INSERT liegt ohnehin
- * ein Fenster.
+ * Fremdschluessel ab (PG 23503 -> 400, den Satz dazu macht `unbekannt`). Vorab
+ * zu pruefen waere ein zweiter Ort, an dem dieselbe Regel steht, und zwischen
+ * Pruefung und INSERT liegt ohnehin ein Fenster.
  *
  * @returns {Promise<{freigabe: object, neu: boolean}>}
  */
@@ -90,13 +110,17 @@ async function gibFrei({ appId, benutzerId, stand, durch }) {
   // konnte zwischen INSERT und Nachlese ins Leere greifen, wenn jemand die
   // Freigabe in derselben Sekunde zurueckgenommen hat. Ein Aufruf, eine Zeile,
   // kein Fenster.
-  const result = await db.query(
-    `INSERT INTO public.app_members (app_id, user_id, stand, freigegeben_von)
-     VALUES ($1, $2, COALESCE($3::text, 'live'), $4)
-     ON CONFLICT (app_id, user_id) DO UPDATE SET stand = COALESCE($3::text, public.app_members.stand)
-     RETURNING app_id, user_id, stand, freigegeben_von, freigegeben_am, (xmax = 0) AS neu`,
-    [appId, benutzerId, stand ?? null, durch ?? null]
-  );
+  const result = await db
+    .query(
+      `INSERT INTO public.app_members (app_id, user_id, stand, freigegeben_von)
+       VALUES ($1, $2, COALESCE($3::text, 'live'), $4)
+       ON CONFLICT (app_id, user_id) DO UPDATE SET stand = COALESCE($3::text, public.app_members.stand)
+       RETURNING app_id, user_id, stand, freigegeben_von, freigegeben_am, (xmax = 0) AS neu`,
+      [appId, benutzerId, stand ?? null, durch ?? null]
+    )
+    .catch(err => {
+      throw unbekannt(err, { appId, benutzerId });
+    });
   const { neu, ...freigabe } = result.rows[0];
   if (neu) {
     logger.info(`Freigabe: App ${appId} für Benutzer ${benutzerId} (${freigabe.stand})`);

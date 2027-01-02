@@ -94,10 +94,15 @@ beschreibe('Weiche und Entscheider je Stufe gegen echtes Postgres', () => {
     });
   }
 
+  // `anfordern` schreibt in drei Schritten: Anfrage anlegen, zuteilen
+  // (`liegt_bei`), Lauf auf `wartend`. Erst mit dem letzten ist die Anfrage
+  // fertig. Wer nur auf die Zeile wartet, liest sie manchmal dazwischen, mit
+  // `liegt_bei` noch NULL (J88, einmal rot in neun Laeufen).
   async function offeneAnfrage(runId) {
     for (let i = 0; i < 50; i += 1) {
       const { rows } = await db.query(
-        `SELECT * FROM public.approvals WHERE run_id = $1 AND status = 'offen'`,
+        `SELECT a.* FROM public.approvals a JOIN flow_runs r ON r.id = a.run_id
+          WHERE a.run_id = $1 AND a.status = 'offen' AND r.status = 'wartend'`,
         [runId]
       );
       if (rows.length > 0) {

@@ -1320,6 +1320,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Unbekannter Fehler': 'Unknown error',
   'Ungeprüft ist eine Sicherung eine Vermutung.': 'Unverified, a backup is only a guess.',
   Unternehmen: 'Company',
+  'Unterstützung:': 'Support:',
   Unterwegs: 'Away from the office',
   'Verbindung zum Server verloren. Das Herunterladen läuft möglicherweise im Hintergrund weiter.':
     'Connection to the server lost. The download may still be running in the background.',
