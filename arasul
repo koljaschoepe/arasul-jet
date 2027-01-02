@@ -1028,7 +1028,8 @@ init_admin_user() {
         return 1
     fi
 
-    # Admin-Benutzer in Datenbank anlegen (parameterisierte Query via stdin)
+    # Admin-Benutzer in Datenbank anlegen (parameterisierte Query via stdin).
+    # Ein selbst gewaehltes Passwort bleibt: ersetzt wird nur ein Startpasswort.
     log_info "Erstelle Admin-Benutzer in Datenbank..."
 
     docker compose exec -T postgres-db psql -U arasul -d arasul_db \
@@ -1038,7 +1039,8 @@ init_admin_user() {
         INSERT INTO admin_users (username, password_hash, email, created_at, passwort_vom_admin)
         VALUES (:'admin_user', :'admin_hash', :'admin_email', NOW(), true)
         ON CONFLICT (username) DO UPDATE
-            SET password_hash = EXCLUDED.password_hash, passwort_vom_admin = true;
+            SET password_hash = EXCLUDED.password_hash, passwort_vom_admin = true
+            WHERE admin_users.passwort_vom_admin;
 EOSQL
 
     if [ $? -eq 0 ]; then
@@ -1076,7 +1078,7 @@ init_kit_schluessel() {
     fi
 
     local ausgabe
-    ausgabe=$(bash "$skript" anlegen "Ara-Kit (Erstinstallation)" 2>&1) || {
+    ausgabe=$(ARASUL_KIT_HERKUNFT=einrichtung bash "$skript" anlegen "Ara-Kit (Erstinstallation)" 2>&1) || {
         log_warning "Kit-Schluessel nicht angelegt. Nachholen mit:"
         log_warning "  bash scripts/util/kit-schluessel.sh anlegen"
         return 0
@@ -1457,6 +1459,76 @@ erstausgabe_nachlesen() {
     fi
 }
 
+# Schritt 15 des Bootstraps: Administrator, Kit-Schluessel, und danach steht das
+# Startpasswort nicht mehr in der `.env`. Geprueft in
+# scripts/test/installer-meldungen.sh.
+administrator_einrichten() {
+    KIT_SCHLUESSEL=""
+    # Das Startpasswort, solange es noch in der `.env` steht: `redact_...`
+    # traegt es gleich darauf aus, und die Erstausgabe am Ende braucht es.
+    STARTPASSWORT=$(env_wert ADMIN_PASSWORD)
+    if [ "$STARTPASSWORT" = "REDACTED_AFTER_BOOTSTRAP" ]; then
+        STARTPASSWORT=""
+    fi
+    if [ "${AKTUALISIERUNG:-false}" = "true" ] && [ -z "$STARTPASSWORT" ]; then
+        # Beide gehoeren zur ERSTinstallation, und beide waeren hier falsch.
+        # `init_admin_user` liest `ADMIN_PASSWORD` aus der `.env`, wo seit dem
+        # ersten Bootstrap `REDACTED_AFTER_BOOTSTRAP` steht -- es meldete
+        # deshalb bei jedem Update "ADMIN_PASSWORD nicht verfuegbar" als
+        # FEHLER, obwohl der Administrator laengst angelegt ist (am Orin am
+        # 28.08.2026 gesehen, docs/ops/AUSLIEFERUNG.md). Und ein neuer
+        # Kit-Schluessel bei jedem Update waere ein weiterer gueltiger Zugang, den
+        # niemand bestellt hat: `kit-schluessel.sh anlegen` entwertet keinen alten.
+        #
+        # Die zweite Bedingung ist keine Vorsicht, sondern ein Fall: bricht der
+        # ERSTE Bootstrap ab, bevor der Administrator angelegt ist, steht das
+        # Startpasswort weiter im Klartext in der `.env` -- und dann ist der
+        # zweite Lauf zwar formal eine "Aktualisierung" (es gibt eine `.env`),
+        # hat aber sehr wohl einen Administrator anzulegen. Ein leeres
+        # `STARTPASSWORT` heisst genau: es ist schon geschehen.
+        log_info "Aktualisierung: Administrator und Kit-Schluessel bleiben, wie sie sind"
+        ADMIN_USER_INITIALIZED=1
+        redact_plaintext_password
+        [ "${FORTSETZUNG:-false}" != "true" ] || erstausgabe_nachlesen
+    elif [ "${AKTUALISIERUNG:-false}" = "true" ] && [ -z "$(konten)" ]; then
+        log_warning "Die Datenbank sagt nicht, ob es schon ein Konto gibt. Administrator und .env bleiben, wie sie sind"
+    elif [ "${AKTUALISIERUNG:-false}" = "true" ] && [ "$(konten)" != "0" ]; then
+        # Bis 0.20.0 legte auf einem Server ohne Hash-Werkzeug das Backend den
+        # Administrator an, und das Startpasswort blieb in der `.env` stehen. Das
+        # Konto gehoert laengst einem Menschen: nichts daran aendern, nur
+        # aufraeumen (J83).
+        ADMIN_USER_INITIALIZED=1
+        if [ "${FORTSETZUNG:-false}" = "true" ]; then
+            # Die erste Installation wurde nie fertig: ihre Geheimnisse fehlen noch.
+            init_kit_schluessel
+            [ "$(startpasswoerter)" != "0" ] || STARTPASSWORT=""
+            bash "${SCRIPT_DIR}/scripts/util/erstausgabe.sh" --nur-datei \
+                --passwort "${STARTPASSWORT:-}" --schluessel "${KIT_SCHLUESSEL:-}" || true
+        else
+            STARTPASSWORT=""
+            log_info "Aktualisierung: Administrator und Kit-Schluessel bleiben, wie sie sind"
+        fi
+        redact_plaintext_password
+    elif init_admin_user; then
+        ADMIN_USER_INITIALIZED=1
+        # Der Kit-Schluessel gehoert einem Administrator (`kit-schluessel.sh`
+        # sucht ihn in `admin_users`), also erst hier und nicht frueher.
+        init_kit_schluessel
+        # Beide Geheimnisse sofort in die Datei: bricht es vor der Erstausgabe
+        # ab, waeren sie sonst verloren (J72).
+        bash "${SCRIPT_DIR}/scripts/util/erstausgabe.sh" --nur-datei \
+            --passwort "${STARTPASSWORT:-}" --schluessel "${KIT_SCHLUESSEL:-}" || true
+        # 15b. Immediately redact plaintext password after admin user creation,
+        # so it is not exposed if bootstrap fails in a later step.
+        redact_plaintext_password
+    else
+        # Covers both genuine failure and the deferred case (backend generates the
+        # hash on first start). In every "admin not created here" path the plaintext
+        # password must remain in .env — for a retry or for the backend to use.
+        log_warning "Admin noch nicht abschliessend angelegt (Fehler oder Backend-Erstgenerierung) — Klartext-Passwort bleibt in .env"
+    fi
+}
+
 # Remove plaintext ADMIN_PASSWORD from .env after bootstrap
 # The bcrypt hash is stored in config/secrets/admin.hash and the DB.
 # The plaintext password is no longer needed.
@@ -1476,13 +1548,11 @@ redact_plaintext_password() {
         return 0
     fi
 
-    local current_val
-    current_val=$(env_wert ADMIN_PASSWORD)
-
-    # Skip if already redacted or empty
-    if [ -z "$current_val" ] || [ "$current_val" = "REDACTED_AFTER_BOOTSTRAP" ]; then
-        return 0
-    fi
+    # Nichts zu tun, wenn keine Zeile mehr einen Wert traegt. Jede Zeile, nicht
+    # nur die letzte: es gab Geraete mit zweien (`services/werksreset`).
+    local offen
+    offen="$(sed -n '/^ADMIN_PASSWORD=REDACTED_AFTER_BOOTSTRAP$/d; /^ADMIN_PASSWORD=./p' .env)"
+    [ -n "$offen" ] || return 0
 
     sed -i 's/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=REDACTED_AFTER_BOOTSTRAP/' .env
 
@@ -1858,51 +1928,7 @@ cmd_bootstrap() {
 
     # 15. Admin-Benutzer anlegen. Only on success do we mark the admin as
     # initialized and redact — otherwise the password must survive for a retry.
-    KIT_SCHLUESSEL=""
-    # Das Startpasswort, solange es noch in der `.env` steht: `redact_...`
-    # traegt es gleich darauf aus, und die Erstausgabe am Ende braucht es.
-    STARTPASSWORT=$(env_wert ADMIN_PASSWORD)
-    if [ "$STARTPASSWORT" = "REDACTED_AFTER_BOOTSTRAP" ]; then
-        STARTPASSWORT=""
-    fi
-    if [ "${AKTUALISIERUNG:-false}" = "true" ] && [ -z "$STARTPASSWORT" ]; then
-        # Beide gehoeren zur ERSTinstallation, und beide waeren hier falsch.
-        # `init_admin_user` liest `ADMIN_PASSWORD` aus der `.env`, wo seit dem
-        # ersten Bootstrap `REDACTED_AFTER_BOOTSTRAP` steht -- es meldete
-        # deshalb bei jedem Update "ADMIN_PASSWORD nicht verfuegbar" als
-        # FEHLER, obwohl der Administrator laengst angelegt ist (am Orin am
-        # 28.08.2026 gesehen, docs/ops/AUSLIEFERUNG.md). Und ein neuer
-        # Kit-Schluessel bei jedem Update waere schlimmer als kein Schluessel:
-        # `kit-schluessel.sh anlegen` entwertet den alten, und das Kit des
-        # Partners stuende ohne Zugang da.
-        #
-        # Die zweite Bedingung ist keine Vorsicht, sondern ein Fall: bricht der
-        # ERSTE Bootstrap ab, bevor der Administrator angelegt ist, steht das
-        # Startpasswort weiter im Klartext in der `.env` -- und dann ist der
-        # zweite Lauf zwar formal eine "Aktualisierung" (es gibt eine `.env`),
-        # hat aber sehr wohl einen Administrator anzulegen. Ein leeres
-        # `STARTPASSWORT` heisst genau: es ist schon geschehen.
-        log_info "Aktualisierung: Administrator und Kit-Schluessel bleiben, wie sie sind"
-        ADMIN_USER_INITIALIZED=1
-        [ "${FORTSETZUNG:-false}" != "true" ] || erstausgabe_nachlesen
-    elif init_admin_user; then
-        ADMIN_USER_INITIALIZED=1
-        # Der Kit-Schluessel gehoert einem Administrator (`kit-schluessel.sh`
-        # sucht ihn in `admin_users`), also erst hier und nicht frueher.
-        init_kit_schluessel
-        # Beide Geheimnisse sofort in die Datei: bricht es vor der Erstausgabe
-        # ab, waeren sie sonst verloren (J72).
-        bash "${SCRIPT_DIR}/scripts/util/erstausgabe.sh" --nur-datei \
-            --passwort "${STARTPASSWORT:-}" --schluessel "${KIT_SCHLUESSEL:-}" || true
-        # 15b. Immediately redact plaintext password after admin user creation,
-        # so it is not exposed if bootstrap fails in a later step.
-        redact_plaintext_password
-    else
-        # Covers both genuine failure and the deferred case (backend generates the
-        # hash on first start). In every "admin not created here" path the plaintext
-        # password must remain in .env — for a retry or for the backend to use.
-        log_warning "Admin noch nicht abschliessend angelegt (Fehler oder Backend-Erstgenerierung) — Klartext-Passwort bleibt in .env"
-    fi
+    administrator_einrichten
 
     # 15c. Das Standardmodell, im Hintergrund (siehe standardmodell_holen).
     standardmodell_holen

@@ -176,8 +176,8 @@ if [ "$NUR_DATEI" = false ]; then
     echo ""
     echo "  Schluessel fuer das Ara-Kit (Bereich app:deploy)"
     echo -e "  ${FETT}${SCHLUESSEL}${AUS}"
-    echo "                Ins Kit eintragen. Ein neuer geht ueber"
-    echo "                bash scripts/util/kit-schluessel.sh anlegen"
+    echo "                Ins Kit eintragen. Er gilt, bis ihn jemand widerruft:"
+    echo "                Verwaltung > Geraet > Schluessel fuer das Ara-Kit"
   fi
   if [ -n "$WIEDERHERSTELLUNGSCODE" ]; then
     echo ""
@@ -264,8 +264,8 @@ chmod 600 "$DATEI" 2>/dev/null || true
     echo "Kit-Schluessel  ${SCHLUESSEL}"
     echo "                Bereich app:deploy. Damit rollt das Ara-Kit Apps auf"
     echo "                dieses Geraet (docs/features/APP-PAKET.md)."
-    echo "                Neuer Schluessel, alter entwertet:"
-    echo "                bash scripts/util/kit-schluessel.sh anlegen \"Kit von ...\""
+    echo "                Er gilt, bis ihn jemand widerruft. Ansehen, ersetzen und"
+    echo "                widerrufen: Verwaltung > Geraet > Schluessel fuer das Ara-Kit"
   else
     echo "Kit-Schluessel  keiner angelegt. Nachholen:"
     echo "                bash scripts/util/kit-schluessel.sh anlegen \"Kit von ...\""
