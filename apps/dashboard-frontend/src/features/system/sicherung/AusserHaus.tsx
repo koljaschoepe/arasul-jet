@@ -370,10 +370,11 @@ function EinrichtenDialog({ schliessen }: { schliessen: () => void }) {
 }
 
 /** Ein Dialog, der nur das eigene Passwort verlangt. */
-function PasswortDialog({
+export function PasswortDialog({
   titel,
   erklaerung,
   knopf,
+  gefahr = false,
   laeuft,
   fehler,
   absenden,
@@ -382,6 +383,8 @@ function PasswortDialog({
   titel: string;
   erklaerung: string;
   knopf: string;
+  /** Der Knopf löscht etwas endgültig. */
+  gefahr?: boolean;
   laeuft: boolean;
   fehler: unknown;
   absenden: (passwort: string) => void;
@@ -402,6 +405,7 @@ function PasswortDialog({
           <Button
             type="submit"
             form="ziel-passwort-form"
+            variant={gefahr ? 'destructive' : 'default'}
             disabled={!passwort || laeuft}
             data-testid="ziel-passwort-absenden"
           >

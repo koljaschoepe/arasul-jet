@@ -211,7 +211,7 @@ Tabelle `arasul` und die App bekäme auf ihre eigenen Daten „permission denied
 **Nur eine App** (J35): `POST /api/backup/wiederherstellung/app/:id` ruft
 `wiederherstellen.sh --app-datenbank arasul_app_<id>_<stand>` je gesichertem
 Stand. Angefasst wird genau diese Datenbank — vorher abgezogen nach
-`vor_wiederherstellung/<name>_vorher_<zeit>.sql.gz`, dann neu angelegt (ein
+`vor_wiederherstellung/<name>_vorher_<zeit>.sql.gz.enc`, dann neu angelegt (ein
 Abzug mit `--clean` räumt nur weg, was er kennt) und eingespielt. Keine
 Plattform-Tabelle, kein Ordner, kein Bericht des ganzen Weges. Das geht auch,
 wenn die App gerade entfernt ist; das nächste Einspielen findet die Daten vor.
@@ -518,7 +518,7 @@ If WAL segments are being shipped into `/backups/wal` (Postgres
 that was there last night costs nothing tonight. Segments older than
 `BACKUP_RETENTION_DAYS` are deleted from `/backups/wal` after a successful
 night. (Before M5 the whole folder was tarred into `/backups/wal-archive/`
-every night; that folder stays as it is.)
+every night; that folder stays until an administrator deletes it, see J86 below.)
 
 ## Directory Structure
 
@@ -527,7 +527,9 @@ every night; that folder stays as it is.)
 ├── staende-<abdruck>/              # die Staende (restic), seit M5
 ├── staende.json                    # was es an Staenden gibt, fuer das Dashboard
 ├── .restic-cache/                  # Zwischenspeicher von restic (verschluesselt)
-├── vor_wiederherstellung/          # der Stand VOR einem Zurückspielen
+├── vor_wiederherstellung/          # Kopien VOR einem Zurückspielen, verschlüsselt, 90 Tage (J86)
+├── weitere_kopien.json             # was außer den Ständen liegt, für die Verwaltung (J86)
+├── vorher_frist.json  kopien_frist.json  # ab wann Stände davor und Kopien davor fallen
 ├── backup_report.json              # der letzte Sicherungslauf
 ├── extern_bericht.json             # der letzte Stand außerhalb (nur bei Erfolg)
 ├── schluessel_pruefung.json        # passt der Schlüssel? (J37)
@@ -536,7 +538,7 @@ every night; that folder stays as it is.)
 ├── wiederherstellung.log
 ├── backup.log
 │
-│   von vor M5, weder beschrieben noch aufgeräumt:
+│   von vor M5, nie von selbst aufgeräumt (löschen: Verwaltung, Daten):
 ├── postgres/  (arasul_db_*.sql.gz, apps/, weekly/, monthly/)
 ├── apps/  flows/  firmenordner/  config/  (je *_<zeit>.tar.gz, weekly/, monthly/)
 └── wal-archive/
@@ -552,7 +554,7 @@ every night; that folder stays as it is.)
 | BACKUP_STAND_TAGE        | 7                                  | Tägliche Stände, die bleiben (M5)                                          |
 | BACKUP_STAND_WOCHEN      | 12                                 | Wöchentliche Stände (M5)                                                   |
 | BACKUP_STAND_MONATE      | 60                                 | Monatliche Stände (M5)                                                     |
-| BACKUP_STAND_VORHER_TAGE | 90                                 | Frist der Stände von vor einer Änderung (J80)                              |
+| BACKUP_STAND_VORHER_TAGE | 90                                 | Frist der Stände davor (J80) und der Kopien davor (J86)                    |
 | BACKUP_STAND_RESERVE_MB  | 2048                               | So viel bleibt auf dem Ziel frei; darunter fällt der älteste Stand         |
 | BACKUP_STAND_CACHE       | /backups/.restic-cache             | Zwischenspeicher von restic, lokal, nie auf dem Datenträger                |
 | BACKUP_STAND_DB_QUELLE   | /arasul/datenbank                  | Wohin die Abzüge vor dem Stand gehen (im Container, danach weg)            |
@@ -675,7 +677,8 @@ dem in der Datenbank. Auf ein leeres Gerät gehört sie **vor** den ersten Start
 von Hand: siehe [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md).
 
 **Was vorher da war, geht nicht verloren:** vor dem Einspielen entsteht ein Abzug
-des jetzigen Standes unter `/backups/vor_wiederherstellung/`. Über die
+des jetzigen Standes unter `/backups/vor_wiederherstellung/`, verschlüsselt und
+für 90 Tage (siehe „Kopien davor und alte Sicherungen“). Über die
 Schnittstelle (und damit aus der Oberfläche) zusätzlich, und vor allem anderen,
 ein ganzer **Stand davor** (siehe unten).
 
@@ -764,6 +767,46 @@ Gemessen: `scripts/test/sicherung-zurueckholen.sh` (CI, echtes restic und rsync)
 und `scripts/test/sicherung-zurueckholen-abnahme.sh` (am Orin, mit eigener
 Probe-App und eigenem Probe-Bereich; das ganze Gerät nur in einer
 Wegwerf-Umgebung).
+
+### Kopien davor und alte Sicherungen (J86)
+
+Außer den Ständen liegen bis zu drei Arten von Firmendaten unter `/backups`.
+`kopien.sh` kennt sie alle und schreibt nach jeder Sicherung
+`/backups/weitere_kopien.json`; Verwaltung → Daten zeigt es.
+
+| Was                                                             | Schutz                                     | Wann es entfällt                          |
+| --------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------- |
+| `vor_wiederherstellung/` (Abzüge und Pakete)                    | verschlüsselt mit dem Schlüssel des Geräts | nach 90 Tagen, 14 Tage vorher angekündigt |
+| `staende-<abdruck>/` eines anderen Schlüssels                   | verschlüsselt mit jenem Schlüssel          | nur von Hand                              |
+| Tagesordner von vor M5 (`postgres/`, `apps/`, … `wal-archive/`) | wie damals geschrieben                     | nur von Hand                              |
+
+**Kopien davor.** Jede neue Kopie geht verschlüsselt auf die Platte (`.enc`,
+AES-256) und ist nur für root lesbar. Ohne Sicherungsschlüssel bleibt sie im
+Klartext, dann aber auch nur für root. Was frühere Fassungen im Klartext abgelegt haben, verschlüsselt
+der nächste Sicherungslauf nach und entfernt das Original erst, wenn sich die
+verschlüsselte Fassung mit demselben Inhalt zurücklesen ließ. Die Frist ist
+`BACKUP_STAND_VORHER_TAGE`, das Alter kommt aus dem Dateinamen; eine Datei mit
+unbekanntem Namen fällt nie. Die Ankündigung ist eine eigene
+(`kopien_frist.json`), denn die der Stände hat diese Dateien nicht genannt.
+
+Eine Kopie ansehen oder herausholen:
+
+```bash
+docker exec backup-service kopien.sh liste
+docker exec backup-service kopien.sh lesen <name> > abzug.sql.gz
+```
+
+**Alte Sicherungen.** Stände eines anderen Schlüssels stammen von einer früheren
+Installation oder, auf einem Datenträger, von einem anderen Gerät. Für sie und
+die Tagesordner gibt es keine Frist: Verwaltung → Daten → **Ältere Sicherungen**
+nennt Ort, Alter und Größe, und ein Administrator löscht sie dort einzeln mit
+seinem Passwort (`POST /api/backup/alte/loeschen`, steht im Audit-Protokoll und
+in `backup.log`). Gelöscht wird nur, wenn es auf dem Gerät einen lesbaren
+nächtlichen Stand gibt und noch genau das da liegt, was die Liste zeigte
+(`kennzeichen`). Am Ziel außer Haus sieht das Gerät solche Stände nicht.
+
+Gemessen: `scripts/test/sicherung-kopien.sh` (CI), jedes Mal mit der ganzen
+Dateiliste davor und danach als Gegenprobe.
 
 ## Backup Report
 

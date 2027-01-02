@@ -29,6 +29,9 @@ backup-service/
 │                        Klartext pruefen, einzeln zurueckholen. Bibliothek und Befehl
 ├── backup.sh            Die naechtliche Sicherung: ein Stand mit postgres, apps,
 │                        flows, firmenordner, config, WAL -- hier und ausserhalb
+├── kopien.sh            Was ausser den Staenden liegt (J86): Kopien von vor einem
+│                        Zurueckholen (verschluesselt, mit Frist) und alte
+│                        Sicherungen (nur von Hand)
 ├── ausser-haus.sh       Das Ziel ueber SFTP oder S3 (J76): pruefen, eintragen,
 │                        uebertragen, auflisten; ohne Ziel tut es nichts
 ├── wiederherstellen.sh  Der Weg zurueck: Datenbank, App-Pakete, Flow-Dateien
@@ -74,6 +77,8 @@ docker exec backup-service staende.sh liste [--quelle extern] [--json]
 docker exec backup-service staende.sh zurueckholen <stand> /backups/pruef-<stempel> [--pfad /arasul/firmenordner]
 docker exec backup-service staende.sh pruefen [--daten 5%]
 docker exec backup-service staende.sh klartext /arasul/extern/arasul-sicherung
+docker exec backup-service kopien.sh liste
+docker exec backup-service kopien.sh lesen <name> > abzug.sql.gz
 ```
 
 Gemessen: `scripts/test/sicherung-staende.sh` (CI, ohne Geraet) und

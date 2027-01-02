@@ -57,6 +57,11 @@ const SCHLUESSEL_PRUEFUNG = path.join(SICHERUNGS_ORDNER, 'schluessel_pruefung.js
  * welche Staende es gibt.
  */
 const STAENDE = path.join(SICHERUNGS_ORDNER, 'staende.json');
+/** Was ausser den Staenden an Kopien liegt (J86), schreibt `kopien.sh`. */
+const WEITERE_KOPIEN = path.join(SICHERUNGS_ORDNER, 'weitere_kopien.json');
+/** Die Kennung einer alten Sicherung und ihr Kennzeichen, wie `kopien.sh` sie nennt. */
+const ALTE_KENNUNG = /^(lokal|extern):(staende-[0-9a-f]{16}|tagesordner)$/;
+const ALTE_KENNZEICHEN = /^[0-9a-f]{16}$/;
 /** Die Kennung eines Stands: die ersten acht Zeichen reichen, wie bei restic. */
 const STAND_KENNUNG = /^[0-9a-f]{8,64}$/;
 
@@ -426,6 +431,58 @@ function staendeFuerStatus(staende) {
   };
 }
 
+const alsIso = zeit => {
+  const t = Date.parse(zeit ?? '');
+  return Number.isNaN(t) ? null : new Date(t).toISOString();
+};
+
+/**
+ * Was ausser den Staenden an Firmendaten liegt (J86): die Kopien, die ein
+ * Zurueckholen vorher anlegt, mit ihrer Frist, und die alten Sicherungen, die
+ * nie von selbst entfallen (Staende eines anderen Schluessels, Tagesordner aus
+ * alten Fassungen). Was auf einem Datentraeger liegt, nur, solange er steckt.
+ * `null` bis zur ersten Sicherung mit dieser Fassung.
+ */
+async function weitereKopien(angesteckt) {
+  let roh;
+  try {
+    roh = JSON.parse(await fs.readFile(WEITERE_KOPIEN, 'utf8'));
+  } catch {
+    return null;
+  }
+  const davor = roh?.vor_wiederherstellung;
+  return {
+    vorZurueckholen: davor
+      ? {
+          anzahl: davor.anzahl ?? 0,
+          bytes: davor.bytes ?? 0,
+          aelteste: alsIso(davor.aelteste),
+          unverschluesselt: davor.unverschluesselt ?? 0,
+          tage: davor.tage ?? null,
+          frist: davor.frist?.loescht_ab
+            ? {
+                angekuendigt: davor.frist.angekuendigt ?? null,
+                loeschtAb: davor.frist.loescht_ab,
+                betroffen: davor.frist.betroffen ?? 0,
+              }
+            : null,
+        }
+      : null,
+    alte: (Array.isArray(roh?.alte) ? roh.alte : [])
+      .filter(a => ALTE_KENNUNG.test(a?.id) && (a.ort !== 'extern' || angesteckt))
+      .map(a => ({
+        id: a.id,
+        art: a.art,
+        ort: a.ort,
+        anzahl: a.anzahl ?? 0,
+        bytes: a.bytes ?? 0,
+        aeltester: alsIso(a.aeltester),
+        neuester: alsIso(a.neuester),
+        kennzeichen: a.kennzeichen,
+      })),
+  };
+}
+
 /**
  * Was zur Kopie ausserhalb noch gehoert (J37): der Datentraeger, ob auf ihm
  * Klartext liegt (soll 0 sein) und was drauf ist.
@@ -461,6 +518,7 @@ async function status() {
     ]);
 
   const veraltet = !bericht || bericht._alterStunden > 48;
+  const kopien = await weitereKopien(traeger.angesteckt);
 
   return {
     // Sichert dieses Geraet? Nicht „koennte es", sondern „hat es".
@@ -512,6 +570,7 @@ async function status() {
         }
       : { status: 'fehlt', zeitpunkt: null, alterStunden: null, veraltet: true },
     staende: staendeFuerStatus(staende),
+    weitereKopien: kopien,
     // Leer, wenn noch nie eine Kopie ausserhalb entstanden ist.
     ausserhalb: extern
       ? {
@@ -1530,8 +1589,57 @@ async function testeWiederherstellung() {
   }
 }
 
+/** Warum `kopien.sh loeschen` nichts geloescht hat, in den Worten der Oberflaeche. */
+const NICHT_GELOESCHT = {
+  kein_eigener_stand:
+    'Auf diesem Gerät gibt es noch keine lesbare Sicherung. Sichern Sie zuerst, dann lassen sich alte löschen.',
+  kein_datentraeger: KEIN_DATENTRAEGER,
+  geaendert:
+    'Diese alte Sicherung hat sich geändert oder ist schon weg. Sehen Sie sich die Liste neu an.',
+  laeuft: 'Es läuft gerade eine Sicherung. Versuchen Sie es danach noch einmal.',
+  unvollstaendig:
+    'Ein Teil ließ sich nicht löschen. Was noch da ist, steht in der Liste. Ist der Datenträger schreibgeschützt?',
+};
+
+/**
+ * Eine alte Sicherung loeschen (J86), auf Zuruf eines Administrators. Das
+ * Kennzeichen belegt, dass noch dasselbe da liegt, was er gesehen hat; steckt
+ * inzwischen ein anderer Datentraeger, faellt nichts.
+ */
+async function loescheAlte({ id, kennzeichen }) {
+  if (!ALTE_KENNUNG.test(id) || !ALTE_KENNZEICHEN.test(kennzeichen)) {
+    throw new ValidationError('Diese alte Sicherung gibt es nicht.');
+  }
+  if (laeuftGerade) {
+    throw new ConflictError(`Es läuft gerade: ${laeuftGerade}`);
+  }
+  laeuftGerade = 'Löschen einer alten Sicherung';
+  try {
+    const { code, ausgabe } = await imContainer(
+      ['/usr/local/bin/kopien.sh', 'loeschen', id, kennzeichen],
+      30 * 60_000
+    );
+    const fertig = /^ERGEBNIS geloescht=(\d+) bytes=(\d+)$/m.exec(ausgabe);
+    if (code !== 0 || !fertig) {
+      const grund = /^ERGEBNIS grund=(\w+)$/m.exec(ausgabe)?.[1];
+      logger.warn(`Alte Sicherung ${id} nicht gelöscht: ${grund ?? 'ohne Grund'}`, {
+        code,
+        ausgabe,
+      });
+      throw new ConflictError(
+        NICHT_GELOESCHT[grund] ?? 'Die alte Sicherung ließ sich nicht löschen.'
+      );
+    }
+    logger.warn(`Alte Sicherung gelöscht: ${id} (${fertig[1]}, ${fertig[2]} Bytes)`);
+    return { id, anzahl: Number(fertig[1]), bytes: Number(fertig[2]) };
+  } finally {
+    laeuftGerade = null;
+  }
+}
+
 module.exports = {
   SICHERUNGS_ORDNER,
+  loescheAlte,
   leseStaende,
   status,
   sicherungen,

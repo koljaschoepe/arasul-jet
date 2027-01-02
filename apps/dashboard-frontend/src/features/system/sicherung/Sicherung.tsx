@@ -58,6 +58,7 @@ import {
   type LaufErgebnis,
 } from './useSicherung';
 import { Feldgruppe, Formularseite, Leerzustand } from '@marken';
+import { AlteSicherungen } from './AlteSicherungen';
 import { AusserHaus } from './AusserHaus';
 import { Zurueckholen } from './Zurueckholen';
 import { namenDerStaende, standNamen, standZusatz } from './standInWorten';
@@ -84,6 +85,13 @@ function versuchText(versuch: string | null | undefined): string | null {
     default:
       return null; // kopiert, kein_ziel, unbekannt: nichts zu sagen
   }
+}
+
+/** Eine Frist, die angekündigt ist, etwas trifft und noch nicht gilt. */
+function nochNicht<T extends { loeschtAb: string; betroffen: number }>(
+  frist: T | null | undefined
+): T | null {
+  return frist && frist.betroffen > 0 && Date.parse(frist.loeschtAb) > Date.now() ? frist : null;
 }
 
 /** Was nach einem Lauf stehen bleibt, bis der nächste kommt. */
@@ -218,9 +226,10 @@ export function Sicherung() {
   const schluessel = status?.schluessel;
   const vorherTage = status?.staende?.aufbewahrung?.vorherTage ?? 90;
   // Nur vor dem ersten Löschen; danach sagt es der Satz über die Frist (J80).
-  const frist = status?.staende?.vorherFrist;
-  const vorherAnkuendigung =
-    frist && frist.betroffen > 0 && Date.parse(frist.loeschtAb) > Date.now() ? frist : null;
+  const vorherAnkuendigung = nochNicht(status?.staende?.vorherFrist);
+  // Dieselbe Frist für die Kopien, die ein Zurückholen vorher anlegt (J86).
+  const kopien = status?.weitereKopien?.vorZurueckholen;
+  const kopienAnkuendigung = nochNicht(kopien?.frist);
 
   const ausserhalbFussnote = [
     traeger?.angesteckt
@@ -406,6 +415,24 @@ export function Sicherung() {
                 </AlertDescription>
               </Alert>
             )}
+            {kopien && kopien.anzahl > 0 && (
+              <p className="mb-3 text-sm text-muted-foreground" data-testid="sicherung-kopien">
+                {kopien.anzahl === 1
+                  ? `Dazu liegt ${formatZahl(1)} Kopie von vor einem Zurückholen auf dem Gerät, ${formatBytes(kopien.bytes)}. Auch sie entfällt nach ${kopien.tage ?? 90} Tagen.`
+                  : `Dazu liegen ${formatZahl(kopien.anzahl)} Kopien von vor einem Zurückholen auf dem Gerät, zusammen ${formatBytes(kopien.bytes)}. Auch sie entfallen nach ${kopien.tage ?? 90} Tagen.`}
+              </p>
+            )}
+            {kopienAnkuendigung && (
+              <Alert className="mb-3" data-testid="sicherung-kopien-ankuendigung">
+                <Archive className="size-4" />
+                <AlertTitle>Ältere Kopien entfallen bald</AlertTitle>
+                <AlertDescription>
+                  {kopienAnkuendigung.betroffen === 1
+                    ? `Die Frist gilt auf diesem Gerät ab ${formatDate(kopienAnkuendigung.loeschtAb)}. Dann entfällt ${formatZahl(1)} Kopie, die älter ist.`
+                    : `Die Frist gilt auf diesem Gerät ab ${formatDate(kopienAnkuendigung.loeschtAb)}. Dann entfallen ${formatZahl(kopienAnkuendigung.betroffen)} Kopien, die älter sind.`}
+                </AlertDescription>
+              </Alert>
+            )}
             {status?.staende?.hinweis && (
               <p className="mb-3 text-sm text-foreground" data-testid="sicherung-platz-hinweis">
                 Das Ziel war voll: der älteste Stand ist entfallen, damit der neue Platz hat.
@@ -506,6 +533,8 @@ export function Sicherung() {
               </Collapsible>
             )}
           </Feldgruppe>
+
+          <AlteSicherungen alte={status?.weitereKopien?.alte ?? []} gesperrt={laeuft} />
 
           <Feldgruppe
             titel="Der Weg zurück"

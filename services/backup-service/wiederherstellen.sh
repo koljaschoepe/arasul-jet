@@ -39,7 +39,9 @@
 # `docs/ops/DISASTER_RECOVERY.md`.
 #
 # WAS VORHER DA WAR, GEHT NICHT VERLOREN. Vor dem Einspielen entsteht ein
-# Abzug des jetzigen Standes unter `/backups/vor_wiederherstellung/`. Wer die
+# Abzug des jetzigen Standes unter `/backups/vor_wiederherstellung/`,
+# verschluesselt mit dem Schluessel dieses Geraets und 90 Tage lang (kopien.sh,
+# J86; lesen mit `kopien.sh lesen <name>`). Wer die
 # falsche Sicherung erwischt hat, kommt damit zurueck.
 #
 # WOHER (M5, 03.10.2026): seit M5 sichert die Nacht STAENDE (staende.sh), und
@@ -105,6 +107,8 @@ POSTGRES_DIR="${BACKUP_DIR}/postgres"
 BERICHT="${BACKUP_DIR}/wiederherstellung_bericht.json"
 PROTOKOLL="${BACKUP_DIR}/wiederherstellung.log"
 BACKUP_ENCRYPT_KEY_FILE="${BACKUP_ENCRYPT_KEY_FILE:-/run/secrets/backup_encryption_key}"
+# Bleibt der des Geraets, auch wenn ein Wiederherstellungscode den anderen ersetzt.
+GERAETE_SCHLUESSEL="$BACKUP_ENCRYPT_KEY_FILE"
 
 APPS_ZIEL="${APPS_BACKUP_DIR:-/arasul/apps}"
 FLOWS_ZIEL="${FLOWS_BACKUP_DIR:-/arasul/flows}"
@@ -132,7 +136,7 @@ while [ $# -gt 0 ]; do
         --quelle) QUELLE="$2"; shift 2 ;;
         --stand) STAND="$2"; shift 2 ;;
         --jwt-geheimnis) JWT_GEHEIMNIS=true; shift ;;
-        -h|--help) sed -n '1,99p' "$0"; exit 0 ;;
+        -h|--help) sed -n '1,102p' "$0"; exit 0 ;;
         *) echo "Unbekanntes Argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -207,6 +211,8 @@ mkdir -p "$BACKUP_DIR"
 # Die Staende (M5): dieselbe Bibliothek wie backup.sh.
 # shellcheck source=staende.sh
 source "${STAENDE_SKRIPT:-/usr/local/bin/staende.sh}"
+# shellcheck source=kopien.sh
+source "${KOPIEN_SKRIPT:-$(dirname "${STAENDE_SKRIPT:-/usr/local/bin/staende.sh}")/kopien.sh}"
 if [ "$QUELLE" = ziel ]; then
     # shellcheck source=ausser-haus.sh
     source "${AUSSER_HAUS_SKRIPT:-/usr/local/bin/ausser-haus.sh}"
@@ -648,7 +654,8 @@ if [ -n "$APP_PAKET" ]; then
     if [ -d "${APPS_ZIEL}/${APP_PAKET}" ]; then
         mkdir -p "${BACKUP_DIR}/vor_wiederherstellung"
         VOR_PAKET="${BACKUP_DIR}/vor_wiederherstellung/paket_${APP_PAKET}_vorher_$(date +%Y%m%d_%H%M%S).tar.gz"
-        if tar -czf "$VOR_PAKET" -C "$APPS_ZIEL" "$APP_PAKET" 2>/dev/null; then
+        if tar -cf - -C "$APPS_ZIEL" "$APP_PAKET" 2>/dev/null | gzip | kopie_schreiben "$VOR_PAKET" "$GERAETE_SCHLUESSEL" \
+              && kopie_lesen "$VOR_PAKET" "$GERAETE_SCHLUESSEL" | gunzip -t 2>/dev/null; then
             protokoll "Paket von jetzt gesichert: $(basename "$VOR_PAKET")"
         else
             rm -rf "$VOR_PAKET" "$vorlauf"
@@ -766,7 +773,8 @@ if [ -n "$APP_DATENBANK" ]; then
         mkdir -p "${BACKUP_DIR}/vor_wiederherstellung"
         VOR_ABZUG="${BACKUP_DIR}/vor_wiederherstellung/${APP_DATENBANK}_vorher_$(date +%Y%m%d_%H%M%S).sql.gz"
         if pg_dump "${PGH[@]}" -d "$APP_DATENBANK" --no-owner --no-acl --clean --if-exists \
-              | gzip > "$VOR_ABZUG" && gunzip -t "$VOR_ABZUG" 2>/dev/null; then
+              | gzip | kopie_schreiben "$VOR_ABZUG" "$GERAETE_SCHLUESSEL" \
+              && kopie_lesen "$VOR_ABZUG" "$GERAETE_SCHLUESSEL" | gunzip -t 2>/dev/null; then
             protokoll "Stand von jetzt gesichert: $(basename "$VOR_ABZUG")"
         else
             # Hier IST es ein Abbruch, anders als beim ganzen Weg: die Datenbank
@@ -849,7 +857,8 @@ fi
 mkdir -p "${BACKUP_DIR}/vor_wiederherstellung"
 VOR_ABZUG="${BACKUP_DIR}/vor_wiederherstellung/vorher_$(date +%Y%m%d_%H%M%S).sql.gz"
 if pg_dump "${PGH[@]}" -d "$POSTGRES_DB" --no-owner --no-acl --clean --if-exists \
-      | gzip > "$VOR_ABZUG" && gunzip -t "$VOR_ABZUG" 2>/dev/null; then
+      | gzip | kopie_schreiben "$VOR_ABZUG" "$GERAETE_SCHLUESSEL" \
+      && kopie_lesen "$VOR_ABZUG" "$GERAETE_SCHLUESSEL" | gunzip -t 2>/dev/null; then
     protokoll "Stand von jetzt gesichert: $(basename "$VOR_ABZUG")"
 else
     # Das ist kein Abbruch: auf einem leeren Geraet gibt es nichts zu sichern,

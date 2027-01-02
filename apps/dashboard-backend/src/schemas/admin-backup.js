@@ -248,7 +248,24 @@ const ZielUebertragenBody = z.object({ fortsetzen: z.boolean().default(false) })
 /** POST /api/backup/ziel/staende */
 const ZielStaendeBody = z.object({ wiederherstellungscode: Wiederherstellungscode }).strict();
 
+/** POST /api/backup/alte/loeschen (J86): Kennung und Kennzeichen aus `weitereKopien.alte`. */
+const AlteLoeschenBody = z
+  .object({
+    id: z
+      .string()
+      .regex(
+        /^(lokal|extern):(staende-[0-9a-f]{16}|tagesordner)$/,
+        'Die Kennung einer alten Sicherung aus dem Status'
+      ),
+    kennzeichen: z
+      .string()
+      .regex(/^[0-9a-f]{16}$/, 'Das Kennzeichen der alten Sicherung aus dem Status'),
+    passwort: Passwort,
+  })
+  .strict();
+
 module.exports = {
+  AlteLoeschenBody,
   ZielPruefenBody,
   ZielSetzenBody,
   ZielUebertragenBody,

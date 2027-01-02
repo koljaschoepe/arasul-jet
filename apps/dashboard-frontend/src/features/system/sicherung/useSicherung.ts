@@ -61,6 +61,35 @@ export interface SicherungStatus {
   laeuftGerade: string | null;
   /** Die Stände der Sicherung (M5); `null`, solange es keinen gibt. */
   staende?: Staende | null;
+  /** Was außer den Ständen an Kopien liegt (J86); `null` vor der ersten Sicherung. */
+  weitereKopien?: {
+    vorZurueckholen: KopienDavor | null;
+    alte: AlteSicherung[];
+  } | null;
+}
+
+/** Die Kopien, die jedes Zurückholen vorher anlegt (J86). */
+interface KopienDavor {
+  anzahl: number;
+  bytes: number;
+  aelteste: string | null;
+  unverschluesselt: number;
+  tage: number | null;
+  frist: { angekuendigt: string | null; loeschtAb: string; betroffen: number } | null;
+}
+
+/** Eine Sicherung, die nie von selbst entfällt (J86). */
+export interface AlteSicherung {
+  id: string;
+  art: 'schluessel' | 'tagesordner';
+  ort: 'lokal' | 'extern';
+  /** Stände bei `schluessel`, Dateien bei `tagesordner`. */
+  anzahl: number;
+  bytes: number;
+  aeltester: string | null;
+  neuester: string | null;
+  /** Belegt beim Löschen, dass noch dasselbe da liegt. */
+  kennzeichen: string;
 }
 
 /** Wie es um das Ziel außer Haus steht (`services/betrieb/ausserHaus.js`, J76). */
@@ -335,6 +364,20 @@ export function useWiederherstellungstest() {
       });
       return res.data;
     },
+    onSettled: entwerten,
+  });
+}
+
+/** Eine alte Sicherung endgültig löschen (J86). */
+export function useAlteLoeschen() {
+  const api = useApi();
+  const entwerten = useEntwerten();
+  return useMutation({
+    mutationFn: (body: { id: string; kennzeichen: string; passwort: string }) =>
+      api.post('/backup/alte/loeschen', body, {
+        showError: false,
+        signal: AbortSignal.timeout(LAUF_ZEITGRENZE_MS),
+      }),
     onSettled: entwerten,
   });
 }
