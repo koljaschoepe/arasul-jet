@@ -6,10 +6,8 @@ global:
   checkNewVersion: false
   sendAnonymousUsage: false
 
-# API and Dashboard
-api:
-  dashboard: true
-  insecure: false # Dashboard only via authenticated route
+# Kein `api:`-Abschnitt: Traefiks eigene Oberflaeche und ihre Schnittstelle sind
+# aus. Der Weg /api/traefik antwortete nie mit etwas anderem als 404 (J78).
 
 # Ping endpoint for health checks
 ping:
@@ -67,7 +65,7 @@ entryPoints:
       respondingTimeouts:
         readTimeout: 3600s
 
-  # Traefik dashboard
+  # Ping und Messwerte, nur auf 127.0.0.1 veroeffentlicht
   traefik:
     address: ':8080'
 

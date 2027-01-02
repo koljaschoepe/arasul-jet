@@ -155,6 +155,11 @@ describe('kit-schluessel.sh', () => {
     expect(stderr).toContain('"herkunft":"geraet"');
   });
 
+  test('ein Name über 100 Zeichen wird vor der Datenbank abgewiesen (J78)', () => {
+    expect(lauf('anlegen', 'ü'.repeat(100))).toContain(NEU);
+    expect(() => lauf('anlegen', 'ü'.repeat(101))).toThrow('hoechstens 100 Zeichen');
+  });
+
   test('der Installer gibt seinem Schlüssel die Herkunft mit', () => {
     const { stderr } = starte(['anlegen', 'X'], { ARASUL_KIT_HERKUNFT: 'einrichtung' });
     expect(stderr).toContain('"herkunft":"einrichtung"');

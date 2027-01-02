@@ -19,6 +19,7 @@ const EINRICHTUNG = {
   praefix: 'aras_1111111',
   name: 'Ara-Kit (Erstinstallation)',
   bereiche: ['app:deploy'],
+  fuer_kit: true,
   herkunft: 'einrichtung',
   konto: 'admin',
   angelegt_am: '2026-12-01T10:00:00Z',
@@ -69,6 +70,18 @@ describe('Schlüssel für das Ara-Kit', () => {
     await zeige([MELDUNGEN]);
     await screen.findByTestId('kit-schluessel-2');
     expect(screen.queryByTestId('kit-schluessel-einrichtung')).not.toBeInTheDocument();
+  });
+
+  it('zeigt auch einen ohne Bereich des Kits, getrennt und zum Widerrufen', async () => {
+    const nutzer = await zeige([
+      { ...EINRICHTUNG, id: 3, name: 'Automatik', bereiche: ['flow:run'], fuer_kit: false },
+    ]);
+    const uebrige = await screen.findByTestId('kit-schluessel-uebrige');
+    expect(within(uebrige).getByTestId('kit-schluessel-3')).toHaveTextContent('flow:run');
+    expect(screen.queryByTestId('kit-schluessel-liste')).not.toBeInTheDocument();
+    // Ersetzen kann ihn ein Schlüssel für das Kit nicht.
+    await nutzer.click(screen.getByTestId('kit-schluessel-neu'));
+    expect(screen.queryByTestId('kit-schluessel-ersetzen')).not.toBeInTheDocument();
   });
 
   it('widerruft erst nach der Rückfrage', async () => {

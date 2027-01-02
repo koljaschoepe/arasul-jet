@@ -146,7 +146,12 @@ const ExternalEreignisBody = z
 // POST /api-keys
 const CreateApiKeyBody = z
   .object({
-    name: z.string({ error: 'name is required' }).trim().min(1, 'name is required').max(200),
+    // 100 wie die Spalte `api_keys.name`: mehr endete in einem Datenbankfehler (J78).
+    name: z
+      .string({ error: 'name is required' })
+      .trim()
+      .min(1, 'name is required')
+      .max(100, 'Der Name ist zu lang, höchstens 100 Zeichen.'),
     description: z.string().max(2000).optional().nullable(),
     rate_limit_per_minute: z.number().int().positive().max(100000).optional(),
     // Nur Bereiche, die es gibt. Bis Phase C5 stand hier ein freier Text: ein

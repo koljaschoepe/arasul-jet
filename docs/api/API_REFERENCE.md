@@ -90,7 +90,7 @@ Stand: 2026-08-27. Quelle: `apps/dashboard-backend/src/utils/version.js`.
 | POST   | `/api/auth/logout`                         | Logout (blacklists token, clears cookie) — auch ohne Sitzung 200               | 30/min         |
 | POST   | `/api/auth/logout-all`                     | Invalidate all sessions for current user (auch Mitarbeiter)                    | -              |
 | POST   | `/api/auth/change-password`                | Change own password (invalidates all sessions) (auch Mitarbeiter)              | 3/15min, user  |
-| GET    | `/api/auth/verify`                         | Verify token (for Traefik forward-auth)                                        | -              |
+| GET    | `/api/auth/verify`                         | Verify token (forward-auth, administrators only)                               | -              |
 | GET    | `/api/auth/me`                             | Get current user info (auch Mitarbeiter)                                       | -              |
 | GET    | `/api/auth/csrf`                           | Re-mint the CSRF token cookie for this session (auch Mitarbeiter)              | -              |
 | GET    | `/api/auth/zweiter-faktor`                 | Der eigene zweite Faktor: an, seit wann, Codes übrig (auch Mitarbeiter)        | -              |
@@ -4234,6 +4234,8 @@ fünf ersten, **ohne** `app:deploy`.
 }
 ```
 
+`name` hat höchstens 100 Zeichen, sonst kommt `400`.
+
 Ein Schlüssel für das Ara-Kit entsteht am Gerät auch ohne Sitzung:
 `bash scripts/util/kit-schluessel.sh anlegen "Kit von Firma Meier"`.
 
@@ -4242,16 +4244,16 @@ Verwaltung geht über den folgenden Weg.
 
 ### Schlüssel für das Ara-Kit in der Verwaltung (J83)
 
-| Method | Endpoint                  | Auth  | Beschreibung                                                        |
-| ------ | ------------------------- | ----- | ------------------------------------------------------------------- |
-| GET    | `/api/kit-schluessel`     | Admin | Alle gültigen Schlüssel für das Kit, egal welches Konto sie anlegte |
-| POST   | `/api/kit-schluessel`     | Admin | Einen anlegen, auf Wunsch statt eines bisherigen                    |
-| DELETE | `/api/kit-schluessel/:id` | Admin | Einen davon widerrufen; er gilt ab der nächsten Anfrage nicht mehr  |
+| Method | Endpoint                  | Auth  | Beschreibung                                                       |
+| ------ | ------------------------- | ----- | ------------------------------------------------------------------ |
+| GET    | `/api/kit-schluessel`     | Admin | Alle gültigen Schlüssel, egal welches Konto sie anlegte            |
+| POST   | `/api/kit-schluessel`     | Admin | Einen anlegen, auf Wunsch statt eines bisherigen                   |
+| DELETE | `/api/kit-schluessel/:id` | Admin | Einen davon widerrufen; er gilt ab der nächsten Anfrage nicht mehr |
 
-Gemeint ist jeder Schlüssel mit `app:deploy`, `system:update` oder
-`feedback:agent`, der weder widerrufen noch abgelaufen ist. Die Schlüssel der
-Apps und solche mit anderen Bereichen stehen nicht darin, und `DELETE` antwortet
-für sie mit `404`.
+Gemeint ist jeder Schlüssel, der weder widerrufen noch abgelaufen ist. `fuer_kit`
+ist `true` bei `app:deploy`, `system:update` oder `feedback:agent`; die übrigen
+stehen seit 0.23.0 auch darin. Die Schlüssel der Apps nicht, und `DELETE`
+antwortet für sie mit `404`.
 
 ```json
 {
@@ -4261,6 +4263,7 @@ für sie mit `404`.
       "praefix": "aras_ab12cd3",
       "name": "Ara-Kit (Erstinstallation)",
       "bereiche": ["app:deploy"],
+      "fuer_kit": true,
       "herkunft": "einrichtung",
       "konto": "admin",
       "angelegt_am": "2026-12-01T10:00:00.000Z",

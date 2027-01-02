@@ -115,6 +115,10 @@ async function administrator() {
 
 async function main() {
   if (befehl === 'anlegen') {
+    // So breit ist die Spalte; sonst sagte es erst die Datenbank, auf Englisch.
+    if ([...name].length > 100) {
+      throw new Error('Der Name ist zu lang, hoechstens 100 Zeichen.');
+    }
     const admin = await administrator();
     const { key, keyPrefix, keyId } = await generateApiKey(
       name,

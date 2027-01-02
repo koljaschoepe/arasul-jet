@@ -17,6 +17,8 @@ export interface KitSchluessel {
   praefix: string;
   name: string;
   bereiche: string[];
+  /** `false`: ohne einen Bereich des Kits, für andere Programme an der Schnittstelle. */
+  fuer_kit: boolean;
   herkunft: 'einrichtung' | 'geraet' | 'verwaltung' | 'schnittstelle';
   /** Das Konto, dem er gehört. */
   konto: string | null;

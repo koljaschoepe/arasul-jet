@@ -29,7 +29,7 @@ Internet/LAN
 
 Main Traefik configuration:
 
-- **Entrypoints**: HTTP (80), HTTPS (443), Dashboard (8080)
+- **Entrypoints**: HTTP (80), HTTPS (443), Ping und Messwerte (8080, nur `127.0.0.1`)
 - **Certificate Resolver**: `oeffentlich` (Let's Encrypt, TLS-ALPN-01), benutzt nur vom Router `domain`
 - **Providers**: Docker labels + file-based dynamic config
 - **Logging**: JSON format to `/arasul/logs/reverse-proxy/traefik.log`
@@ -47,7 +47,6 @@ HTTP routers and services:
 - **auth-api**: `/api/auth` → dashboard-backend:3001 (stricter rate limit)
 - **auth-probe-api**: `/api/auth/session`, `/api/auth/needs-setup` → dashboard-backend:3001
 - **apps-frontend**, **apps-me**, **apps-me-test**: `/apps` → dashboard-backend:3001
-- **traefik-dashboard**: `/api/traefik` → `api@internal` (forward-auth)
 
 Sprachmodell und Einbettungen erreicht niemand mehr an Backend und
 Warteschlange vorbei: die Direktwege `/models` und `/embeddings` sind am
@@ -85,7 +84,6 @@ Rate limiting and security:
 
 - Compression (gzip)
 - Body limit (50 MB)
-- Forward-Auth (`/api/auth/verify`)
 
 ## Routing Priority
 
@@ -94,7 +92,6 @@ Routes are matched by priority (higher = first):
 | Priority | Route         | Path                                          |
 | -------- | ------------- | --------------------------------------------- |
 | 50       | App-Anmeldung | `/apps/<id>/api/me`, `/apps/<id>/test/api/me` |
-| 35       | Traefik       | `/api/traefik`                                |
 | 30       | Apps          | `/apps`                                       |
 | 25       | Auth-Proben   | `/api/auth/session`, `/api/auth/needs-setup`  |
 | 20       | Auth          | `/api/auth`                                   |
@@ -293,16 +290,9 @@ sum(rate(traefik_service_requests_total{code=~"5.."}[5m]))
 
 ### Traefik Dashboard
 
-Die API des Dashboards läuft nicht offen (`api.insecure: false`). Erreichbar ist
-sie über den Router `traefik-dashboard` unter `/api/traefik`, hinter
-`forward-auth` (die Sitzung eines Administrators) und `rate-limit-auth`.
-
-Shows:
-
-- Active routers and services
-- Health check status
-- Request metrics
-- TLS certificates
+Aus. Bis 0.22.0 zeigte der Router `traefik-dashboard` unter `/api/traefik`
+darauf, antwortete aber immer mit 404, weil niemand den Vorsatz abschnitt (J78).
+Was Traefik kennt, steht in seinem Protokoll und in den Messwerten oben.
 
 ## Troubleshooting
 
@@ -387,7 +377,7 @@ curl -I https://arasul.local/api/health
    ```
 
 2. **Restrict Dashboard Access**
-   - The dashboard route `/api/traefik` sits behind `forward-auth`, administrators only
+   - Traefik's own dashboard and API are off (no `api:` section)
    - Never expose port 8080 externally
    - Use SSH tunnel for remote access
 
