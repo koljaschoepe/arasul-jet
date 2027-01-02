@@ -212,6 +212,14 @@ pruefe "Skript: warnt vor Archiven frueherer Fassungen" "$(ja grep -q support-lo
 # Waechter am Rechner die Selbstheilung samt Datenbank. Nacheinander: sie braucht
 # zehn Sekunden zum Anhalten und hob in der Zeit das Backend wieder hoch.
 sudo systemctl stop deadman-switch.timer docker-watchdog.timer deadman-switch.service docker-watchdog.service
+# Der Deadman-Switch zieht beim ersten Lauf `arasul-platform.service` mit (Wants=),
+# und deren gestaffelter Start laeuft nach der Installation noch weiter: er hob
+# Datenbank und docker-proxy wieder hoch (CI, 02.01.2027). `start` wartet auf
+# einen laufenden Start; `stop` faehrt ueber ExecStop den ganzen Stapel herunter.
+sudo timeout 400 systemctl start arasul-platform.service
+RC=$?
+pruefe "der gestaffelte Start ist durch" "$(ja [ "$RC" = 0 ])" "Rueckgabe $RC"
+[ "$RC" = 0 ] || tail -30 "$GERAET/logs/startup.log"
 docker stop self-healing-agent >/dev/null
 docker stop dashboard-backend >/dev/null
 skript Ohne-Verwaltung
