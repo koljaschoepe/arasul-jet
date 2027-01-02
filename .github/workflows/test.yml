@@ -821,6 +821,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends restic rsync >/dev/null
           bash scripts/test/sicherung-kopien.sh
 
+      # J87 (02.01.2027): was ein mit kill -9 beendetes Zurueckholen lesbar liegen
+      # laesst, nimmt der naechste Lauf weg, nie waehrend eines laufenden.
+      - name: Reste eines abgebrochenen Zurueckholens (weg, aber nie waehrend eines laufenden)
+        run: |
+          sudo apt-get install -y --no-install-recommends restic rsync >/dev/null
+          bash scripts/test/sicherung-abbruch.sh
+
       # J76 (01.01.2027): die Kopie an einem Ziel ueber SFTP oder S3, gegen einen
       # eigenen sshd und versitygw auf diesem Laeufer. Aufbewahrung, Ausfaelle,
       # volles Ziel, keine Geheimnisse; den ganzen Weg geht der Job ausser-haus.

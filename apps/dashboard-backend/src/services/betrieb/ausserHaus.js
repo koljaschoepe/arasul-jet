@@ -5,7 +5,7 @@
  * Die Arbeit macht `ausser-haus.sh` im Sicherungs-Container (dort steht auch,
  * warum). Dieser Baustein reicht die Angaben hinein, macht aus einer Fehlerart
  * einen Satz und liest den Bericht, den das Skript hinterlaesst
- * (`ziel_bericht.json`, `ziel_staende.json`).
+ * (`ziel_bericht.json`, `ziel_staende.json`, `ziel_fremde.json`).
  *
  * ZUGANG UND SCHLUESSEL gehen in die Umgebung des Aufrufs, nie in die
  * Befehlszeile und nie in ein Protokoll; deshalb wird hier auch im Fehlerfall
@@ -23,6 +23,7 @@ const SICHERUNGS_ORDNER = process.env.BACKUP_REPORT_PATH
   : '/arasul/backups';
 const BERICHT = path.join(SICHERUNGS_ORDNER, 'ziel_bericht.json');
 const STAENDE = path.join(SICHERUNGS_ORDNER, 'ziel_staende.json');
+const FREMDE = path.join(SICHERUNGS_ORDNER, 'ziel_fremde.json');
 const SKRIPT = '/usr/local/bin/ausser-haus.sh';
 
 const STUNDE_MS = 36e5;
@@ -44,6 +45,8 @@ const FEHLERTEXT = {
   voll: 'Am Ziel ist kein Platz mehr. Ältere Stände bleiben dort liegen, neue kommen nicht an. Vergrößern Sie den Speicher oder räumen Sie dort auf.',
   abgelehnt:
     'Das Ziel hat das Schreiben abgelehnt. Meist ist es voll; ältere Stände bleiben dort liegen.',
+  gesperrt:
+    'Am Ziel ist die Sicherung noch gesperrt, meist von einem abgebrochenen Lauf. Die Sperre löst sich von selbst, die nächste Übertragung versucht es wieder.',
   zeitlimit:
     'Die Übertragung wurde nicht rechtzeitig fertig. In der nächsten Nacht geht es dort weiter, wo sie stehen blieb.',
   repo_unlesbar:
@@ -80,6 +83,30 @@ async function leseJson(pfad) {
 }
 
 const alterStunden = zeit => (Date.now() - Date.parse(zeit)) / STUNDE_MS;
+
+/**
+ * Staende eines anderen Schluessels am Ziel (J87), zuletzt vom Skript gelesen.
+ * Dieses Geraet kann sie weder oeffnen noch loeschen; gezeigt wird der Ordner,
+ * damit jemand sie dort findet. `null`, solange niemand nachgesehen hat.
+ */
+async function fremdeStaende() {
+  const b = await leseJson(FREMDE);
+  if (!Array.isArray(b?.staende)) {
+    return null;
+  }
+  return {
+    geprueft: b.zeitpunkt ?? null,
+    liste: b.staende
+      .filter(s => /^staende-[0-9a-f]{16}$/.test(s?.name))
+      .map(s => ({
+        ordner: `arasul-sicherung/${s.name}`,
+        anzahl: s.anzahl ?? 0,
+        bytes: s.bytes ?? 0,
+        aeltester: s.aeltester ?? null,
+        neuester: s.neuester ?? null,
+      })),
+  };
+}
 
 /**
  * Wie es um das Ziel steht, fuer Oberflaeche und Waechter. `status`:
@@ -124,6 +151,7 @@ async function zustand() {
     // Aeltere Staende am Ziel liessen sich nicht entfernen: kein Ausfall.
     aufraeumenOffen: b.hinweis === 'aufraeumen',
     schluesselVerwahrt: b.schluessel_bestaetigt === true,
+    fremde: await fremdeStaende(),
   };
 }
 

@@ -478,6 +478,7 @@ nur, was dort noch fehlt.
 | Zugang abgelehnt          | kein zweiter Versuch, damit das Ziel den Server nicht aussperrt                   |
 | voll                      | dort fällt **kein** Stand; nur der abgebrochene Rest dieses Laufs wird weggeräumt |
 | langsam oder ohne Antwort | Ende an der Frist                                                                 |
+| noch gesperrt             | Lesen und Zurückholen gehen trotzdem; die Übertragung wartet fünf Minuten         |
 
 Jeden Fehler nennt die Seite als Satz, mit dem Zeitpunkt der letzten gelungenen
 Übertragung. Einmal je Störung bekommt der Admin eine Mitteilung
@@ -803,7 +804,23 @@ nennt Ort, Alter und Größe, und ein Administrator löscht sie dort einzeln mit
 seinem Passwort (`POST /api/backup/alte/loeschen`, steht im Audit-Protokoll und
 in `backup.log`). Gelöscht wird nur, wenn es auf dem Gerät einen lesbaren
 nächtlichen Stand gibt und noch genau das da liegt, was die Liste zeigte
-(`kennzeichen`). Am Ziel außer Haus sieht das Gerät solche Stände nicht.
+(`kennzeichen`).
+
+**Am Ziel außer Haus (J87).** Bei jeder Übertragung liest `ausser-haus.sh` dort
+auch die Ordner anderer Schlüssel: Zahl, Alter und Größe stehen in
+`ziel_fremde.json` und unter Verwaltung → Daten → Ziel außer Haus. Gelöscht wird
+davon nichts, das tut der Kunde beim Anbieter.
+
+### Reste eines abgebrochenen Zurückholens (J87)
+
+Ein Zurückholen stellt den Stand lesbar in `/backups/.zurueck.XXXXXX` bereit, der
+Wiederherstellungstest in `.drill.XXXXXX`, und beide nehmen ihn am Ende weg. Nach
+`kill -9` oder Stromausfall tut das der nächste Lauf von `backup.sh` (auch beim
+Start des Containers, auch wenn die Sicherung scheitert), `wiederherstellen.sh`
+oder `restore-drill.sh`. Wer einen solchen Ordner braucht, hält eine gemeinsame
+Sperre auf `/backups/.bereitstellung.sperre`; geräumt wird nur, wer sie
+ausschließlich bekommt. Läuft also irgendein Zurückholen, bleibt alles liegen bis
+zum Lauf danach. Gemessen: `scripts/test/sicherung-abbruch.sh` (CI).
 
 Gemessen: `scripts/test/sicherung-kopien.sh` (CI), jedes Mal mit der ganzen
 Dateiliste davor und danach als Gegenprobe.

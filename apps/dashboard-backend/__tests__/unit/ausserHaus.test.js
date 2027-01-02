@@ -159,6 +159,33 @@ describe('Der Zustand', () => {
   });
 });
 
+describe('Stände eines anderen Schlüssels am Ziel (J87)', () => {
+  const datei = path.join(ORDNER, 'ziel_fremde.json');
+  const ziel = { art: 'sftp', host: 'ablage.example.de' };
+  afterEach(() => fs.rmSync(datei, { force: true }));
+
+  it('nennt Ordner, Zahl, Alter und Größe', async () => {
+    bericht({ ziel, status: 'ok' });
+    const werte = {
+      anzahl: 2,
+      bytes: 4096,
+      aeltester: '2026-06-01T00:00:00Z',
+      neuester: '2026-09-26T00:00:00Z',
+    };
+    const staende = [{ name: 'staende-00112233445566aa', ...werte }, { name: '../etc' }];
+    fs.writeFileSync(datei, JSON.stringify({ zeitpunkt: '2027-01-02T02:00:00Z', staende }));
+    expect((await ausserHaus.zustand()).fremde).toEqual({
+      geprueft: '2027-01-02T02:00:00Z',
+      liste: [{ ordner: 'arasul-sicherung/staende-00112233445566aa', ...werte }],
+    });
+  });
+
+  it('sagt „unbekannt“ statt „keine“, solange niemand nachsah', async () => {
+    bericht({ ziel, status: 'neu' });
+    expect((await ausserHaus.zustand()).fremde).toBeNull();
+  });
+});
+
 describe('Der Wächter', () => {
   test('meldet einen Ausfall einmal, den nächsten wieder', async () => {
     const mit = seit =>

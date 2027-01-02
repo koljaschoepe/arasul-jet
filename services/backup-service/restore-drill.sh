@@ -326,9 +326,15 @@ cleanup() {
 # (am Orin nach dem Deploy von M5 gemessen, 03.10.2026).
 ende() {
     cleanup
-    if [[ -n "$DRILL_STAGE" ]]; then rm -rf "$DRILL_STAGE"; fi
+    if [[ -n "${STAND_BEREIT:-}" ]]; then rm -rf "$STAND_BEREIT"; fi
 }
 trap ende EXIT
+
+# Alles Ausgepackte liegt in einem Ordner, den nach einem Abbruch der naechste
+# Lauf wegnimmt (staende.sh, J87).
+if [[ "$HAT_STAENDE" == true ]] && stand_bereitstellen "$BACKUP_DIR" drill >>"$LOG_FILE"; then
+    export TMPDIR="$STAND_BEREIT"
+fi
 
 # Der neueste Stand, wenn es einen gibt (M5).
 DRILL_KEY="${BACKUP_ENCRYPT_KEY_FILE}"
@@ -338,7 +344,7 @@ if [[ -z "$BACKUP_FILE" && "$HAT_STAENDE" == true ]]; then
         STAND_KENNUNG="$(stand_liste "$DRILL_REPO" "$DRILL_KEY" | jq -r '.[-1].id // empty')"
     fi
     if [[ -n "$STAND_KENNUNG" ]]; then
-        DRILL_STAGE="$(mktemp -d "${BACKUP_DIR}/.drill.XXXXXX")"
+        DRILL_STAGE="$(mktemp -d)"
         if ! stand_zurueckholen "$DRILL_REPO" "$DRILL_KEY" "$STAND_KENNUNG" "${DRILL_STAGE}/roh" \
                 "$STAND_DB_QUELLE" "${APPS_BACKUP_DIR:-/arasul/apps}" "${FLOWS_BACKUP_DIR:-/arasul/flows}" \
                 >>"$LOG_FILE" 2>&1; then

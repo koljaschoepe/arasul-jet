@@ -72,6 +72,35 @@ describe('Ziel außer Haus', () => {
     });
   });
 
+  it('zeigt Stände eines anderen Schlüssels am Ziel, ohne Löschknopf (J87)', async () => {
+    const ordner = 'arasul-sicherung/staende-00112233445566aa';
+    zeige({
+      ...ZIEL,
+      fremde: {
+        geprueft: '2027-01-02T02:00:00Z',
+        liste: [
+          {
+            ordner,
+            anzahl: 2,
+            bytes: 2048,
+            aeltester: '2026-06-01T00:00:00Z',
+            neuester: '2026-09-26T00:00:00Z',
+          },
+        ],
+      },
+    });
+    const hinweis = await screen.findByTestId('ziel-fremde');
+    expect(hinweis).toHaveTextContent(ordner);
+    expect(hinweis).toHaveTextContent('in 2 Ständen');
+    expect(hinweis.querySelector('button')).toBeNull();
+  });
+
+  it('ohne solche Stände steht dort nichts (J87)', async () => {
+    zeige({ ...ZIEL, fremde: { geprueft: '2027-01-02T02:00:00Z', liste: [] } });
+    await screen.findByTestId('ziel-aendern');
+    expect(screen.queryByTestId('ziel-fremde')).toBeNull();
+  });
+
   it('eine geänderte Angabe verlangt eine neue Prüfung', async () => {
     zeige({ eingerichtet: false });
     fireEvent.click(await screen.findByTestId('ziel-einrichten'));

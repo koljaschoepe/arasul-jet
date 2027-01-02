@@ -333,16 +333,17 @@ run_sicherung_schreiben_check() {
   #   sicherung-staende       die Staende selbst
   #   sicherung-vorher-frist  die Frist der Staende davor, erst angekuendigt (J80)
   #   sicherung-kopien        Kopien davor und alte Sicherungen (J86)
+  #   sicherung-abbruch       Reste eines abgebrochenen Zurueckholens (J87)
   #   sicherung-zurueckholen  ein Bereich, der Stand davor
   #   sicherung-ausser-haus   ein Ziel ueber SFTP oder S3 (J76; S3 nur mit VERSITYGW)
   local reihe ausgaben
   local -a pids=()
   ausgaben="$(mktemp -d -t arasul-sicherung.XXXXXX)"
-  for reihe in staende vorher-frist kopien zurueckholen ausser-haus; do
+  for reihe in staende vorher-frist kopien abbruch zurueckholen ausser-haus; do
     bash "${PROJECT_ROOT}/scripts/test/sicherung-${reihe}.sh" >"${ausgaben}/${reihe}" 2>&1 &
     pids+=("$!")
   done
-  for reihe in staende vorher-frist kopien zurueckholen ausser-haus; do
+  for reihe in staende vorher-frist kopien abbruch zurueckholen ausser-haus; do
     wait "${pids[0]}" || EXIT_CODE=1
     pids=("${pids[@]:1}")
     cat "${ausgaben}/${reihe}"
