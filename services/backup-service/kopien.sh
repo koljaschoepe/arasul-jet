@@ -241,7 +241,7 @@ kopien_bericht() { # wurzel schluesseldatei
         $kopien[0] as $k
         | {zeitpunkt: $zeitpunkt,
            vor_wiederherstellung: {
-             anzahl: ($k | length), bytes: ($k | map(.bytes) | add // 0), aelteste: ($k[0].zeit // null),
+             anzahl: ($k | length), bytes: ($k | map(.bytes) | add // 0), aelteste: ([$k[].zeit | select(. != null)][0]),
              unverschluesselt: ($k | map(select(.verschluesselt | not)) | length), tage: $tage,
              frist: (if $frist == null then null else ($frist.loescht_ab | sekunden) as $ab
                | $frist + {betroffen: ([$k[] | select(((.zeit | sekunden) // $ab) <= $ab - $tage * 86400)] | length)} end)},

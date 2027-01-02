@@ -241,14 +241,17 @@ teil_frist() {
     '{angekuendigt: ($a | todateiso8601), loescht_ab: ($a + 14 * 86400 | todateiso8601), tage: 90}' >"$B/vorher_frist.json"
   K="$(eine_kopie "vorher_$(vor_tagen 89 %Y%m%d)_*.sql.gz")"
   ZEIT="$(stat -c%Y "$K")"
-  FREMD="$(abbild "$B" 'vor_wiederherstellung/(vorher|paket|arasul)|  \./staende-[^0]')"
+  # Nur was sich aendern darf: die Kopien und der eigene Ordner der Staende. Sein
+  # Name haengt am Schluessel, ein Muster darauf traefe je Lauf etwas anderes.
+  NEBEN="vor_wiederherstellung/(vorher|paket|arasul)|  \./staende-$(stand_abdruck "$S")/"
+  FREMD="$(abbild "$B" "$NEBEN")"
 
   lauf
   pruefe "der erste Lauf loescht keine Kopie" "$(gleich "$(alter)" "200 120 91 89 1")" "$(alter)"
   pruefe "... und kuendigt an, im Protokoll, mit 14 Tagen Vorlauf" \
     "$(gleich "$(grep -c 'Angekuendigt: ab .* Kopien' "$G/lauf.log") $(jq "$STAND_JQ_SEKUNDEN"'(.loescht_ab | sekunden) - (.angekuendigt | sekunden)' "$FRIST")" "1 $((14 * 86400))")"
   pruefe "... und nennt der Verwaltung Tag und Zahl" \
-    "$(gleich "$(jq -c '.vor_wiederherstellung | [.anzahl, .unverschluesselt, .tage, .frist.betroffen]' "$B/weitere_kopien.json")" '[6,0,90,4]')" \
+    "$(gleich "$(jq -c '.vor_wiederherstellung | [.anzahl, .unverschluesselt, .tage, .frist.betroffen, (.aelteste | type)]' "$B/weitere_kopien.json")" '[6,0,90,4,"string"]')" \
     "$(jq -c .vor_wiederherstellung "$B/weitere_kopien.json")"
   pruefe "vorhandene Kopien sind danach verschluesselt, Inhalt und Zeit gleich" \
     "$(gleich "$(ja verschluesselt_mit "$K" "$S") $(kopien lesen "$(basename "$K")" | zcat) $(stat -c%Y "$K") $(rechte "$K")" "ja Inhalt 89 geraet $ZEIT 600")"
@@ -265,7 +268,7 @@ teil_frist() {
   lauf
   pruefe "was aelter als 90 Tage ist, faellt, und nur das" "$(gleich "$(alter)|$(jq .kopien_entfallen "$B/backup_report.json")" "89 1|3")" "$(alter)"
   pruefe "GEGENPROBE: alles andere steht Byte fuer Byte noch da" \
-    "$(gleich "$(abbild "$B" 'vor_wiederherstellung/(vorher|paket|arasul)|  \./staende-[^0]')" "$FREMD")" "$(wc -l <<<"$FREMD") Dateien"
+    "$(gleich "$(abbild "$B" "$NEBEN")" "$FREMD")" "$(wc -l <<<"$FREMD") Dateien"
   pruefe "... auch die Kopie mit einer Zeit, die es nicht gibt" "$(ja [ -f "$B/vor_wiederherstellung/vorher_20261399_250000.sql.gz" ])"
   echo 'kaputt{' >"$FRIST"
   lege_kopie 300 geraet sql
