@@ -76,18 +76,6 @@ http:
           X-Powered-By: 'Arasul Platform'
           Server: '' # Hide server info
 
-    # Forward Authentication (JWT validation via cookie or header), administrators only
-    forward-auth:
-      forwardAuth:
-        address: 'http://dashboard-backend:3001/api/auth/verify'
-        authRequestHeaders:
-          - 'Authorization'
-          - 'Cookie'
-        authResponseHeaders:
-          - 'X-User-Id'
-          - 'X-User-Name'
-          - 'X-User-Email'
-
     # Sicherheitskopfzeilen fuer das DOKUMENT (Fund 22.08.2026).
     #
     # Der Router `dashboard-frontend` trug als einziger keine
@@ -145,10 +133,6 @@ http:
         excludedContentTypes:
           - 'text/event-stream'
           - 'application/grpc'
-
-    # The Traefik dashboard is protected by forward-auth (dashboard session),
-    # see routes.yml. The old basicAuth-traefik middleware and its
-    # __BASIC_AUTH_HASH__ bootstrap placeholder were unused and have been removed.
 
   # Servers transports for SSE streams (extended timeout)
   serversTransports:

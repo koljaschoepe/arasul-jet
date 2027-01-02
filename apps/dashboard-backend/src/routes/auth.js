@@ -498,7 +498,8 @@ router.get(
 );
 
 // GET /api/auth/verify - Forward Auth endpoint for Traefik
-// Used to protect the Traefik dashboard. Only administrators pass (J77): the
+// No router of this device uses it since J78 (the route to Traefik's own
+// dashboard is gone); it stays part of the API. Only administrators pass (J77): the
 // role comes from the database on every call, not from the token.
 // Note: This endpoint intentionally returns 401/403 (not thrown errors) because
 // Traefik forward-auth interprets non-2xx as "deny access"

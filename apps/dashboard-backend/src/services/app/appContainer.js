@@ -33,9 +33,8 @@ const { entflechter } = require('../../utils/dockerAusgabe');
 const NETZ = process.env.DOCKER_NETWORK || 'arasul-platform_arasul-apps';
 
 // Wohin Traefik die Forward-Auth schickt (Phase C4). Ausgeschrieben und nicht
-// aus der Umgebung: dieselbe Adresse steht schon in
-// `config/traefik/dynamic/middlewares.yml` (Middleware `forward-auth`), und
-// zwei Stellschrauben fuer denselben Dienstnamen waeren eine mehr als noetig.
+// aus der Umgebung: der Dienstname steht auch in `config/traefik/dynamic/routes.yml`
+// fest, und eine Stellschraube dafuer waere eine mehr als noetig.
 // Der Aufruf geht von Traefik AN das Backend, also am Router `/api` vorbei --
 // die Drossel und die Kopfzeilen daran gelten fuer ihn nicht.
 const BACKEND = 'http://dashboard-backend:3001';
