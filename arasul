@@ -1492,20 +1492,22 @@ administrator_einrichten() {
         [ "${FORTSETZUNG:-false}" != "true" ] || erstausgabe_nachlesen
     elif [ "${AKTUALISIERUNG:-false}" = "true" ] && [ -z "$(konten)" ]; then
         log_warning "Die Datenbank sagt nicht, ob es schon ein Konto gibt. Administrator und .env bleiben, wie sie sind"
-    elif [ "${AKTUALISIERUNG:-false}" = "true" ] && [ "$(konten)" != "0" ]; then
+    elif [ "${AKTUALISIERUNG:-false}" = "true" ] && [ "$(konten)" != "0" ] \
+        && { [ "${FORTSETZUNG:-false}" != "true" ] || [ "$(startpasswoerter)" = "0" ]; }; then
         # Bis 0.20.0 legte auf einem Server ohne Hash-Werkzeug das Backend den
         # Administrator an, und das Startpasswort blieb in der `.env` stehen. Das
         # Konto gehoert laengst einem Menschen: nichts daran aendern, nur
         # aufraeumen (J83).
         ADMIN_USER_INITIALIZED=1
+        STARTPASSWORT=""
         if [ "${FORTSETZUNG:-false}" = "true" ]; then
-            # Die erste Installation wurde nie fertig: ihre Geheimnisse fehlen noch.
+            # Die erste Installation wurde nie fertig, aber jemand hat sein
+            # Passwort schon gewaehlt: nur der Kit-Schluessel fehlt noch. Gilt das
+            # Startpasswort noch, geht es unten weiter wie beim ersten Mal.
             init_kit_schluessel
-            [ "$(startpasswoerter)" != "0" ] || STARTPASSWORT=""
             bash "${SCRIPT_DIR}/scripts/util/erstausgabe.sh" --nur-datei \
-                --passwort "${STARTPASSWORT:-}" --schluessel "${KIT_SCHLUESSEL:-}" || true
+                --passwort "" --schluessel "${KIT_SCHLUESSEL:-}" || true
         else
-            STARTPASSWORT=""
             log_info "Aktualisierung: Administrator und Kit-Schluessel bleiben, wie sie sind"
         fi
         redact_plaintext_password

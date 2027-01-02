@@ -171,8 +171,11 @@ aus="$(schritt15 true false 0 0)"
 pruefe "ohne ein Konto wird der Administrator angelegt, dann geraeumt" \
   "$(hat ANGELEGT "$aus" && hat 'ERSTAUSGABE.*Geheim2026x.*aras_x' "$aus" && nicht "$(lesbar)")" "$aus"
 aus="$(schritt15 true true 1 1)"
-pruefe "fortgesetzte Erstinstallation: Geheimnisse in die Erstausgabe, .env geraeumt" \
-  "$(hat 'ERSTAUSGABE.*Geheim2026x.*aras_x' "$aus" && ! hat ANGELEGT "$aus" && nicht "$(lesbar)")" "$aus"
+pruefe "fortgesetzte Erstinstallation, das Startpasswort gilt noch: wie beim ersten Mal" \
+  "$(hat ANGELEGT "$aus" && hat 'ERSTAUSGABE.*Geheim2026x.*aras_x' "$aus" && nicht "$(lesbar)")" "$aus"
+aus="$(schritt15 true true 1 0)"
+pruefe "fortgesetzt, das Passwort ist schon gewaehlt: nur der Schluessel" \
+  "$(hat 'ERSTAUSGABE.*aras_x' "$aus" && ! hat 'ANGELEGT|Geheim2026x' "$aus" && nicht "$(lesbar)")" "$aus"
 aus="$(schritt15 false false 1 1)"
 pruefe "Erstinstallation wie bisher" "$(hat ANGELEGT "$aus" && hat KIT "$aus" && nicht "$(lesbar)")" "$aus"
 pruefe "ein selbst gewaehltes Passwort ersetzt der Bootstrap nie" \
