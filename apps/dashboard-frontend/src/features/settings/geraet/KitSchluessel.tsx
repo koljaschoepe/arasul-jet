@@ -6,6 +6,9 @@
  * DER SCHLÜSSEL AUS DER EINRICHTUNG STEHT OBEN ALS HINWEIS. Die Installation legt
  * ihn an, bevor es jemanden gibt, der ihn bestellt hätte, und er läuft nicht ab.
  *
+ * DIE ÜBRIGEN STEHEN DARUNTER (J78): ein Schlüssel ohne Bereich des Kits gilt genauso
+ * ohne Anmeldung. Hier lässt er sich sehen und widerrufen, angelegt wird er anderswo.
+ *
  * ERSETZEN IST EINE FRAGE IM FORMULAR, mit „behalten" als Vorgabe: ein ersetzter
  * Schlüssel gilt sofort nicht mehr, und wer ihn noch benutzt, steht sonst ohne
  * Vorwarnung draußen.
@@ -59,10 +62,13 @@ const HERKUNFT: Record<Schluessel['herkunft'], string> = {
   schnittstelle: 'über die Schnittstelle angelegt',
 };
 
+// Ohne Bereich des Kits stehen die Kennungen da, die auch die Schnittstelle nennt.
 const zweckVon = (s: Schluessel) =>
-  ZWECKE.filter(z => s.bereiche.includes(z.wert))
-    .map(z => z.titel)
-    .join(', ');
+  s.fuer_kit
+    ? ZWECKE.filter(z => s.bereiche.includes(z.wert))
+        .map(z => z.titel)
+        .join(', ')
+    : s.bereiche.join(', ') || 'ohne Bereich';
 
 function Zeile({
   s,
@@ -327,7 +333,9 @@ export function KitSchluessel() {
   const { data, isLoading, isError } = useKitSchluessel();
   const { widerrufen } = useKitSchluesselAktionen();
   const [dialog, setDialog] = useState<{ vorschlag: Schluessel | null } | null>(null);
-  const liste = data ?? [];
+  const alle = data ?? [];
+  const liste = alle.filter(s => s.fuer_kit);
+  const uebrige = alle.filter(s => !s.fuer_kit);
   const einrichtung = liste.find(s => s.herkunft === 'einrichtung');
 
   const handleWiderrufen = async (s: Schluessel) => {
@@ -407,6 +415,25 @@ export function KitSchluessel() {
               ))}
             </ul>
           </>
+        )}
+        {uebrige.length > 0 && (
+          <div className="flex flex-col gap-2" data-testid="kit-schluessel-uebrige">
+            <p className="text-sm font-medium text-foreground">Andere Schlüssel</p>
+            <p className="text-sm text-muted-foreground">
+              Mit ihnen rufen andere Programme dieses Gerät auf, ebenfalls ohne Anmeldung. Nach dem
+              Widerrufen kommt das Programm nicht mehr heran.
+            </p>
+            <ul className="rounded-md border border-border">
+              {uebrige.map(s => (
+                <Zeile
+                  key={s.id}
+                  s={s}
+                  gesperrt={widerrufen.isPending}
+                  onWiderrufen={() => void handleWiderrufen(s)}
+                />
+              ))}
+            </ul>
+          </div>
         )}
       </div>
       {dialog && (

@@ -91,6 +91,7 @@ export function betriebApi(a: Anfrage, z: DemoZustand, sprache: Sprache): Antwor
           praefix: 'aras_4d19c07',
           name: 'Ara-Kit von Miriam',
           bereiche: ['app:deploy'],
+          fuer_kit: true,
           herkunft: 'verwaltung',
           konto: 'm.kerschner',
           angelegt_am: '2026-10-05T08:12:00.000Z',

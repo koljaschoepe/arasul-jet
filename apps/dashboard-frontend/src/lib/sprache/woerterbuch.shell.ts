@@ -2049,6 +2049,10 @@ export const WOERTER_SHELL: Record<string, string> = {
   'am Gerät angelegt': 'created on the device',
   'in der Verwaltung angelegt': 'created in administration',
   'über die Schnittstelle angelegt': 'created through the interface',
+  'ohne Bereich': 'no scope',
+  'Andere Schlüssel': 'Other keys',
+  'Mit ihnen rufen andere Programme dieses Gerät auf, ebenfalls ohne Anmeldung. Nach dem Widerrufen kommt das Programm nicht mehr heran.':
+    'Other programs use them to call this device, also without signing in. Once revoked, the program can no longer get in.',
   'läuft nicht ab': 'does not expire',
   'Tragen Sie ihn jetzt im Ara-Kit ein. Er wird nur dieses eine Mal angezeigt.':
     'Enter it in the Ara-Kit now. It is shown only this once.',

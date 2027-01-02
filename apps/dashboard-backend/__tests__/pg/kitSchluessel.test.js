@@ -113,7 +113,6 @@ beschreibe('Kit-Schluessel gegen echtes Postgres', () => {
     );
     const fremd = [
       await generateApiKey('App', null, ids.erste, { appId: 'probe-j83', stand: 'live' }),
-      await generateApiKey('Automatik', null, ids.erste, { allowedEndpoints: ['flow:run'] }),
       await generateApiKey('Abgelaufen', null, ids.erste, {
         allowedEndpoints: ['system:update'],
         expiresAt: '2026-01-01T00:00:00Z',
@@ -126,6 +125,31 @@ beschreibe('Kit-Schluessel gegen echtes Postgres', () => {
     const { rows } = await db.query('SELECT bool_and(is_active) AS alle FROM public.api_keys');
     expect(rows[0].alle).toBe(true);
     await db.query("DELETE FROM apps WHERE id = 'probe-j83'");
+  });
+
+  test('ein Schluessel ohne Bereich des Kits steht da und laesst sich widerrufen (J78)', async () => {
+    const { key, keyId } = await generateApiKey('Automatik', null, ids.erste, {
+      allowedEndpoints: ['flow:run'],
+    });
+    await ausDerEinrichtung();
+    expect((await liste()).map(s => [s.name, s.fuer_kit])).toEqual([
+      ['Ara-Kit (Erstinstallation)', true],
+      ['Automatik', false],
+    ]);
+    expect((await als('zweite', 'delete', `/${keyId}`)).status).toBe(200);
+    expect(await kit(key)).toBe(401);
+  });
+
+  test('ein Name ueber 100 Zeichen ist eine Meldung, kein Datenbankfehler (J78)', async () => {
+    const anlegen = name =>
+      request(app)
+        .post('/api/v1/external/api-keys')
+        .set('Authorization', `Bearer ${token.erste}`)
+        .send({ name, allowed_endpoints: ['app:deploy'] });
+    expect((await anlegen('n'.repeat(100))).status).toBe(200);
+    const zuLang = await anlegen('n'.repeat(101));
+    expect(zuLang.status).toBe(400);
+    expect(JSON.stringify(zuLang.body)).toContain('höchstens 100 Zeichen');
   });
 
   test('ein neuer entwertet den alten nur, wenn jemand ihn ersetzen will', async () => {

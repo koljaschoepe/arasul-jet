@@ -1,9 +1,10 @@
 /**
  * Die Schluessel fuer das Ara-Kit, wie die Verwaltung sie zeigt (J83).
  *
- * Gemeint ist jeder gueltige Schluessel mit einem Bereich des Kits
- * (`KIT_BEREICHE`), egal welcher Administrator ihn angelegt hat: auch der aus der
- * Einrichtung und der, den `kit-schluessel.sh` am Geraet anlegt. Die Schluessel
+ * Gemeint ist jeder gueltige Schluessel, egal welcher Administrator ihn angelegt
+ * hat: auch der aus der Einrichtung und der, den `kit-schluessel.sh` am Geraet
+ * anlegt. Seit J78 stehen auch die ohne einen Bereich des Kits darin
+ * (`fuer_kit: false`): bis dahin galten sie, und niemand sah sie. Die Schluessel
  * der Apps gehoeren dem Geraet und stehen nicht hier (`appSchluessel.js`).
  *
  * ANSEHEN UND WIDERRUFEN TEILEN SICH EINE BEDINGUNG (`GUELTIG`): widerrufen laesst
@@ -17,8 +18,7 @@ const { generateApiKey } = require('../../middleware/apiKeyAuth');
 const { KIT_BEREICHE } = require('../../config/apiBereiche');
 const { ConflictError } = require('../../utils/errors');
 
-/** `$1` sind die Bereiche des Kits. */
-const GUELTIG = `k.allowed_endpoints && $1::text[] AND k.app_id IS NULL
+const GUELTIG = `k.app_id IS NULL
         AND k.is_active AND (k.expires_at IS NULL OR k.expires_at > NOW())`;
 
 const HERKUENFTE = ['einrichtung', 'geraet', 'verwaltung', 'schnittstelle'];
@@ -46,14 +46,14 @@ async function liste() {
        FROM public.api_keys k
        LEFT JOIN public.admin_users u ON u.id = k.created_by
       WHERE ${GUELTIG}
-      ORDER BY k.created_at DESC, k.id DESC`,
-    [KIT_BEREICHE]
+      ORDER BY k.created_at DESC, k.id DESC`
   );
   return rows.map(k => ({
     id: k.id,
     praefix: k.key_prefix,
     name: k.name,
-    bereiche: k.allowed_endpoints,
+    bereiche: k.allowed_endpoints || [],
+    fuer_kit: (k.allowed_endpoints || []).some(b => KIT_BEREICHE.includes(b)),
     herkunft: herkunftVon(k),
     konto: k.username || null,
     angelegt_am: k.created_at,
@@ -63,16 +63,16 @@ async function liste() {
 }
 
 /**
- * Einen gueltigen Kit-Schluessel widerrufen. Er gilt ab der naechsten Anfrage
+ * Einen gueltigen Schluessel widerrufen. Er gilt ab der naechsten Anfrage
  * nicht mehr; die Zeile bleibt als Nachweis.
  * @returns {Promise<{id: number, name: string, praefix: string}|null>}
  */
 async function widerrufe(id, verbindung = db) {
   const { rows } = await verbindung.query(
     `UPDATE public.api_keys k SET is_active = false
-      WHERE ${GUELTIG} AND k.id = $2
+      WHERE ${GUELTIG} AND k.id = $1
       RETURNING k.id, k.name, k.key_prefix AS praefix`,
-    [KIT_BEREICHE, id]
+    [id]
   );
   return rows[0] || null;
 }
