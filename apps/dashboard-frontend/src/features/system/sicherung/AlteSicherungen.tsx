@@ -9,8 +9,9 @@ import { useState } from 'react';
 import { Archive } from '@marken/symbole';
 import { Button, Feldgruppe } from '@marken';
 import { useToast } from '@/contexts/ToastContext';
-import { formatBytes, formatDate, formatZahl } from '@/utils/formatting';
+import { formatBytes, formatZahl } from '@/utils/formatting';
 import { PasswortDialog } from './AusserHaus';
+import { inStaenden, zeitraum } from './umfang';
 import { useAlteLoeschen, type AlteSicherung } from './useSicherung';
 
 const TITEL = {
@@ -33,21 +34,10 @@ const WARNUNG = {
 } as const;
 
 function umfang({ art, anzahl, bytes }: AlteSicherung): string {
-  if (art === 'schluessel') {
-    return anzahl === 1
-      ? `${formatBytes(bytes)} in ${formatZahl(1)} Stand`
-      : `${formatBytes(bytes)} in ${formatZahl(anzahl)} Ständen`;
-  }
+  if (art === 'schluessel') return inStaenden(bytes, anzahl);
   return anzahl === 1
     ? `${formatBytes(bytes)} in ${formatZahl(1)} Datei`
     : `${formatBytes(bytes)} in ${formatZahl(anzahl)} Dateien`;
-}
-
-function alter({ aeltester, neuester }: AlteSicherung): string | null {
-  if (!aeltester || !neuester) return null;
-  return aeltester === neuester
-    ? formatDate(aeltester)
-    : `vom ${formatDate(aeltester)} bis ${formatDate(neuester)}`;
 }
 
 export function AlteSicherungen({ alte, gesperrt }: { alte: AlteSicherung[]; gesperrt: boolean }) {
@@ -79,7 +69,7 @@ export function AlteSicherungen({ alte, gesperrt }: { alte: AlteSicherung[]; ges
               <span className="flex flex-wrap gap-x-3 text-sm text-foreground">
                 <span>{a.ort === 'extern' ? 'Auf dem Datenträger' : 'Auf diesem Gerät'}</span>
                 <span>{umfang(a)}</span>
-                {alter(a) && <span>{alter(a)}</span>}
+                <span>{zeitraum(a.aeltester, a.neuester)}</span>
               </span>
               <span className="text-xs text-muted-foreground">{HERKUNFT[a.art]}</span>
             </div>

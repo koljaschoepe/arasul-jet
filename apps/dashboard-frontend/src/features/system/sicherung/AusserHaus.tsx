@@ -13,7 +13,7 @@
  * der, der dann fehlt.
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { KeyRound, Loader2, ShieldAlert, Upload } from '@marken/symbole';
+import { Archive, KeyRound, Loader2, ShieldAlert, Upload } from '@marken/symbole';
 import {
   Alert,
   AlertDescription,
@@ -35,6 +35,7 @@ import {
 } from '@marken';
 import { formatDate, formatZahl } from '@/utils/formatting';
 import { fehlertext } from '@/utils/fehlertext';
+import { inStaenden, zeitraum } from './umfang';
 import { useSicherungStatus, type ZielZustand } from './useSicherung';
 import {
   useSchluesselVerwahrt,
@@ -512,6 +513,37 @@ function zielName(ziel: NonNullable<ZielZustand['ziel']>): string {
     : (ziel.host ?? '');
 }
 
+/**
+ * Stände eines anderen Schlüssels am Ziel (J87). Löschen kann sie nur, wer den
+ * Speicher verwaltet, deshalb steht hier der Ordner und kein Knopf.
+ */
+function FremdeStaende({ liste }: { liste: NonNullable<ZielZustand['fremde']>['liste'] }) {
+  return (
+    <Alert data-testid="ziel-fremde">
+      <Archive className="size-4" />
+      <AlertTitle>Am Ziel liegen auch Stände mit einem anderen Schlüssel</AlertTitle>
+      <AlertDescription>
+        <p>
+          Von einer früheren Installation oder einem anderen Gerät. Sie entfallen nie von selbst,
+          und dieses Gerät kann sie nicht löschen. Brauchen Sie sie nicht mehr, löschen Sie den
+          Ordner beim Anbieter.
+        </p>
+        <ul className="flex flex-col gap-2">
+          {liste.map(s => (
+            <li key={s.ordner} className="flex flex-col gap-1">
+              <span className="break-all font-mono text-xs text-foreground">{s.ordner}</span>
+              <span className="flex flex-wrap gap-x-3 text-sm text-foreground">
+                <span>{inStaenden(s.bytes, s.anzahl)}</span>
+                <span>{zeitraum(s.aeltester, s.neuester)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 const STATUS_WORT: Record<string, string> = {
   neu: 'noch keine',
   laeuft: 'läuft',
@@ -660,6 +692,7 @@ export function AusserHaus() {
                 }
               />
             </Kennzahlen>
+            {z.fremde && z.fremde.liste.length > 0 && <FremdeStaende liste={z.fremde.liste} />}
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"

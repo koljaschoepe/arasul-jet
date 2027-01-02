@@ -145,11 +145,38 @@ stand_repos() { # wurzel
 # ein Aufruf dorthin hoechstens STAND_FRIST_S Sekunden dauern (Rueckgabe 124).
 STAND_FERN_ARGS=()
 STAND_FRIST_S=""
+# Wohin die Fehlermeldung des letzten Aufrufs geht (ausser-haus.sh liest daraus
+# den Grund, auch wo der Aufrufer sie wegwirft).
+STAND_FERN_FEHLER=""
 stand_ist_fern() { # repo
     case "$1" in sftp:*|s3:*) return 0 ;; *) return 1 ;; esac
 }
 
+# LESEN AM ZIEL GEHT AUCH AN EINER SPERRE VORBEI (J87). Bricht eine Uebertragung
+# beim Aufraeumen ab (Stromausfall), bleibt dort eine Sperre stehen, die bis zu
+# 30 Minuten als lebendig gilt. Der leere Server, der genau dann seine Staende
+# braucht, bekam nur einen Fehler. Raeumt dort wirklich gerade jemand auf,
+# scheitert hoechstens dieses Lesen, und zwar laut.
 stand_restic() { # repo schluesseldatei argumente...
+    if ! stand_ist_fern "$1" || [ -z "$STAND_FERN_FEHLER" ]; then
+        stand_restic_einmal "$@"
+        return
+    fi
+    local rc=0
+    stand_restic_einmal "$@" 2>"$STAND_FERN_FEHLER" || rc=$?
+    case "$rc:$3" in
+        0:*) : ;;
+        *:cat|*:snapshots|*:ls|*:restore)
+            if grep -q 'already locked' "$STAND_FERN_FEHLER"; then
+                rc=0
+                stand_restic_einmal "$@" --no-lock 2>"$STAND_FERN_FEHLER" || rc=$?
+            fi ;;
+    esac
+    cat "$STAND_FERN_FEHLER" >&2
+    return "$rc"
+}
+
+stand_restic_einmal() {
     local repo="$1" schluessel="$2"
     shift 2
     if stand_ist_fern "$repo"; then
@@ -623,6 +650,44 @@ stand_zurueckholen() { # repo schluesseldatei stand ziel [pfad...]
         args+=(--include "$p")
     done
     stand_restic "$repo" "$schluessel" restore "$stand" "${args[@]}"
+}
+
+# --- Bereitstellungsordner (J87) -----------------------------------------------
+# Ein Zurueckholen und der Wiederherstellungstest legen Firmendaten lesbar in
+# einen Ordner unter /backups, bevor sie etwas ersetzen, und nehmen ihn am Ende
+# weg. Nach `kill -9` oder Stromausfall tut das niemand. Deshalb raeumt der
+# naechste Lauf (Sicherung, Zurueckholen, Test; die Sicherung laeuft auch beim
+# Start des Containers), was liegen blieb.
+#
+# NIE EINEN, DER GEBRAUCHT WIRD: wer einen Ordner anlegt, haelt vorher und bis
+# zum Ende eine gemeinsame Sperre, auch seine Kindprozesse. Geraeumt wird nur,
+# wer sie ausschliesslich bekommt. Die Sperre vergeht mit den Prozessen, nach
+# einem Absturz ist sie also frei.
+STAND_BEREIT_SPERRE=.bereitstellung.sperre
+STAND_BEREIT_MUSTER='^\.(zurueck|drill)\.[A-Za-z0-9]{6}$'
+stand_bereit_fegen() { # wurzel
+    (
+        exec 6>"$1/$STAND_BEREIT_SPERRE" && flock -n 6 || exit 0
+        for ordner in "$1"/.zurueck.* "$1"/.drill.*; do
+            [ -d "$ordner" ] && [ ! -L "$ordner" ] && [[ "${ordner##*/}" =~ $STAND_BEREIT_MUSTER ]] || continue
+            if rm -rf "${ordner:?}"; then
+                stand_log "Rest eines abgebrochenen Laufs weggeraeumt: ${ordner##*/}"
+            else
+                stand_log "[WARNING] Der Rest eines abgebrochenen Laufs liess sich nicht wegraeumen: ${ordner##*/}"
+            fi
+        done
+    ) 2>/dev/null
+    return 0
+}
+
+# Setzt STAND_BEREIT. Die Sperre haelt Deskriptor 6, bis der Aufrufer endet.
+STAND_BEREIT=""
+stand_bereitstellen() { # wurzel zurueck|drill
+    stand_bereit_fegen "$1"
+    # Ohne Sperre (ein Dateisystem, das keine kann) geht es weiter: dann bekommt
+    # sie auch niemand zum Raeumen.
+    { exec 6>"$1/$STAND_BEREIT_SPERRE"; } 2>/dev/null && flock -s 6 2>/dev/null
+    STAND_BEREIT=$(mktemp -d "$1/.$2.XXXXXX")
 }
 
 # --- Befehl ------------------------------------------------------------------

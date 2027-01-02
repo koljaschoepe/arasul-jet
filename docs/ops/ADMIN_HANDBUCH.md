@@ -535,6 +535,15 @@ Gerät oder dem angesteckten Datenträger, steht es unter Verwaltung → Daten �
 lässt sich nicht rückgängig machen. Prüfen Sie vorher, ob Sie daraus noch etwas
 brauchen, auch wegen gesetzlicher Aufbewahrungsfristen.
 
+**Am Ziel außer Haus** zeigt das Gerät solche Stände ebenfalls, unter **Ziel außer
+Haus**, mit Ordner, Alter und Größe. Löschen kann es sie dort nicht: Entfernen Sie
+den genannten Ordner beim Anbieter, wenn Sie ihn nicht mehr brauchen.
+
+**Bricht ein Zurückholen ab**, etwa durch Stromausfall, liegen die bereitgestellten
+Daten noch lesbar auf dem Gerät. Der nächste Lauf räumt sie weg: die Sicherung beim
+Start des Geräts, sonst die der nächsten Nacht. Solange ein Zurückholen läuft,
+bleibt alles liegen.
+
 ---
 
 ## 5b. Auskunft und Export, Person löschen

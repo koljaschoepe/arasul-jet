@@ -111,6 +111,18 @@ export interface ZielZustand {
   veraltet?: boolean;
   aufraeumenOffen?: boolean;
   schluesselVerwahrt?: boolean;
+  /** Stände eines anderen Schlüssels am Ziel (J87); `null`, solange niemand nachsah. */
+  fremde?: { geprueft: string | null; liste: FremderStand[] } | null;
+}
+
+/** Ein Ordner am Ziel, den dieses Gerät weder öffnen noch löschen kann (J87). */
+interface FremderStand {
+  /** Ordner unter dem eingetragenen Pfad. */
+  ordner: string;
+  anzahl: number;
+  bytes: number;
+  aeltester: string | null;
+  neuester: string | null;
 }
 
 /** Was `backup.sh` über die Stände hinterlegt (M5). */

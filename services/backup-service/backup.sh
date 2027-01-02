@@ -85,6 +85,10 @@ source "$STAENDE_SKRIPT"
 # shellcheck source=kopien.sh
 source "${KOPIEN_SKRIPT:-$(dirname "$STAENDE_SKRIPT")/kopien.sh}"
 
+# Was ein abgebrochenes Zurueckholen lesbar liegen liess (J87). Hier oben, damit
+# es auch faellt, wenn die Sicherung selbst scheitert.
+stand_bereit_fegen /backups
+
 # Ein Stand ist IMMER verschluesselt (restic kennt keinen Klartext). Ohne
 # Schluessel gibt es deshalb keinen, und das ist ein Fehlschlag, kein stiller
 # Rueckfall auf Klartext.

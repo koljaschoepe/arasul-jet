@@ -34,6 +34,11 @@
 # gezeigt, vom Menschen bestaetigt und festgehalten. Meldet sich spaeter ein
 # anderer, geht nichts hin, auch kein Passwort.
 #
+# STAENDE EINES ANDEREN SCHLUESSELS am Ziel (`staende-<abdruck>` einer frueheren
+# Installation, J87) raeumt niemand auf: dieses Geraet kann sie nicht oeffnen.
+# Es liest nur, dass sie da sind, wie viele, wie alt und wie gross
+# (ziel_fremde.json), und die Verwaltung zeigt es. GELOESCHT WIRD DAVON NICHTS.
+#
 # LIEGT AM ZIEL SCHON ETWAS, das dieses Geraet nicht kennt (ein neuer Server mit
 # dem Code des alten), uebertraegt es NICHTS, bis ein Mensch zurueckgeholt oder
 # „hier weiter sichern“ gesagt hat: sonst laege der fast leere neue Server als
@@ -63,6 +68,7 @@ ZIEL_DATEI="$ZIEL_ORDNER/ziel.enc"
 # Lesbar fuer das Backend, ohne Zugang: was eingerichtet ist und wie es lief.
 ZIEL_BERICHT="$ZIEL_BACKUPS/ziel_bericht.json"
 ZIEL_STAENDE="$ZIEL_BACKUPS/ziel_staende.json"
+ZIEL_FREMDE="$ZIEL_BACKUPS/ziel_fremde.json"
 # Wem der Schluessel gezeigt und von wem er bestaetigt wurde: der Abdruck.
 ZIEL_BESTAETIGT="$ZIEL_ORDNER/schluessel_bestaetigt"
 # Der Schluessel DIESES Geraets; wiederherstellen.sh tauscht seinen gegen den
@@ -126,6 +132,7 @@ ZIEL_WURZEL=""
 ziel_schliesse() {
     [ -n "$ZIEL_SITZUNG" ] && rm -rf "$ZIEL_SITZUNG"
     ZIEL_SITZUNG=""
+    STAND_FERN_FEHLER=""
     unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION SSH_ASKPASS SSH_ASKPASS_REQUIRE ARASUL_ZIEL_SITZUNG
     return 0
 }
@@ -135,6 +142,7 @@ ziel_oeffne() { # setzt ZIEL_WURZEL und STAND_FERN_ARGS
     { [ -d "$ort" ] && [ -w "$ort" ]; } || ort="${TMPDIR:-/tmp}"
     ZIEL_SITZUNG=$(mktemp -d "$ort/ziel.XXXXXX") || return 1
     chmod 700 "$ZIEL_SITZUNG"
+    STAND_FERN_FEHLER="$ZIEL_SITZUNG/restic.log"
     pfad=$(ziel_feld pfad)
     while [ "${pfad%/}" != "$pfad" ]; do pfad="${pfad%/}"; done
     if [ "$(ziel_feld art)" = s3 ]; then
@@ -200,10 +208,18 @@ ziel_restic() { # [stand_restic-Argumente...]
     return "$rc"
 }
 
+# Nach einem Aufruf, der seine Meldung wegwirft (stand_liste): der Grund als Art.
+ziel_grund() { # setzt ZIEL_ART
+    ZIEL_SAGT="$(cat "$ZIEL_SITZUNG/ssh.log" "$STAND_FERN_FEHLER" 2>/dev/null)"
+    ZIEL_ART=$(ziel_fehlerart "$ZIEL_SAGT")
+    ziel_log "[WARNING] $(tail -n 4 <<<"$ZIEL_SAGT" | tr '\n' ' ')"
+}
+
 # Was schiefging, als ein Wort. Der Text von ssh und restic bleibt im Protokoll
 # des Containers.
 ziel_fehlerart() { # text rueckgabe
     if grep -qiE 'host key verification failed|host identification has changed|host key is known|no matching host key type' <<<"$1"; then echo hostschluessel
+    elif grep -qi 'already locked' <<<"$1"; then echo gesperrt
     elif grep -qiE 'permission denied \(|too many authentication|load key|InvalidAccessKeyId|SignatureDoesNotMatch|Access Key Id you provided|signature we calculated|Access ?Denied|invalid access key|\b403\b' <<<"$1"; then echo anmeldung
     elif grep -qiE 'no space left|quota|XMinioStorageFull|insufficient.?storage' <<<"$1"; then echo voll
     elif grep -qiE 'bucket does not exist|NoSuchBucket|permission denied|read-only file system' <<<"$1"; then echo ordner
@@ -313,7 +329,7 @@ ziel_probe() {
     ziel_bereit || { ziel_gescheitert "$ZIEL_ART"; return 1; }
     # Auflisten legt am Ziel eine Sperre an und nimmt sie weg: Schreiben geht.
     STAND_FRIST_S=300
-    liste=$(stand_liste "$ZIEL_REPO" "$ZIEL_GERAETESCHLUESSEL") || { STAND_FRIST_S=""; ziel_gescheitert fehler; return 1; }
+    liste=$(stand_liste "$ZIEL_REPO" "$ZIEL_GERAETESCHLUESSEL") || { STAND_FRIST_S=""; ziel_grund; ziel_gescheitert "$ZIEL_ART"; return 1; }
     STAND_FRIST_S=""
     ZIEL_ANZAHL=$(jq 'length' <<<"$liste")
     ZIEL_NEUESTER=$(jq -r '.[-1].zeit // ""' <<<"$liste")
@@ -333,17 +349,44 @@ ziel_prozesse() { # pid: er und alle darunter
     echo "$1"
     for kind in $(pgrep -P "$1"); do ziel_prozesse "$kind"; done
 }
+# ERST RESTIC, MIT INT, UND SEIN SSH NICHT (J87). restic haelt am Ziel eine Sperre
+# und nimmt sie bei INT noch weg, aber nur ueber eine Verbindung, die steht. Wer
+# beide zugleich beendete, liess die Sperre liegen, und danach scheiterte jedes
+# Lesen dort. Steht das Ziel still, geht es nach der Frist ohne Ruecksicht.
+ziel_beende() { # pid
+    local alle p
+    alle=$(ziel_prozesse "$1")
+    kill -TERM "$1" 2>/dev/null    # wirkt, sobald sein Kind endet
+    for p in $alle; do
+        if grep -qx "$p" <<<"$(pgrep -x restic)"; then kill -INT "$p" 2>/dev/null
+        elif grep -qx "$p" <<<"$(pgrep -x sleep)"; then kill -TERM "$p" 2>/dev/null; fi
+    done
+    for _ in $(seq 50); do
+        kill -0 "$1" 2>/dev/null || return 0
+        sleep 0.2
+    done
+    # Der Lauf selbst zuletzt: enden seine Kinder, nimmt er den entschluesselten
+    # Zugang noch weg.
+    for p in $alle $(ziel_prozesse "$1"); do [ "$p" = "$1" ] || kill -KILL "$p" 2>/dev/null; done
+    for _ in $(seq 25); do
+        kill -0 "$1" 2>/dev/null || return 0
+        sleep 0.2
+    done
+    kill -KILL "$1" 2>/dev/null
+}
 ziel_nimm_sperre() {
     local lauf
     mkdir -p "$ZIEL_ORDNER" && chmod 700 "$ZIEL_ORDNER" || return 1
     exec 8>"$ZIEL_ORDNER/.sperre"
     flock -n 8 && return 0
     lauf=$(cat "$ZIEL_ORDNER/.lauf" 2>/dev/null)
-    if [[ "$lauf" =~ ^[0-9]+$ ]]; then
-        # shellcheck disable=SC2046
-        kill -TERM $(ziel_prozesse "$lauf") 2>/dev/null
-    fi
-    flock -w 30 8
+    if [[ "$lauf" =~ ^[0-9]+$ ]]; then ziel_beende "$lauf"; fi
+    # Nicht `flock -w`: das kennt busybox nicht.
+    for _ in $(seq 150); do
+        flock -n 8 && return 0
+        sleep 0.2
+    done
+    return 1
 }
 
 ziel_setzen() {
@@ -359,6 +402,9 @@ ziel_setzen() {
     # Was in den Staenden steht, liest die naechste Uebertragung: je Stand eine
     # Abfrage, und hier wartet ein Mensch.
     ziel_schreibe_staende "$ZIEL_LISTE"
+    rm -f "$ZIEL_FREMDE"
+    # Sonst tut es die Uebertragung, die gleich folgt.
+    [ "$wartet" = true ] && ziel_merke_fremde
     ziel_schreibe "$ZIEL_BERICHT" "$(jq -cn --argjson ziel "$(ziel_anzeige)" --argjson w "$wartet" --arg jetzt "$(date -Iseconds)" \
         '{ziel: $ziel, eingerichtet: $jetzt, wartet: $w, status: (if $w then "wartet" else "neu" end)}')"
     ziel_ergebnis "$(jq -cn --argjson n "$ZIEL_ANZAHL" --arg z "$ZIEL_NEUESTER" --argjson w "$wartet" \
@@ -379,9 +425,87 @@ ziel_merke_staende() {
     ziel_schreibe_staende "$liste"
 }
 
+# --- Staende eines anderen Schluessels am Ziel (J87) -------------------------------
+# restic zeigt nur das Repo, dessen Schluessel es hat. Gelesen wird deshalb das
+# Verzeichnis: je Datei eine Zeile `<repo> TAB <pfad darin> TAB <bytes> TAB <zeit>`.
+ziel_sftp_befehle() { # befehle auf stdin. BatchMode=no zuerst: -b schaltete sonst das Passwort ab
+    LC_ALL=C timeout -k 10 "${1:-300}" sftp -q -F "$ZIEL_SITZUNG/ssh.conf" -o BatchMode=no -b - arasul-ziel 2>/dev/null
+}
+ziel_dateien_sftp() { # eigenes-repo
+    local wurzel="${ZIEL_WURZEL#sftp:arasul-ziel:}" namen name x
+    namen=$(printf 'cd "%s"\nls -1\n' "$wurzel" | ziel_sftp_befehle 60) || return 1
+    namen=$(grep -xE 'staende-[0-9a-f]{16}' <<<"$namen" | grep -vxF "$1")
+    [ -n "$namen" ] || return 0
+    # Ein Ordner nach dem anderen statt `*`: so kommt jeder in wenigen Antworten.
+    # `-` davor: ein fehlender Ordner haelt die Liste nicht auf.
+    {
+        printf 'cd "%s"\n' "$wurzel"
+        for name in $namen; do
+            printf -- '-ls -ln %s/\n' "$name" "$name/index" "$name/keys" "$name/snapshots"
+            for x in {0..9} {a..f}; do printf -- "-ls -ln $name/data/$x%s/\n" {0..9} {a..f}; done
+        done
+    } | ziel_sftp_befehle | awk -v jahr="$(date +%Y)" -v heute="$(date -d "@$(($(date +%s) + 86400))" +%Y%m%d)" '
+        # Ohne Jahr (Uhrzeit statt Jahr) ist es das letzte halbe Jahr.
+        /^-/ && NF == 9 {
+            m = (index("JanFebMarAprMayJunJulAugSepOctNovDec", $6) + 2) / 3
+            j = $8
+            if (j ~ /:/) { j = jahr; if (sprintf("%04d%02d%02d", j, m, $7) > heute) j-- }
+            n = index($9, "/")
+            printf "%s\t%s\t%s\t%04d-%02d-%02dT00:00:00Z\n", substr($9, 1, n - 1), substr($9, n + 1), $5, j, m, $7
+        }'
+}
+# Eine Seite der Liste eines Buckets. Der Zugang geht ueber stdin, nie in die
+# Befehlszeile; die Abfrage ist sortiert, wie die Signatur sie verlangt.
+ziel_s3_seite() { # praefix trenner fortsetzung
+    local abfrage
+    abfrage=$(jq -rn --arg p "$1" --arg t "$2" --arg w "$3" '
+        (if $w == "" then "" else "continuation-token=" + ($w | @uri) + "&" end)
+        + (if $t == "" then "" else "delimiter=" + ($t | @uri) + "&" end) + "list-type=2&prefix=" + ($p | @uri)')
+    jq -r --arg url "$(ziel_feld endpunkt)/$(ziel_feld bucket)?$abfrage" --arg ca "${RESTIC_CACERT:-}" '
+        "url = \($url | tojson)", "user = \(.zugangs_id + ":" + .geheimnis | tojson)",
+        "aws-sigv4 = \("aws:amz:" + (if (.region // "") == "" then "us-east-1" else .region end) + ":s3" | tojson)",
+        (if $ca == "" then empty else "cacert = \($ca | tojson)" end)' <<<"$ZIEL_JSON" \
+        | curl -q -sS --fail --globoff --max-time 60 --proto '=https' -K - 2>/dev/null
+}
+ziel_s3_liste() { # praefix [trenner]
+    local weiter='' seite n
+    for n in $(seq 500); do
+        seite=$(ziel_s3_seite "$1" "${2:-}" "$weiter") || return 1
+        # Je Eintrag eine Zeile.
+        tr -d '\r\n' <<<"$seite" | sed -e 's/<Contents>/\n&/g' -e 's/<CommonPrefixes>/\n&/g'
+        echo
+        grep -q '<IsTruncated>true' <<<"$seite" || return 0
+        weiter=$(tr -d '\r\n' <<<"$seite" | sed -n 's/.*<NextContinuationToken>\([^<]*\)<.*/\1/p')
+        [ -n "$weiter" ] || return 1
+    done
+    return 1
+}
+ziel_dateien_s3() { # eigenes-repo
+    local wurzel="${ZIEL_WURZEL#s3:"$(ziel_feld endpunkt)/$(ziel_feld bucket)"/}" namen name liste
+    liste=$(ziel_s3_liste "$wurzel/" /) || return 1
+    namen=$(sed -nE 's#^<CommonPrefixes>.*<Prefix>.*/(staende-[0-9a-f]{16})/</Prefix>.*#\1#p' <<<"$liste" | grep -vxF "$1" | sort -u)
+    for name in $namen; do
+        liste=$(ziel_s3_liste "$wurzel/$name/") || return 1
+        awk -v name="$name" -v vorn="$wurzel/$name/" '
+            function feld(t,  r) { r = substr($0, index($0, "<" t ">") + length(t) + 2); return substr(r, 1, index(r, "<") - 1) }
+            /^<Contents>/ { printf "%s\t%s\t%s\t%sZ\n", name, substr(feld("Key"), length(vorn) + 1), feld("Size"), substr(feld("LastModified"), 1, 19) }' <<<"$liste"
+    done
+}
+ziel_merke_fremde() {
+    local eigenes="${ZIEL_REPO##*/}" dateien liste
+    if [ "$(ziel_feld art)" = s3 ]; then dateien=$(ziel_dateien_s3 "$eigenes"); else dateien=$(ziel_dateien_sftp "$eigenes"); fi \
+        && liste=$(jq -Rsc '
+            split("\n") | map(select(length > 0) | split("\t") | {name: .[0], stand: (.[1] | startswith("snapshots/")), bytes: (.[2] | tonumber), zeit: .[3]})
+            | group_by(.name) | map(([.[] | select(.stand) | .zeit] | sort) as $z
+                | {name: .[0].name, anzahl: ($z | length), bytes: (map(.bytes) | add), aeltester: $z[0], neuester: $z[-1]})' <<<"$dateien") \
+        && ziel_schreibe "$ZIEL_FREMDE" "$(jq -c --arg jetzt "$(date -Iseconds)" '{zeitpunkt: $jetzt, staende: .}' <<<"$liste")" \
+        || ziel_log "[WARNING] ob am Ziel Staende eines anderen Schluessels liegen, liess sich nicht lesen"
+    return 0
+}
+
 ziel_entfernen() {
     [ -f "$ZIEL_DATEI" ] && { ziel_nimm_sperre || ziel_log "[WARNING] die laufende Uebertragung endet nicht"; }
-    rm -f "$ZIEL_DATEI" "$ZIEL_BERICHT" "$ZIEL_STAENDE"
+    rm -f "$ZIEL_DATEI" "$ZIEL_BERICHT" "$ZIEL_STAENDE" "$ZIEL_FREMDE"
     ziel_log "Ziel vergessen; was dort liegt, bleibt"
 }
 
@@ -401,6 +525,8 @@ ziel_einmal() {
     [ -n "$id" ] || { ZIEL_ART=kein_stand; return 1; }
     ZIEL_STAND=$(jq -r --arg id "$id" '.[] | select(.id == $id) | .time' <<<"$liste")
     ziel_bereit || return 1
+    # Vor dem Uebertragen: ist das Ziel voll, will man gerade das wissen.
+    ziel_merke_fremde
     # Sperren eines abgebrochenen Laufs; lebende laesst restic stehen.
     STAND_FRIST_S=600
     stand_restic "$ZIEL_REPO" "$ZIEL_GERAETESCHLUESSEL" unlock >/dev/null 2>&1 || true
@@ -456,7 +582,7 @@ ziel_uebertragen() {
         esac
     done
     # Waehrenddessen entfernt: dann gibt es nichts zu berichten.
-    [ -f "$ZIEL_DATEI" ] || { rm -f "$ZIEL_BERICHT" "$ZIEL_STAENDE"; return 0; }
+    [ -f "$ZIEL_DATEI" ] || { rm -f "$ZIEL_BERICHT" "$ZIEL_STAENDE" "$ZIEL_FREMDE"; return 0; }
     if [ "$gelungen" != true ]; then
         ziel_melde '.status = "fehler" | .fehler = {art: $art, zeitpunkt: $jetzt, seit: (.fehler.seit // $jetzt)} | del(.laeuft_seit)' --arg art "$ZIEL_ART"
         ziel_log "[ERROR] nicht uebertragen (${ZIEL_ART}); der Stand auf diesem Geraet steht"
@@ -514,7 +640,7 @@ ziel_staende() {
     fi
     STAND_FRIST_S=3600
     liste=$(stand_liste_mit_inhalt "$ZIEL_REPO" "$datei" "$(jq -c '.staende // []' "$ZIEL_STAENDE" 2>/dev/null || echo '[]')") \
-        || { ziel_gescheitert fehler; return 1; }
+        || { ziel_grund; ziel_gescheitert "$ZIEL_ART"; return 1; }
     ziel_ergebnis "$(jq -c '{ok: true, staende: map(del(.pfade))}' <<<"$liste")"
 }
 

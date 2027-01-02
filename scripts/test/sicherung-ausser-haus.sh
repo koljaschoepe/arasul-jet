@@ -16,7 +16,11 @@
 #      der Bericht nennt sie.
 #   6. Ein leerer Server holt mit Ziel, Zugang und Code zurueck.
 #   7. Ein neuer Server mit altem Schluessel wartet, statt zu uebertragen.
-#   8. Zugang und Schluessel stehen in keiner Ausgabe und keinem Bericht.
+#   8. Staende eines frueheren Schluessels am Ziel stehen in der Liste, mit Zahl,
+#      Alter und Groesse, und bleiben liegen (J87).
+#   9. Eine liegen gebliebene Sperre am Ziel haelt den leeren Server nicht auf,
+#      und ein Zielwechsel waehrend einer Uebertragung hinterlaesst keine (J87).
+#  10. Zugang und Schluessel stehen in keiner Ausgabe und keinem Bericht.
 #
 # Braucht restic, jq, rsync, sshd, openssl, GNU find/stat. S3 nur, wenn
 # VERSITYGW auf das Programm zeigt (in der CI immer).
@@ -70,6 +74,10 @@ PERL
   printf '#!/bin/sh\nexec "$@"\n' >"$TMP/bin/setsid"
   chmod +x "$TMP/bin/flock" "$TMP/bin/setsid"
 fi
+# Das flock im Image (busybox) kennt kein `-w`; hier auch keines.
+mv "$TMP/bin/flock" "$TMP/bin/flock.echt" 2>/dev/null || ln -s "$(command -v flock)" "$TMP/bin/flock.echt"
+printf '#!/bin/bash\n[ "$1" != -w ] || { echo "flock: unrecognized option: w" >&2; exit 1; }\nexec "%s" "$@"\n' "$TMP/bin/flock.echt" >"$TMP/bin/flock"
+chmod +x "$TMP/bin/flock"
 PATH="$TMP/bin:$PATH"
 
 SSHD_PID=""
@@ -196,6 +204,26 @@ ziel_sftp() { # pfad fingerabdruck [schluessel]
     '{art: "sftp", host: "127.0.0.1", port: $port, benutzer: $u, pfad: $p, ssh_schluessel: $k, fingerabdruck: $f}'
 }
 
+# --- Ein frueherer Schluessel am Ziel (J87) -------------------------------------------
+fremde() { jq -c '.staende' "$BACKUP_DIR/ziel_fremde.json"; }
+# Ein Repo mit anderem Schluessel, zwei Staende, 200 und 40 Tage alt.
+# RESTIC_* fuer das Ziel setzt der Aufrufer.
+neuer_schluessel "$TMP/schluessel-alt"
+ALTNAME="staende-$(stand_abdruck "$TMP/schluessel-alt")"
+altes_repo() { # adresse ordner
+  local r=(env RESTIC_PASSWORD_FILE="$TMP/schluessel-alt" RESTIC_CACHE_DIR="$TMP/cache" restic -r "$1/$ALTNAME") n=200 datei
+  mkdir -p "$TMP/altquelle"
+  head -c 300000 /dev/urandom >"$TMP/altquelle/a"
+  "${r[@]}" init -q && "${r[@]}" backup -q "$TMP/altquelle" && echo b >"$TMP/altquelle/b" && "${r[@]}" backup -q "$TMP/altquelle"
+  for datei in "$2/$ALTNAME"/snapshots/*; do touch -d "$n days ago" "$datei"; n=40; done
+}
+altes_soll() { # ordner
+  jq -nc --arg n "$ALTNAME" --argjson b "$(find "$1/$ALTNAME" -type f -printf '%s\n' | awk '{s += $1} END {print s}')" \
+    --arg a "$(date -d '200 days ago' +%F)" --arg z "$(date -d '40 days ago' +%F)" '[{name: $n, anzahl: 2, bytes: $b, aeltester: $a, neuester: $z}]'
+}
+altes_ist() { fremde | jq -c 'map(.aeltester |= .[0:10] | .neuester |= .[0:10])'; }
+altes_abbild() { (cd "$1/$ALTNAME" && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum); }
+
 echo "Ausser Haus, $TEIL (restic $(restic version | awk '{print $2}'))"
 
 # --- 1. Ohne Ziel -------------------------------------------------------------------
@@ -242,11 +270,16 @@ STAND_EXTRA_TAGS=()
 haus uebertragen >/dev/null
 pruefe "ein Stand vor einem Zurueckholen bleibt am Geraet" "$(gleich "$(jq '.staende | length' "$BACKUP_DIR/ziel_staende.json")" 1)"
 
+pruefe "GEGENPROBE: nur eigene Staende am Ziel, die Liste der fremden ist leer" "$(gleich "$(fremde)" '[]')" "$(fremde)"
+
 # --- 4. Aufbewahrung und Fremdes --------------------------------------------------------
 echo "fremde Datei" >"$Z/heim/ablage/arasul-sicherung/fremd.txt"
 mkdir -p "$TMP/fremdquelle" && echo x >"$TMP/fremdquelle/x"
 RESTIC_PASSWORD_FILE="$S" RESTIC_CACHE_DIR="$TMP/cache" restic -r "$ZREPO" backup -q --host anderer --tag arasul --time "2020-01-01 00:00:00" "$TMP/fremdquelle"
 RESTIC_PASSWORD_FILE="$S" RESTIC_CACHE_DIR="$TMP/cache" restic -r "$ZREPO" backup -q --host arasul --tag eigenes --time "2020-01-02 00:00:00" "$TMP/fremdquelle"
+altes_repo "$Z/heim/ablage/arasul-sicherung" "$Z/heim/ablage/arasul-sicherung"
+ALTES_VORHER="$(altes_abbild "$Z/heim/ablage/arasul-sicherung")"
+mkdir -p "$Z/heim/ablage/arasul-sicherung/staende-eigener-ordner" && echo x >"$Z/heim/ablage/arasul-sicherung/staende-eigener-ordner/x"
 # Zehn aeltere Naechte liegen schon da; die elfte uebertraegt und raeumt auf.
 for tag in 02 03 04 05 06 07 08 09 10 11; do
   RESTIC_PASSWORD_FILE="$S" RESTIC_CACHE_DIR="$TMP/cache" restic -r "$ZREPO" backup -q --host arasul --tag arasul \
@@ -255,6 +288,8 @@ done
 echo "Angebot vom 12" >"$FIRMENORDNER_BACKUP_DIR/posix/projects/probe/angebot.txt"
 sichere "2026-09-12 03:00:00"
 haus uebertragen >/dev/null
+pruefe "Staende eines frueheren Schluessels: Zahl, Alter, Groesse, und nur sie" \
+  "$(gleich "$(altes_ist)" "$(altes_soll "$Z/heim/ablage/arasul-sicherung")")" "$(altes_ist)"
 am_ziel=$(RESTIC_PASSWORD_FILE="$S" RESTIC_CACHE_DIR="$TMP/cache" restic -r "$ZREPO" snapshots --json)
 # 7 Tage (06. bis 12.09.), dazu die Woche davor (01. bis 06.09.: der 6. ist ihr letzter Tag).
 eigene=$(jq -r '[.[] | select(.hostname == "arasul" and (.tags | index("arasul"))) | .time[0:10]] | sort | join(" ")' <<<"$am_ziel")
@@ -367,6 +402,24 @@ done
 cp "$TMP/ziel.alt" "$BACKUP_DIR/ausser-haus/ziel.enc"
 printf '%s\n' "$alt_bericht" >"$BACKUP_DIR/ziel_bericht.json"
 haus uebertragen >/dev/null
+pruefe "das alte Ziel nimmt danach wieder an" "$(gleich "$(bericht '.status + " " + (.hinweis | tostring)')" "ok null")" "$(bericht .)"
+
+# Dasselbe, und das Ziel antwortet dabei: dann bleibt dort keine Sperre liegen.
+head -c 60000000 /dev/urandom >"$APPS_BACKUP_DIR/demo/gross.bin"
+sichere "2026-09-15 06:00:00"
+haus anstossen >/dev/null
+for _ in $(seq 300); do
+  [ -n "$(ls "$ZREPO/locks")" ] && [ "$(pgrep -P "$SSHD_PID" | wc -l)" -gt 0 ] && break
+  sleep 0.05
+done
+gesehen=$(ja [ -n "$(ls "$ZREPO/locks")" ])
+aus=$(ARASUL_ZIEL="$(ziel_sftp "$Z/heim/anderswo" "$FP")" haus setzen)
+pruefe "Zielwechsel waehrend der Uebertragung: gelingt, am alten Ziel bleibt keine Sperre" \
+  "$(gleich "$gesehen $(jq -r .ok <<<"$(ergebnis "$aus")") $(ls "$ZREPO/locks" | wc -l | tr -d ' ')" "ja true 0")" "$gesehen $(ergebnis "$aus") $(ls "$ZREPO/locks")"
+cp "$TMP/ziel.alt" "$BACKUP_DIR/ausser-haus/ziel.enc"
+printf '%s\n' "$alt_bericht" >"$BACKUP_DIR/ziel_bericht.json"
+haus uebertragen >/dev/null
+rm -f "$APPS_BACKUP_DIR/demo/gross.bin"
 
 # Ein volles Ziel (tmpfs ueber sudo, also in der CI).
 if [ "$(uname)" = Linux ] && sudo -n true 2>/dev/null; then
@@ -400,15 +453,32 @@ pruefe "leerer Server ohne Ziel: kein Ziel" "$(gleich "$(jq -r .art <<<"$(ergebn
 ARASUL_ZIEL="$(ziel_sftp "$Z/heim/ablage" "$FP")" haus setzen >/dev/null
 aus=$(ARASUL_WIEDERHERSTELLUNGSCODE=AAAA-BBBB-CCCC haus staende)
 pruefe "falscher Code: er passt nicht" "$(gleich "$(jq -r .art <<<"$(ergebnis "$aus")")" code_passt_nicht)" "$(ergebnis "$aus")"
+# Jemand haelt dort eine ausschliessliche Sperre, und sie gilt als lebendig:
+# so sieht es nach einem Abbruch beim Aufraeumen aus.
+for _ in $(seq 20); do
+  RESTIC_PASSWORD_FILE="$S" RESTIC_CACHE_DIR="$TMP/cache" restic -r "$ZREPO" prune >/dev/null 2>&1 &
+  HALTER=$!
+  while kill -0 "$HALTER" 2>/dev/null && [ -z "$(ls "$ZREPO/locks")" ]; do sleep 0.01; done
+  kill -STOP "$HALTER" 2>/dev/null
+  grep -q 'already locked' <<<"$(RESTIC_PASSWORD_FILE="$S" RESTIC_CACHE_DIR="$TMP/cache" restic -r "$ZREPO" snapshots 2>&1)" && break
+  kill -CONT "$HALTER" 2>/dev/null
+  wait "$HALTER" 2>/dev/null
+done
+pruefe "am Ziel liegt eine Sperre, an der restic scheitert (sonst pruefte das hier nichts)" \
+  "$(grep -q 'already locked' <<<"$(RESTIC_PASSWORD_FILE="$S" RESTIC_CACHE_DIR="$TMP/cache" restic -r "$ZREPO" snapshots 2>&1)" && echo ja || echo nein)"
 aus=$(ARASUL_WIEDERHERSTELLUNGSCODE="$CODE" haus staende)
 n=$(jq '.staende | length' <<<"$(ergebnis "$aus")")
-pruefe "mit dem Code: die Staende von frueher" "$(ja [ "${n:-0}" -ge 7 ])" "$n"
+pruefe "mit dem Code: die Staende von frueher, trotz der Sperre" "$(ja [ "${n:-0}" -ge 7 ])" "$n $(tr '\n' ' ' <<<"$aus" | head -c 600)"
 echo "etwas anderes" >"$FIRMENORDNER_BACKUP_DIR/posix/projects/probe/angebot.txt"
 stand=$(jq -r '.staende[] | select(.zeit[0:10] == "2026-09-12") | .id' <<<"$(ergebnis "$aus")")
 ARASUL_WIEDERHERSTELLUNGSCODE="$CODE" bash "$DIENST/wiederherstellen.sh" --quelle ziel --stand "$stand" \
   --firmenordner-bereich probe >>"$ALLES" 2>&1
 pruefe "zurueck vom Ziel, mit dem genannten Stand" \
   "$(gleich "$(cat "$FIRMENORDNER_BACKUP_DIR/posix/projects/probe/angebot.txt")" "Angebot vom 12")"
+kill -CONT "$HALTER" 2>/dev/null
+wait "$HALTER" 2>/dev/null
+pruefe "eine Sperre am Ziel hat einen eigenen Grund" \
+  "$(gleich "$(source "$DIENST/ausser-haus.sh"; ziel_fehlerart 'unable to create lock in backend: repository is already locked exclusively by PID 7')" gesperrt)"
 pruefe "das alte jwt_secret fuer das Umschluesseln" \
   "$(gleich "$(ARASUL_WIEDERHERSTELLUNGSCODE="$CODE" bash "$DIENST/wiederherstellen.sh" --quelle ziel --stand "$stand" --jwt-geheimnis 2>/dev/null | sed -n 's/^ERGEBNIS jwt=//p' | base64 -d)" jwt-geheimnis-des-alten-servers)"
 bash "$DIENST/wiederherstellen.sh" --quelle ziel --probe >>"$ALLES" 2>&1
@@ -421,6 +491,7 @@ REPO="$(stand_repo "$BACKUP_DIR" "$S")"
 sichere "2026-12-01 01:00:00"
 aus=$(ARASUL_ZIEL="$(ziel_sftp "$Z/heim/ablage" "$FP")" haus setzen)
 pruefe "alter Schluessel, unbekannte Staende: er wartet" "$(gleich "$(jq -c '[.ok, .wartet]' <<<"$(ergebnis "$aus")")" '[true,true]')" "$(ergebnis "$aus")"
+pruefe "und nennt schon jetzt die Staende des frueheren Schluessels" "$(gleich "$(fremde | jq -r '.[].name' | grep -cx "$ALTNAME")" 1)" "$(fremde)"
 haus uebertragen >/dev/null
 pruefe "und uebertraegt nichts" "$(gleich "$(bericht '.status + " " + (.letzte | tostring)')" "wartet null")"
 haus fortsetzen >/dev/null
@@ -434,6 +505,9 @@ pruefe "bestaetigt: er wird nicht noch einmal gezeigt" "$(gleich "$(jq -r .art <
 pruefe "der Bericht weiss es" "$(gleich "$(bericht .schluessel_bestaetigt)" true)"
 haus entfernen >/dev/null
 pruefe "entfernen: am Geraet weg, am Ziel da" "$(if [ ! -e "$BACKUP_DIR/ausser-haus/ziel.enc" ] && [ -f "$ZREPO/config" ]; then echo ja; else echo nein; fi)"
+pruefe "... auch die Liste der fremden Staende" "$(ja [ ! -e "$BACKUP_DIR/ziel_fremde.json" ])"
+pruefe "GEGENPROBE: die Staende des frueheren Schluessels liegen Byte fuer Byte noch da" \
+  "$(gleich "$(altes_abbild "$Z/heim/ablage/arasul-sicherung")" "$ALTES_VORHER")"
 
 fi
 
@@ -466,6 +540,14 @@ if [ "$TEIL" = s3 ] && [ -n "${VERSITYGW:-}" ]; then
   pruefe "S3: setzen" "$(gleich "$(jq -c .ok <<<"$(ergebnis "$aus")")" true)" "$(tr '\n' ' ' <<<"$aus")"
   haus uebertragen >/dev/null
   pruefe "S3: uebertragen" "$(gleich "$(bericht .status)" ok)" "$(bericht .)"
+  pruefe "S3: GEGENPROBE: nur eigene Staende, die Liste der fremden ist leer" "$(gleich "$(fremde)" '[]')" "$(fremde)"
+  S3ORT="$Z/s3/sicherung/firma/arasul-sicherung"
+  AWS_ACCESS_KEY_ID=probe-zugang AWS_SECRET_ACCESS_KEY="$S3GEHEIM" AWS_DEFAULT_REGION=us-east-1 \
+    altes_repo "s3:https://localhost:$S3PORT/sicherung/firma/arasul-sicherung" "$S3ORT"
+  ALTES_VORHER="$(altes_abbild "$S3ORT")"
+  haus uebertragen >/dev/null
+  pruefe "S3: Staende eines frueheren Schluessels: Zahl, Alter, Groesse" "$(gleich "$(altes_ist)" "$(altes_soll "$S3ORT")")" "$(altes_ist) soll $(altes_soll "$S3ORT")"
+  pruefe "S3: GEGENPROBE: sie liegen Byte fuer Byte noch da" "$(gleich "$(altes_abbild "$S3ORT")" "$ALTES_VORHER")"
   neuer_schluessel "$TMP/schluessel-neu"
   CODE=$(tr '[:upper:]' '[:lower:]' <"$S")
   geraet "$TMP/leer" "$TMP/schluessel-neu"

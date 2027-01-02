@@ -241,12 +241,16 @@ fi
 #    /backups (`postgres/arasul_db_latest.sql.gz`, `apps/apps_latest.tar.gz`
 #    oder `apps/baum/` ...), und alles Weitere liest daraus. Nur gelesen, nie
 #    auf den Datentraeger geschrieben.
+#
+# ALLES ZWISCHENDURCH LIEGT IN EINEM ORDNER (J87): der bereitgestellte Stand,
+# ausgepackte Archive, die Datei mit dem Code. TMPDIR zeigt dorthin. Endet der
+# Lauf, ohne aufzuraeumen, nimmt der naechste den ganzen Ordner weg
+# (stand_bereit_fegen).
 QUELLE_DIR="$BACKUP_DIR"
 STAGE=""
 TEMP_SCHLUESSEL=""
 aufraeumen() {
-    [ -n "$STAGE" ] && rm -rf "$STAGE"
-    [ -n "$TEMP_SCHLUESSEL" ] && rm -f "$TEMP_SCHLUESSEL"
+    [ -n "$STAND_BEREIT" ] && rm -rf "$STAND_BEREIT"
     [ "$QUELLE" = ziel ] && ziel_schliesse
     return 0
 }
@@ -256,6 +260,13 @@ case "$QUELLE" in
     lokal|extern|ziel) : ;;
     *) echo "Unbekannte Quelle: $QUELLE (lokal, extern oder ziel)" >&2; exit 2 ;;
 esac
+
+if ! stand_bereitstellen "$BACKUP_DIR" zurueck >>"$PROTOKOLL"; then
+    protokoll "FEHLER: unter ${BACKUP_DIR} laesst sich nichts bereitstellen (Platte voll?)"
+    [ -z "$APP_DATENBANK$APP_PAKET$BEREICH" ] && schreibe_bericht fehler "kein_platz_zum_bereitstellen"
+    exit 1
+fi
+export TMPDIR="$STAND_BEREIT"
 
 ist_datentraeger() {
     local dev_ziel dev_hier
@@ -396,7 +407,7 @@ stelle_datentraeger_bereit() {
 # deren Abzug, fuer ein Paket nur dessen Ordner, fuer `--probe` und
 # `--nur-datenbank` nur die Datenbank. Der Bereitstellungsordner liegt unter
 # /backups (dieselbe Platte, nicht die Schicht des Containers) und geht am
-# Ende weg.
+# Ende weg, nach einem Abbruch beim naechsten Lauf.
 stelle_stand_bereit() { # repo stand
     local repo="$1" gesucht="${2:-latest}" liste eintrag id zeit kurz pfade=() f db kind quelle
     liste=$(stand_liste "$repo" "$BACKUP_ENCRYPT_KEY_FILE") || {
@@ -428,7 +439,7 @@ stelle_stand_bereit() { # repo stand
         pfade=("$STAND_DB_QUELLE" "$APPS_ZIEL" "$FLOWS_ZIEL" "$FIRMENORDNER_ZIEL")
     fi
 
-    STAGE="$(mktemp -d "${BACKUP_DIR}/.zurueck.XXXXXX")"
+    STAGE="$(mktemp -d)"
     if ! stand_zurueckholen "$repo" "$BACKUP_ENCRYPT_KEY_FILE" "$id" "${STAGE}/roh" "${pfade[@]}" >>"$PROTOKOLL" 2>&1; then
         protokoll "FEHLER: der Stand ${kurz} liess sich nicht zurueckholen"
         return 1

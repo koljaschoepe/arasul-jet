@@ -466,13 +466,16 @@ log "Zu bauende Services: ${SERVICES[*]:-<keine>}  | Infra-Change: $INFRA_CHANGE
 
 # --- 3. DB-Backup vor Backend-/Migrations-Aenderungen ------------------------
 if [ "$MIGRATION_CHANGE" -eq 1 ] || [[ " ${SERVICES[*]} " == *" dashboard-backend "* ]]; then
-  mkdir -p "$BACKUP_DIR"
-  DUMP="$BACKUP_DIR/pre-deploy_$(git rev-parse --short "$NEW_SHA")_$(date +%Y%m%d_%H%M%S).sql"
+  # Verschluesselt und mit Frist (J87): der Abzug ist die ganze Datenbank.
+  # shellcheck source=../lib/deploy-abzug.sh
+  source "$DEPLOY_DIR/scripts/lib/deploy-abzug.sh"
+  DUMP="$BACKUP_DIR/pre-deploy_$(git rev-parse --short "$NEW_SHA")_$(date +%Y%m%d_%H%M%S).sql.gz.enc"
   log "DB-Dump → $DUMP"
-  if docker exec -t postgres-db pg_dump -U arasul arasul_db > "$DUMP" 2>/dev/null; then
-    ok "DB-Backup erstellt ($(du -h "$DUMP" | cut -f1))"
+  if deploy_abzug "$DUMP" "$DEPLOY_DIR/config/secrets/backup_encryption_key"; then
+    ok "DB-Backup erstellt ($(du -h "$DUMP" | cut -f1)), verschluesselt"
+    deploy_abzuege_ablaufen "$BACKUP_DIR"
   else
-    err "DB-Backup fehlgeschlagen — Abbruch vor Migration."; rm -f "$DUMP"; exit 1
+    err "DB-Backup fehlgeschlagen — Abbruch vor Migration."; exit 1
   fi
 fi
 

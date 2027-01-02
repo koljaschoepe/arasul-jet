@@ -2502,14 +2502,30 @@ Passphrase). Für S3: `art: "s3"`, `endpunkt` (`https://…`), `bucket`, `region
   },
   "veraltet": false,
   "aufraeumenOffen": false,
-  "schluesselVerwahrt": true
+  "schluesselVerwahrt": true,
+  "fremde": {
+    "geprueft": "2027-01-02T02:03:00+00:00",
+    "liste": [
+      {
+        "ordner": "arasul-sicherung/staende-00112233445566aa",
+        "anzahl": 12,
+        "bytes": 734003200,
+        "aeltester": "2026-06-01T00:00:00Z",
+        "neuester": "2026-09-26T00:00:00Z"
+      }
+    ]
+  }
 }
 ```
+
+`fremde` (seit J87) nennt Stände eines anderen Schlüssels am Ziel. Das Gerät liest
+sie bei jeder Übertragung und löscht sie nie; `null`, solange es nicht nachsah.
+Alter und Größe stammen aus dem Verzeichnis am Ziel, bei SFTP auf den Tag genau.
 
 `status`: `neu`, `laeuft`, `ok`, `fehler`, `wartet`; ohne Ziel nur
 `{ "eingerichtet": false }`. `fehler.art` und `art` der Prüfung: `angaben`,
 `hostschluessel`, `hostschluessel_bestaetigen`, `anmeldung`, `nicht_erreichbar`,
-`ordner`, `voll`, `abgelehnt`, `zeitlimit`, `repo_unlesbar`, `code_passt_nicht`,
+`ordner`, `voll`, `abgelehnt`, `gesperrt`, `zeitlimit`, `repo_unlesbar`, `code_passt_nicht`,
 `schluessel_fehlt`, `zugang_unlesbar`, `kein_stand`, `abgebrochen`, `fehler`.
 
 **Fehler:** `400` bei Angaben, die nicht passen. `403 PASSWORT_FALSCH`. `409` mit
