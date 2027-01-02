@@ -32,7 +32,12 @@ jest.mock('../../src/services/betrieb/betriebsberichte', () => ({
 const db = require('../../src/database');
 const { docker } = require('../../src/services/core/docker');
 const berichte = require('../../src/services/betrieb/betriebsberichte');
-const { erzeuge, ENTHAELT, ENTHAELT_NICHT } = require('../../src/services/hilfe/hilfeExport');
+const {
+  erzeuge,
+  ENTHAELT,
+  ENTHAELT_NICHT,
+  EREIGNISSE,
+} = require('../../src/services/hilfe/hilfeExport');
 const { zeile, zahl, zeit, fassung, ausListe } = require('../../src/services/hilfe/wert');
 const { vorlagenAus, meldungen } = require('../../src/services/hilfe/protokollzeichen');
 
@@ -186,4 +191,20 @@ test('REMOTE_MAINTENANCE.md sagt genau, was drinsteht und was nicht', () => {
       .map(z => z.replace(/^- /, '').replace(/\s+/g, ' '));
   expect(liste('Darin steht:')).toEqual(ENTHAELT);
   expect(liste('Nicht darin:')).toEqual(ENTHAELT_NICHT);
+});
+
+test('die Liste kennt jedes Ereignis, das die Selbstheilung schreibt', () => {
+  const ordner = path.join(__dirname, '../../../../services/self-healing-agent');
+  const arten = fs
+    .readdirSync(ordner)
+    .filter(d => d.endsWith('.py') && !d.startsWith('test_'))
+    .flatMap(d => {
+      const text = fs.readFileSync(path.join(ordner, d), 'utf8');
+      return [
+        ...text.matchAll(/log_event\(\s*'([a-z_]+)'/g),
+        ...text.matchAll(/INSERT INTO self_healing_events[^"]*""", \(\s*'([a-z_]+)'/g),
+      ].map(t => t[1]);
+    });
+  expect(arten).toEqual(expect.arrayContaining(['service_restart', 'post_reboot_validation']));
+  expect(arten.filter(a => !EREIGNISSE.includes(a))).toEqual([]);
 });

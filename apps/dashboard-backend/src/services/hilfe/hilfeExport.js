@@ -61,10 +61,10 @@ const ENTHAELT_NICHT = [
 ];
 
 const EREIGNISSE = [
-  'cpu_overload', 'critical_event', 'db_bloat', 'db_connections', 'db_xid_wraparound',
+  'cpu_overload', 'critical_event', 'database_init', 'database_migration', 'db_bloat', 'db_connections', 'db_xid_wraparound',
   'disk_critical', 'domain_cert', 'engine_started', 'engine_stopped', 'gpu_error_detected',
   'gpu_overload', 'gpu_recovery_failed', 'gpu_recovery_success', 'manual_restart', 'memory_trend',
-  'metrics_recovery', 'ram_overload', 'reboot_safety_check_failed', 'service_escalation',
+  'metrics_recovery', 'post_reboot_validation', 'ram_overload', 'reboot_safety_check_failed', 'schema_upgrade', 'service_escalation',
   'service_recovery_failed', 'service_recovery_verified', 'service_replacement_detected',
   'service_restart', 'service_restart_rate_limited', 'service_stop_start',
   'storage_wear_critical', 'storage_wear_warning', 'system_reboot', 'system_reboot_abgebrochen',
