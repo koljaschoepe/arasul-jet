@@ -759,6 +759,13 @@ jobs:
       - name: Meldungen der Installation stimmen
         run: bash scripts/test/installer-meldungen.sh
 
+      # 02.01.2027 (J89): ein Passwort ohne Ziffer beendete die Einrichtung ohne
+      # Rueckfragen wortlos. Grund, Schritt und viele Ziehungen des erzeugten
+      # Startpassworts, je mit Gegenprobe am Stand davor. Am echten Artefakt
+      # dasselbe im Job "Installation".
+      - name: Bricht die Installation ab, steht der Grund da
+        run: bash scripts/test/installer-abbruch.sh
+
       # Der Schwesterfall, 27.08.2026: `docker logs … | grep -q …` unter
       # `pipefail`. grep steigt beim ersten Treffer aus, docker logs schreibt
       # in ein geschlossenes Rohr und endet mit 141, und die Bedingung wird
@@ -926,6 +933,21 @@ jobs:
       # erst dem Partner auf.
       - name: Das Artefakt traegt das Marken-Paket (H6)
         run: python3 scripts/deploy/marken-paket.py --pruefen "${{ steps.auspacken.outputs.wurzel }}"
+
+      # J89: vorher endete dieser Lauf ohne ein Wort. VOR dem guten Lauf, denn
+      # danach gibt es eine .env.
+      - name: Ein Startpasswort ohne Ziffer nennt den Grund
+        working-directory: ${{ steps.auspacken.outputs.wurzel }}
+        run: |
+          set -u
+          rc=0
+          aus="$(./install.sh --nur-vorbereiten --mit-lokaler-ki --passwort 'NurBuchstabenImWort' 2>&1)" || rc=$?
+          echo "$aus"
+          [ "$rc" -ne 0 ] || { echo "Erwartet: Abbruch." >&2; exit 1; }
+          grep -q 'Ziffer' <<<"$aus" || { echo "Der Grund fehlt." >&2; exit 1; }
+          grep -q 'Abgebrochen im Schritt' <<<"$aus" || { echo "Der Schritt fehlt." >&2; exit 1; }
+          [ "$(grep -c 'NurBuchstabenImWort' <<<"$aus")" -eq 0 ] || { echo "Das Passwort steht in der Ausgabe." >&2; exit 1; }
+          [ ! -e .env ]
 
       # Der Lauf selbst. Das Passwort ist fest und offen: es lebt in einem
       # Wegwerf-Runner und wird von keinem Dienst angenommen.

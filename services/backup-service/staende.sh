@@ -584,7 +584,8 @@ stand_hat_kopf() { # datei
         1f8b*) gzip -t "$1" 2>/dev/null && return 0 ;;
         504b0304*|255044462d*) return 0 ;;   # zip, %PDF-
     esac
-    [ "$(dd if="$1" bs=1 skip=257 count=5 2>/dev/null)" = ustar ]
+    # Als Hex: eine Nullstelle in `$( )` schreibt sonst eine Warnung ins Protokoll.
+    [ "$(dd if="$1" bs=1 skip=257 count=5 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 7573746172 ]
 }
 
 # Setzt STAND_KLARTEXT (Zahl) und STAND_KLARTEXT_DATEIEN (eine Zeile je Datei).
@@ -617,7 +618,7 @@ stand_klartext() { # ordner
                 fi
                 ;;
             *)
-                [ "$(head -c 8 "$datei" 2>/dev/null)" = "Salted__" ] && continue
+                [ "$(head -c 8 "$datei" 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 53616c7465645f5f ] && continue
                 ;;
         esac
         n=$((n + 1))

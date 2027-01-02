@@ -472,7 +472,11 @@ kunden_uebersprungen=()
 # Einmal lesen, nicht je Tabelle: der Abzug ist verschluesselt und einige
 # zehn Megabyte gross.
 im_abzug=$(sicherung_lesen "$BACKUP_FILE" | zcat 2>/dev/null \
-    | grep -oE '^CREATE TABLE [a-z0-9_]+\.[a-z0-9_]+ ' | awk '{print $3}' | sort -u)
+    | grep -oE '^CREATE TABLE [a-z0-9_]+\.[a-z0-9_]+ ' | awk '{print $3}' | sort -u) || {
+    log "FAIL: im Abzug steht keine Tabelle, er ist leer oder nicht lesbar: $BACKUP_FILE"
+    write_report "error" "abzug_ohne_tabellen: ${BACKUP_FILE}" 0 $(( $(date +%s) - DRILL_START ))
+    exit 1
+}
 for tbl in "${KUNDENTABELLEN[@]}"; do
     if ! grep -qx "$tbl" <<<"$im_abzug"; then
         log "----: $tbl steht nicht im Abzug, nicht geprueft"

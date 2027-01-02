@@ -521,7 +521,7 @@ function FremdeStaende({ liste }: { liste: NonNullable<ZielZustand['fremde']>['l
   return (
     <Alert data-testid="ziel-fremde">
       <Archive className="size-4" />
-      <AlertTitle>Am Ziel liegen auch Stände mit einem anderen Schlüssel</AlertTitle>
+      <AlertTitle>Stände mit anderem Schlüssel</AlertTitle>
       <AlertDescription>
         <p>
           Von einer früheren Installation oder einem anderen Gerät. Sie entfallen nie von selbst,

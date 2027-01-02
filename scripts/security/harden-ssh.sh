@@ -78,7 +78,7 @@ echo "[1/3] Checking SSH key..."
 # `arasul` -- auf einem Geraet, dessen Konto anders heisst, hatte die Haertung
 # sonst genau den ausgesperrt, der sie gerade laufen liess.
 ARASUL_USER="${ARASUL_SSH_USER:-${SUDO_USER:-arasul}}"
-ARASUL_HOME="$(getent passwd "$ARASUL_USER" 2>/dev/null | cut -d: -f6)"
+ARASUL_HOME="$(getent passwd "$ARASUL_USER" 2>/dev/null | cut -d: -f6 || true)"
 ARASUL_HOME="${ARASUL_HOME:-/home/${ARASUL_USER}}"
 if [ ! -f "$ARASUL_HOME/.ssh/authorized_keys" ] || [ ! -s "$ARASUL_HOME/.ssh/authorized_keys" ]; then
     echo ""

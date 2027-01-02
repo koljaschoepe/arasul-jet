@@ -51,6 +51,25 @@ docker compose logs --tail=50
 
 ---
 
+### Die Installation bricht ab
+
+Der Grund steht in der Ausgabe. Die letzte Zeile nennt den Schritt und, wenn der
+Abbruch unerwartet kam, die Stelle im Skript:
+
+```
+Abgebrochen im Schritt "Zertifikate ausstellen" (arasul, Zeile 980, Rueckgabe 1).
+Protokoll: /home/arasul/arasul-0.25.0/logs/bootstrap_2027-01-02_15-04-05.log
+```
+
+Den Grund beheben und denselben Befehl noch einmal starten, die Installation geht
+dort weiter. Hilft das nicht, schicken Sie uns diese Zeilen und das Protokoll.
+
+Passt ein Startpasswort aus `--passwort` nicht, steht da, was fehlt: mindestens
+8 Zeichen, ein Großbuchstabe, ein Kleinbuchstabe und eine Ziffer. Ohne
+`--passwort` erzeugt die Installation selbst eines.
+
+---
+
 ## 2. Web-Oberflaeche nicht erreichbar
 
 ### Symptom

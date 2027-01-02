@@ -35,6 +35,11 @@ fi
 source "${PROJECT_ROOT}/scripts/lib/lokale-ki.sh"
 # shellcheck source=lib/zugang.sh
 source "${PROJECT_ROOT}/scripts/lib/zugang.sh"
+# shellcheck source=lib/startpasswort.sh
+source "${PROJECT_ROOT}/scripts/lib/startpasswort.sh"
+# shellcheck source=lib/abbruch.sh
+source "${PROJECT_ROOT}/scripts/lib/abbruch.sh"
+abbruch_melden_an
 
 SETUP_ENV_WRITTEN=false
 cleanup_on_abort() {
@@ -79,6 +84,7 @@ print_step() {
     local step="$1"
     local total="$2"
     local title="$3"
+    schritt "${step}/${total} ${title}"
     echo ""
     echo -e "${BLUE}  Schritt ${step}/${total}: ${title}${NC}"
     echo -e "${DIM}  $(printf '─%.0s' {1..40})${NC}"
@@ -104,65 +110,35 @@ log_warn() {
     echo -e "  ${YELLOW}[WARN]${NC} $1" >&2
 }
 
-# Passwort-Validierung (Laenge + Komplexitaet)
-validate_password() {
-    local pw="$1"
-    local min_length="${2:-8}"
-
-    # Laenge
-    if [ ${#pw} -lt "$min_length" ]; then
-        echo "Mindestens ${min_length} Zeichen erforderlich (aktuell: ${#pw})"
-        return 1
-    fi
-
-    # Grossbuchstabe
-    if ! grep -q '[A-Z]' <<<"$pw"; then
-        echo "Mindestens ein Grossbuchstabe (A-Z) erforderlich"
-        return 1
-    fi
-
-    # Kleinbuchstabe
-    if ! grep -q '[a-z]' <<<"$pw"; then
-        echo "Mindestens ein Kleinbuchstabe (a-z) erforderlich"
-        return 1
-    fi
-
-    # Zahl
-    if ! grep -q '[0-9]' <<<"$pw"; then
-        echo "Mindestens eine Ziffer (0-9) erforderlich"
-        return 1
-    fi
-
-    return 0
-}
-
+# Die Eingaben stehen in `wert=$(prompt_...)`: auf stdout kommt nur die Antwort,
+# Frage und Hinweis gehen nach stderr. Bis 0.24.0 landeten sie mit im Wert, und
+# zu sehen war nichts (J89).
 # Passwort-Eingabe mit Validierung
 prompt_password() {
     local prompt="$1"
-    local min_length="${2:-4}"
+    local min_length="${2:-8}"
+    local password confirm grund
 
     while true; do
-        echo -n -e "  ${BLUE}${prompt}:${NC} "
-        read -s password
-        echo ""
+        echo -n -e "  ${BLUE}${prompt}:${NC} " >&2
+        IFS= read -rs password || { echo "" >&2; print_err "Keine Eingabe moeglich. Ohne Tastatur: ADMIN_PASSWORD setzen und --non-interactive" >&2; return 1; }
+        echo "" >&2
 
-        local validation_error
-        validation_error=$(validate_password "$password" "$min_length")
-        if [ $? -ne 0 ]; then
-            print_err "$validation_error"
+        if ! grund="$(passwort_pruefen "$password" "$min_length")"; then
+            print_err "$grund" >&2
             continue
         fi
 
-        echo -n -e "  ${BLUE}Passwort bestaetigen:${NC} "
-        read -s confirm
-        echo ""
+        echo -n -e "  ${BLUE}Passwort bestaetigen:${NC} " >&2
+        IFS= read -rs confirm || confirm=''
+        echo "" >&2
 
         if [ "$password" != "$confirm" ]; then
-            print_err "Passwoerter stimmen nicht ueberein"
+            print_err "Passwoerter stimmen nicht ueberein" >&2
             continue
         fi
 
-        echo "$password"
+        printf '%s\n' "$password"
         return 0
     done
 }
@@ -173,8 +149,8 @@ prompt_with_default() {
     local default="$2"
     local value=""
 
-    echo -n -e "  ${BLUE}${prompt}${NC} [${default}]: "
-    read value
+    echo -n -e "  ${BLUE}${prompt}${NC} [${default}]: " >&2
+    read -r value || value=''
     echo "${value:-$default}"
 }
 
@@ -187,14 +163,15 @@ prompt_select() {
     for i in "${!options[@]}"; do
         local label="${options[$i]}"
         if [ "$i" -eq 0 ]; then
-            echo -e "  [${GREEN}$((i+1))${NC}] ${label} ${DIM}(Empfohlen)${NC}"
+            echo -e "  [${GREEN}$((i+1))${NC}] ${label} ${DIM}(Empfohlen)${NC}" >&2
         else
-            echo -e "  [${GREEN}$((i+1))${NC}] ${label}"
+            echo -e "  [${GREEN}$((i+1))${NC}] ${label}" >&2
         fi
     done
-    echo ""
-    echo -n -e "  ${BLUE}${prompt}${NC} [1]: "
-    read choice
+    echo "" >&2
+    echo -n -e "  ${BLUE}${prompt}${NC} [1]: " >&2
+    local choice
+    read -r choice || choice=''
     choice="${choice:-1}"
 
     if [ "$choice" -ge 1 ] 2>/dev/null && [ "$choice" -le "${#options[@]}" ] 2>/dev/null; then
@@ -214,7 +191,8 @@ prompt_confirm() {
     else
         echo -n -e "  ${BLUE}${prompt}${NC} [j/N]: "
     fi
-    read answer
+    local answer
+    read -r answer || answer=''
     answer="${answer:-$default}"
 
     case "$answer" in
@@ -264,7 +242,7 @@ generate_bcrypt_hash() {
         # `htpasswd` schreibt die Kennung 2y. Das Verfahren ist dasselbe wie 2b,
         # aber die bcrypt-Bibliothek des Backends weist 2y ab: nach einer frischen
         # Installation waere jede Anmeldung falsch (J66).
-        result=$(htpasswd -nbB -C 12 "" "$password" 2>/dev/null | cut -d: -f2 | sed 's/^[$]2y[$]/$2b$/')
+        result=$(htpasswd -nbB -C 12 "" "$password" 2>/dev/null | cut -d: -f2 | sed 's/^[$]2y[$]/$2b$/') || result=''
         if [ -n "$result" ]; then
             echo "$result"
             return
@@ -276,7 +254,7 @@ generate_bcrypt_hash() {
     log_debug "Trying bcrypt hash with python3 bcrypt..."
     if command -v python3 &>/dev/null && python3 -c "import bcrypt" 2>/dev/null; then
         local result
-        result=$(printf '%s' "$password" | python3 -c "import sys,bcrypt; pw=sys.stdin.buffer.read(); print(bcrypt.hashpw(pw, bcrypt.gensalt(12)).decode())" 2>/dev/null)
+        result=$(printf '%s' "$password" | python3 -c "import sys,bcrypt; pw=sys.stdin.buffer.read(); print(bcrypt.hashpw(pw, bcrypt.gensalt(12)).decode())" 2>/dev/null) || result=''
         if [ -n "$result" ]; then
             echo "$result"
             return
@@ -288,7 +266,7 @@ generate_bcrypt_hash() {
     log_debug "Trying bcrypt hash with node bcryptjs..."
     if command -v node &>/dev/null; then
         local result
-        result=$(node -e "try{const b=require('bcryptjs');process.stdout.write(b.hashSync(process.argv[1],12))}catch(e){process.exit(1)}" "$password" 2>/dev/null)
+        result=$(node -e "try{const b=require('bcryptjs');process.stdout.write(b.hashSync(process.argv[1],12))}catch(e){process.exit(1)}" "$password" 2>/dev/null) || result=''
         if [ -n "$result" ]; then
             echo "$result"
             return
@@ -405,8 +383,7 @@ main() {
             exit 1
         fi
         local pw_error
-        pw_error=$(validate_password "$ADMIN_PASSWORD" 8)
-        if [ $? -ne 0 ]; then
+        if ! pw_error="$(passwort_pruefen "$ADMIN_PASSWORD" 8)"; then
             print_err "ADMIN_PASSWORD ungueltig: ${pw_error}"
             exit 1
         fi
@@ -505,7 +482,7 @@ main() {
             echo -e "  ${DIM}(Reusable + kann spaeter eingegeben werden)${NC}"
             echo ""
             echo -n -e "  ${BLUE}Auth-Key${NC} [Enter = spaeter]: "
-            read ts_key
+            read -r ts_key || ts_key=''
             if [ -n "$ts_key" ]; then
                 TAILSCALE_AUTH_KEY_VALUE="$ts_key"
                 print_ok "Tailscale: aktiviert (Auth-Key gesetzt)"
@@ -558,7 +535,7 @@ main() {
         if [ "$model_idx" -eq "${#MODEL_LIST[@]}" ]; then
             # Eigenes Modell
             echo -n -e "  ${BLUE}Modellname:${NC} "
-            read LLM_MODEL
+            read -r LLM_MODEL || LLM_MODEL=''
             if [ -z "$LLM_MODEL" ]; then
                 LLM_MODEL="$DEFAULT_LLM_MODEL"
                 print_warn "Kein Modell eingegeben, verwende Standard: ${LLM_MODEL}"
@@ -608,6 +585,7 @@ main() {
     # .env schreiben (atomic: .env.tmp -> mv)
     # =========================================================================
 
+    schritt ".env schreiben"
     local env_file="${PROJECT_ROOT}/.env"
     local env_file_tmp="${env_file}.tmp"
     # Stale tmp von frueherem Abbruch entfernen
@@ -767,6 +745,7 @@ ENVEOF
     SETUP_ENV_WRITTEN=true
 
     # Docker-Secrets-Dateien erstellen (Vorbereitung fuer docker-compose.secrets.yml)
+    schritt "Geheimnisse ablegen"
     local secrets_dir="${PROJECT_ROOT}/config/secrets"
     mkdir -p "$secrets_dir"
     chmod 700 "$secrets_dir"
@@ -827,11 +806,16 @@ ENVEOF
     print_ok ".env geschrieben (Berechtigungen: 600)"
     print_ok "Docker-Secrets-Dateien erstellt in config/secrets/"
 
-    # Install logrotate config
+    # Install logrotate config. Ohne sudo geht die Einrichtung weiter: die .env
+    # steht schon, und fehlen wuerde nur das Kuerzen der Protokolle.
+    schritt "Logrotate einrichten"
     if [ -f "${PROJECT_ROOT}/config/logrotate.d/arasul" ]; then
-        sudo cp "${PROJECT_ROOT}/config/logrotate.d/arasul" /etc/logrotate.d/arasul
-        sudo chmod 644 /etc/logrotate.d/arasul
-        print_ok "Logrotate-Konfiguration installiert"
+        if sudo cp "${PROJECT_ROOT}/config/logrotate.d/arasul" /etc/logrotate.d/arasul \
+            && sudo chmod 644 /etc/logrotate.d/arasul; then
+            print_ok "Logrotate-Konfiguration installiert"
+        else
+            print_warn "Logrotate nicht eingerichtet, Protokolle werden nicht gekuerzt. Nachholen: sudo bash scripts/util/setup-logrotate.sh"
+        fi
     fi
 
     if [ -n "$DEVICE_PROFILE" ] && [ "$DEVICE_PROFILE" != "generic" ]; then

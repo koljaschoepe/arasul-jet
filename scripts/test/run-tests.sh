@@ -522,6 +522,16 @@ run_installation_wiederholbar_check() {
   fi
 }
 
+run_installer_abbruch_check() {
+  echo ""
+  echo "-> Pruefe, ob eine abgebrochene Installation ihren Grund nennt (J89)..."
+  if bash "${PROJECT_ROOT}/scripts/test/installer-abbruch.sh"; then
+    :
+  else
+    EXIT_CODE=1
+  fi
+}
+
 run_wurzelpfad_check() {
   echo ""
   echo "-> Pruefe, ob jedes Skript sein Wurzelverzeichnis richtig ausrechnet..."
@@ -739,6 +749,7 @@ run_systemd_einheiten_check
 run_sicherung_wege_check
 run_installation_haertet_und_holt_check
 run_installation_wiederholbar_check
+run_installer_abbruch_check
 run_dienste_check
 run_endpunkte_check
 run_anleitungen_check

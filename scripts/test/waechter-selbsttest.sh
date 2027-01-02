@@ -180,6 +180,20 @@ WER=$(docker ps | grep foo | head -1)
 BEISPIEL
 pruefe "Stiller Tod: ohne pipefail ist gruen" 0 python3 "$WURZEL/scripts/test/stiller-tod.py" --wurzel "$TMP/st"
 
+# `$?` nach einem Befehl, der das Skript unter `set -e` schon beendet hat (J89).
+# Auch ohne `pipefail`.
+stiller_tod() { # <Beschriftung> <erwartet> <skript>
+  printf '#!/bin/bash\n%s\n' "$3" > "$ST/streng.sh"
+  pruefe "Stiller Tod: $1" "$2" python3 "$WURZEL/scripts/test/stiller-tod.py" --wurzel "$TMP/st"
+}
+stiller_tod 'Meldung hinter $? ist rot' 1 $'set -e\ngrund=$(pruefe "$pw")\nif [ $? -ne 0 ]; then echo "$grund"; fi'
+stiller_tod 'rc=$? in der naechsten Zeile ist rot' 1 $'set -e\nbefehl\nrc=$?'
+stiller_tod 'mit || rc=$? ist gruen' 0 $'set -e\nrc=0\nbefehl || rc=$?'
+stiller_tod 'als Bedingung ist gruen' 0 $'set -e\nif befehl; then :\nelse\n  rc=$?\nfi'
+stiller_tod 'hinter set +e ist gruen' 0 $'set -e\nset +e\nbefehl\nrc=$?\nset -e'
+stiller_tod 'ohne set -e ist gruen' 0 $'set -u\nbefehl\nrc=$?'
+stiller_tod 'eine Zuweisung ueber zwei Zeilen zaehlt' 1 $'set -euo pipefail\nX=$(ip link \\\n  | grep eth)'
+
 # `find` meldet "nichts gefunden" mit Rueckgabewert 0, `ls` und `grep` nicht.
 # Der erste Wurf der Pruefung hatte `find` im Muster und meldete drei Stellen,
 # an denen nichts kaputt war.

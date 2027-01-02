@@ -96,6 +96,12 @@ source "${WURZEL}/scripts/lib/lokale-ki.sh"
 source "${WURZEL}/scripts/lib/zugang.sh"
 # shellcheck source=scripts/lib/vorabpruefung.sh
 source "${WURZEL}/scripts/lib/vorabpruefung.sh"
+# shellcheck source=scripts/lib/startpasswort.sh
+source "${WURZEL}/scripts/lib/startpasswort.sh"
+# Bricht es ab, steht da, in welchem Schritt (J89).
+# shellcheck source=scripts/lib/abbruch.sh
+source "${WURZEL}/scripts/lib/abbruch.sh"
+abbruch_melden_an
 
 ROT='\033[0;31m'; GRUEN='\033[0;32m'; GELB='\033[1;33m'; BLAU='\033[0;34m'; FETT='\033[1m'; AUS='\033[0m'
 sagen()   { echo -e "${BLAU}[INSTALL]${AUS} $*"; }
@@ -114,7 +120,14 @@ PRIVATE_ADRESSE="${ARASUL_PRIVATE_ADRESSE:-}"
 BENUTZER_ANLEGEN=false
 SCHALTER=("$@")
 
+schritt "Optionen lesen"
 while [ $# -gt 0 ]; do
+  # Ohne diese Zeile endete `--zugang` ohne Wert wortlos: `shift 2` gibt dann 1
+  # zurueck, und `set -e` beendet das Skript.
+  case "$1" in
+    --passwort|--name|--uebernehmen|--zugang|--private-adresse|--wiederherstellungscode)
+      [ $# -ge 2 ] || { fehler "$1 braucht einen Wert, zum Beispiel: ./install.sh $1 WERT"; exit 2; } ;;
+  esac
   case "$1" in
     --passwort) PASSWORT="$2"; shift 2 ;;
     --name)     NETZNAME="$2"; shift 2 ;;
@@ -148,6 +161,7 @@ echo ""
 # faengt die Installation gar nicht erst an. Ein Geraet ohne Fassung nimmt
 # spaeter keine Aktualisierung an (`validateManifest`), und das faellt erst
 # Monate spaeter auf.
+schritt "Fassung feststellen"
 FASSUNG="$(fassung_aus_bau "$WURZEL")"
 HASH="$(bau_hash "$WURZEL")"
 if [ -z "$FASSUNG" ]; then
@@ -163,6 +177,7 @@ gut "Fassung ${FASSUNG} (Stand ${HASH:-unbekannt})"
 # -----------------------------------------------------------------------------
 # Eine Aktualisierung geht hier nicht durch: das Geraet laeuft, seine Ports
 # belegt es selbst, und an Rechnern in Betrieb gibt es nichts neu zu fordern.
+schritt "Rechner pruefen"
 erstinstallation() {
   [ ! -f "${WURZEL}/.env" ] && [ -z "$UEBERNEHMEN" ] && [ -z "$(installation_finden)" ] && ! zustand_vorhanden
 }
@@ -181,6 +196,7 @@ fi
 
 # Als root: den Benutzer mit UID 1000 einrichten und dort weitermachen.
 als_benutzer_weiter() {
+  schritt "Benutzer mit UID 1000 einrichten"
   local neuer wer heim ordner
   neuer="$(bash "${WURZEL}/scripts/setup/benutzer-anlegen.sh" "$WURZEL")" || {
     fehler "Der Benutzer ist nicht eingerichtet, siehe oben."; exit 1; }
@@ -235,6 +251,12 @@ if [ "$ERSTINSTALLATION" = true ] && [ "$NUR_VORBEREITEN" != true ]; then
   if [ -n "$PRIVATE_ADRESSE" ]; then
     adress_satz="$(zugang_adresse_pruefen "$PRIVATE_ADRESSE")"
     if [ -n "$adress_satz" ]; then fehler "--private-adresse: ${adress_satz}"; wahl_fehlt=1; fi
+  fi
+
+  # Ein Startpasswort, das nicht passt, faellt sonst erst im Setup auf, nachdem
+  # schon etwas geaendert ist. Gesagt wird, was fehlt, nie das Passwort.
+  if [ -n "$PASSWORT" ] && ! passwort_satz="$(passwort_pruefen "$PASSWORT")"; then
+    fehler "Das Startpasswort passt nicht: ${passwort_satz}"; wahl_fehlt=1
   fi
 
   # Als root: den Benutzer mit UID 1000 legt der Installer an, wenn man ihn laesst.
@@ -327,6 +349,7 @@ fi
 #
 # Wo das Geraet steht, sagt Docker (`scripts/lib/installation.sh`). Geraten
 # wird hier nichts mehr.
+schritt "Vorhandene Installation suchen und uebernehmen"
 GERAET_HIER=false
 if [ -f "${WURZEL}/.env" ]; then GERAET_HIER=true; fi
 
@@ -429,6 +452,7 @@ fi
 # -----------------------------------------------------------------------------
 # `GERAET_HIER` und nicht die Datei selbst: nach einer Uebernahme LIEGT die
 # `.env` hier, und sie ist die alte. Sie bleibt es auch.
+schritt "Konfiguration (.env)"
 if [ "$GERAET_HIER" = true ]; then
   AKTUALISIERUNG=true
   sagen ".env ist schon da, sie bleibt unveraendert (bis auf Fassung, Netzname und lokale KI)"
@@ -447,16 +471,7 @@ else
   LOKALE_KI="$(lokale_ki_entscheiden "$LOKALE_KI")" || exit 1
   ZUGANG="${ZUGANG:-$(zugang_entscheiden "$ZUGANG_WUNSCH")}" || exit 1
   if [ -z "$PASSWORT" ]; then
-    # 19 Zeichen aus dem Zufallsgenerator des Systems, mit garantiert einem
-    # Grossbuchstaben, einem Kleinbuchstaben und einer Ziffer -- sonst weist
-    # `validate_password` es zurueck, und der Installer bliebe an seiner
-    # eigenen Regel haengen.
-    #
-    # `cut` und nicht `head -c`: `head` steigt nach 15 Zeichen aus, `tr`
-    # schreibt in ein geschlossenes Rohr und endet mit 141, und unter
-    # `pipefail` waere diese Zuweisung das stille Ende des Installers
-    # (scripts/test/rohrbruch.py kennt den Fall). `cut` liest zu Ende.
-    PASSWORT="Ara$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | cut -c1-15)9"
+    PASSWORT="$(startpasswort_erzeugen 19)" || exit 1
   fi
   # VOR der .env: bricht es ab hier ab, weiss der naechste Lauf, dass dies noch
   # eine Erstinstallation ist.
@@ -468,7 +483,7 @@ else
   ARASUL_ZUGANG="$ZUGANG" \
   ARASUL_PRIVATE_ADRESSE="$PRIVATE_ADRESSE" \
   ARASUL_SETUP_TEIL=ja \
-    bash "${WURZEL}/scripts/interactive_setup.sh" --non-interactive
+    bash "${WURZEL}/scripts/interactive_setup.sh" --non-interactive || { ABBRUCH_GENANNT=ja; exit 1; }
 fi
 
 env_setzen "${WURZEL}/.env" SYSTEM_VERSION "$FASSUNG"
@@ -536,6 +551,7 @@ installation_merken "$WURZEL"
 # Vor dem Bootstrap, weil das Zertifikat auf diesen Namen ausgestellt wird.
 # Braucht root; ohne sudo ohne Rueckfrage bleibt es beim Namen, den das System
 # schon hat, und das Geraet ist ueber seine IP erreichbar.
+schritt "Netzname setzen"
 if [ "$NUR_VORBEREITEN" = true ]; then
   sagen "Netzname wird nicht gesetzt (--nur-vorbereiten)."
 elif [ "${ARASUL_TROCKENLAUF:-}" = "ohne-gpu" ]; then
@@ -598,6 +614,7 @@ fi
 # demselben Skript, das Bootstrap und Deploy rufen. Hier NUR die Plattform:
 # Deadman-Switch und Watchdog kommen erst nach dem Rauchtest dazu, sonst
 # startete der Schalter einen Agenten neu, den der Bootstrap gerade baut.
+schritt "Start nach einem Neustart einrichten"
 if [ "${ARASUL_TROCKENLAUF:-}" = "ohne-gpu" ]; then
   achtung "UEBERSPRUNGEN (Trockenlauf): arasul-platform.service -- der Laeufer ist kein Geraet."
 elif command -v systemctl >/dev/null 2>&1; then
@@ -635,6 +652,7 @@ else
   sagen "  Der alte Port bleibt offen, bis Sie sich einmal ueber den neuen angemeldet haben."
 fi
 
+schritt "Bootstrap starten"
 if [ "$FORTSETZUNG" = true ]; then
   sagen "Bootstrap laeuft. Was schon gebaut ist, wird nicht noch einmal gebaut."
   echo ""

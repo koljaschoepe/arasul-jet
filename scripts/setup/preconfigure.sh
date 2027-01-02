@@ -46,6 +46,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=../lib/lokale-ki.sh
 source "${SCRIPT_DIR}/../lib/lokale-ki.sh"
+# shellcheck source=../lib/startpasswort.sh
+source "${SCRIPT_DIR}/../lib/startpasswort.sh"
+# shellcheck source=../lib/abbruch.sh
+source "${SCRIPT_DIR}/../lib/abbruch.sh"
+abbruch_melden_an
 
 # CLI flags
 SKIP_PULL=false
@@ -82,7 +87,7 @@ for arg in "$@"; do
 done
 
 # Logging helpers
-log_step()    { echo -e "\n${BLUE}${BOLD}[$1/$TOTAL_STEPS]${NC} ${BOLD}$2${NC}"; }
+log_step()    { schritt "$1/$TOTAL_STEPS $2"; echo -e "\n${BLUE}${BOLD}[$1/$TOTAL_STEPS]${NC} ${BOLD}$2${NC}"; }
 log_info()    { echo -e "  ${GREEN}✓${NC} $1"; }
 log_warn()    { echo -e "  ${YELLOW}⚠${NC} $1"; }
 log_error()   { echo -e "  ${RED}✗${NC} $1"; }
@@ -101,15 +106,8 @@ generate_secret() {
   # Generate a cryptographically secure random string
   local length=${1:-32}
   local roh
-  roh=$(openssl rand -base64 "$length" | tr -dc 'a-zA-Z0-9')
-  printf '%s' "${roh:0:$length}"
-}
-
-generate_password() {
-  # Generate a human-readable password (for admin)
-  local length=${1:-16}
-  local roh
-  roh=$(openssl rand -base64 "$length" | tr -dc 'a-zA-Z0-9!@#$%')
+  # Doppelt so viel, wie gebraucht wird: das Filtern nimmt Zeichen weg.
+  roh=$(openssl rand -base64 "$((length * 2))" | tr -dc 'a-zA-Z0-9')
   printf '%s' "${roh:0:$length}"
 }
 
@@ -168,7 +166,7 @@ if [ "$FULL_MODE" = true ]; then
 
   # Core packages
   log_info "Installiere System-Pakete..."
-  sudo apt-get update -qq >/dev/null 2>&1
+  sudo apt-get update -qq >/dev/null 2>&1 || log_warn "Paketlisten nicht aktualisiert (apt-get update)"
   sudo apt-get install -y -qq \
     docker.io docker-compose-plugin \
     avahi-daemon avahi-utils libnss-mdns \
@@ -229,13 +227,17 @@ else
   NEEDS_UPDATE=true
 
   # Generate credentials
-  ADMIN_PASSWORD=$(generate_password 16)
+  ADMIN_PASSWORD=$(startpasswort_erzeugen 16)
   JWT_SECRET=$(generate_secret 64)
   POSTGRES_PASSWORD=$(generate_secret 24)
 
   # Create .env from template or scratch
   if [ -f "$ENV_TEMPLATE" ]; then
     cp "$ENV_TEMPLATE" "$ENV_FILE"
+    # Was unten als Startpasswort gezeigt wird, muss auch in der .env stehen.
+    _ki_env_schreiben "$ENV_FILE" ADMIN_PASSWORD "$ADMIN_PASSWORD"
+    _ki_env_schreiben "$ENV_FILE" JWT_SECRET "$JWT_SECRET"
+    _ki_env_schreiben "$ENV_FILE" POSTGRES_PASSWORD "$POSTGRES_PASSWORD"
     log_info "Template .env.example als Basis verwendet"
   else
     cat > "$ENV_FILE" << EOF
@@ -359,7 +361,7 @@ if [ -f "$SSH_KEY" ]; then
   log_info "SSH-Schlüssel existiert bereits"
 else
   mkdir -p "$(dirname "$SSH_KEY")"
-  ssh-keygen -t ed25519 -f "$SSH_KEY" -N "" -C "arasul-platform@$(hostname)" >/dev/null 2>&1
+  ssh-keygen -t ed25519 -f "$SSH_KEY" -N "" -C "arasul-platform@$(hostname)" >/dev/null
   chmod 600 "$SSH_KEY"
   chmod 644 "${SSH_KEY}.pub"
   log_info "Ed25519 SSH-Schlüssel generiert"
@@ -374,6 +376,7 @@ log_step 5 "TLS-Zertifikat generieren"
 # gets a matching cert (no CN mismatch). Defaults to "arasul".
 MDNS_HOST="${MDNS_NAME:-arasul}"
 MDNS_HOST="${MDNS_HOST%.local}" # strip a trailing .local if the user added one
+MDNS_FQDN="${MDNS_HOST}.local"
 
 # Hier stand bis zum 27.08.2026 ein DRITTER Weg, ein Zertifikat zu erzeugen:
 # ein `openssl req -x509` von Hand, zehn Jahre lang gueltig, nur mit
@@ -417,7 +420,7 @@ if [ -f "$MIDDLEWARES_FILE" ] && grep -q "PLACEHOLDER" "$MIDDLEWARES_FILE" 2>/de
 
   # Auto-generate password if none is set
   if [ -z "${ADMIN_PASSWORD:-}" ]; then
-    ADMIN_PASSWORD=$(generate_password 20)
+    ADMIN_PASSWORD=$(startpasswort_erzeugen 20)
     log_info "Traefik Admin-Passwort automatisch generiert"
     # Save to .env for reference
     if [ -f "$ENV_FILE" ]; then
@@ -597,7 +600,7 @@ else
   if [ ${#TOOLS_TO_INSTALL[@]} -gt 0 ]; then
     if sudo -n true 2>/dev/null; then
       log_info "Installiere: ${TOOLS_TO_INSTALL[*]}"
-      sudo apt-get update -qq >/dev/null 2>&1
+      sudo apt-get update -qq >/dev/null 2>&1 || log_warn "Paketlisten nicht aktualisiert (apt-get update)"
       sudo apt-get install -y -qq "${TOOLS_TO_INSTALL[@]}" >/dev/null 2>&1 && \
         log_info "Tools installiert" || \
         log_warn "Einige Tools konnten nicht installiert werden"
@@ -675,7 +678,7 @@ else
   else
     mkdir -p "$HOME/.ssh"
     chmod 700 "$HOME/.ssh"
-    ssh-keygen -t ed25519 -f "$SSH_KEY_FILE" -N "" -C "arasul@$(hostname)" >/dev/null 2>&1
+    ssh-keygen -t ed25519 -f "$SSH_KEY_FILE" -N "" -C "arasul@$(hostname)" >/dev/null
     chmod 600 "$SSH_KEY_FILE"
     chmod 644 "${SSH_KEY_FILE}.pub"
     log_info "SSH-Schlüssel generiert: $SSH_KEY_FILE"
