@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { LifeBuoy } from '@marken/symbole';
 import { Alert, AlertDescription, Blatt, Button, Feldgruppe } from '@marken';
 import { SUPPORT_EMAIL } from '@/config/branding';
 import { useApi } from '@/hooks/useApi';
@@ -56,6 +57,7 @@ export function Hilfe() {
   return (
     <Feldgruppe
       titel="Hilfe"
+      symbol={<LifeBuoy />}
       beschreibung="Wenn etwas nicht läuft, hilft uns der Export weiter: eine Textdatei mit dem Zustand des Geräts, ohne Passwörter und ohne Daten von Personen."
     >
       <div className="flex flex-col gap-3" data-abschnitt="hilfe" data-testid="hilfe">
@@ -81,7 +83,11 @@ export function Hilfe() {
           beschreibung="Das ist die ganze Datei. Das Gerät verschickt sie nicht, das tun Sie."
           breite="breit"
           kennzeichen="hilfe-export"
-          fuss={<Button onClick={() => speichere(inhalt)}>Herunterladen</Button>}
+          fuss={
+            <Button variant="solid" onClick={() => speichere(inhalt)}>
+              Herunterladen
+            </Button>
+          }
         >
           <div className="flex flex-col gap-4">
             <Punkte titel="Darin steht" punkte={inhalt.enthaelt} />
