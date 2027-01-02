@@ -268,7 +268,13 @@ Agenten. Die Kontraktversion bleibt 14: ein Kit findet den Weg unter
 
 Der Deploy hängt an einem API-Schlüssel mit dem Bereich **`app:deploy`**. Er
 steht in derselben Tabelle wie jeder andere Schlüssel (`api_keys`), gehört dem
-Administrator des Geräts und ist von ihm jederzeit widerrufbar.
+Administrator des Geräts. Er gilt, bis ihn jemand widerruft, oder bis zu seinem
+Ablaufdatum, wenn er eines hat.
+
+**In der Oberfläche** (seit 0.22.0): **Verwaltung → Gerät → Schlüssel für das
+Ara-Kit** zeigt jedem Administrator alle gültigen, mit Herkunft und letzter
+Nutzung, auch den aus der Einrichtung. Dort legt man einen an, ersetzt einen
+bisherigen und widerruft.
 
 **Am Gerät**, auch direkt nach der Installation und ohne Anmeldung:
 
@@ -289,7 +295,9 @@ curl -X POST https://arasul.local/api/v1/external/api-keys \
 
 **Der Klartext erscheint genau einmal.** In der Datenbank steht nur der
 bcrypt-Abdruck. Wer ihn verliert, legt einen neuen an und widerruft den alten;
-nachschlagen geht nicht, und das ist der Sinn der Sache.
+nachschlagen geht nicht, und das ist der Sinn der Sache. **Ein neuer entwertet
+keinen alten**: in der Oberfläche wählt man beim Anlegen, welchen er ersetzt, am
+Gerät nennt `anlegen`, was im selben Bereich weiter gilt.
 
 Den Schlüssel der **Erstinstallation** legt der Bootstrap selbst an, damit ein
 Partner ihn im einen Moment bekommt, in dem er am Gerät steht. Er steht dann an
@@ -297,6 +305,8 @@ zwei Orten: auf der Konsole am Ende des Bootstraps und in
 **`config/secrets/erstausgabe.txt`** (Rechte `600`) — zusammen mit dem
 Startpasswort des Administrators. Die Datei ist nach dem Lesen zu löschen
 (`shred -u config/secrets/erstausgabe.txt`); sie sagt das in ihrer ersten Zeile.
+Er läuft nicht ab und gilt, bis ihn jemand widerruft; installiert das Ara-Kit,
+legt es einen eigenen an und widerruft ihn selbst.
 Siehe [../ops/AUSLIEFERUNG.md](../ops/AUSLIEFERUNG.md#die-erstausgabe-was-der-bootstrap-einmal-sagt).
 
 `app:deploy` steht **nicht** in den Vorgabe-Bereichen

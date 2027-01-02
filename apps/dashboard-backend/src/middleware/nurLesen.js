@@ -26,6 +26,8 @@
  * liest das CLI den Firmenordner), die eigene Darstellung (Hell oder
  * Dunkel aendert keine Daten) und das Loeschen vor der Weitergabe (J81): wer
  * nicht verlaengert, gibt das Geraet zurueck, und gerade dann muss es leer sein.
+ * Dazu das Widerrufen eines Kit-Schluessels (J83): einen Zugang zu schliessen
+ * haengt an keiner Lizenz. Einen neuen anlegen geht nicht.
  */
 
 const licenseService = require('../services/app/licenseService');
@@ -42,6 +44,7 @@ const AUSNAHMEN = [
   /^\/ausweise(\/|$)/,
   /^\/darstellung(\/|$)/,
   /^\/werksreset\/weitergabe(\/|$)/,
+  /^\/kit-schluessel\/\d+\/?$/,
 ];
 
 // Ohne Methode ist es die Anfrage an die Forward-Auth selbst, und die ist GET.

@@ -26,6 +26,8 @@ const rateLimitCache = new Map();
  * @param {number} createdBy - User ID who created this key
  * @param {Object} options - Additional options. `appId`/`stand` binden den
  *   Schluessel an eine App (Phase C4); ohne sie gehoert er einem Menschen.
+ *   `herkunft` sagt, wo er entstand (`services/auth/kitSchluessel.js`), `db` ist
+ *   die Verbindung einer laufenden Transaktion.
  * @returns {Promise<{key: string, keyPrefix: string, keyId: number}>}
  */
 async function generateApiKey(name, description, createdBy, options = {}) {
@@ -35,6 +37,8 @@ async function generateApiKey(name, description, createdBy, options = {}) {
     expiresAt = null,
     appId = null,
     stand = null,
+    herkunft = null,
+    db = database,
   } = options;
 
   // Generate random key: aras_ + 32 random hex chars
@@ -46,10 +50,10 @@ async function generateApiKey(name, description, createdBy, options = {}) {
   const keyHash = await bcrypt.hash(key, 10);
 
   // Store in database
-  const result = await database.query(
+  const result = await db.query(
     `
-        INSERT INTO public.api_keys (key_hash, key_prefix, name, description, created_by, rate_limit_per_minute, allowed_endpoints, expires_at, app_id, stand)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        INSERT INTO public.api_keys (key_hash, key_prefix, name, description, created_by, rate_limit_per_minute, allowed_endpoints, expires_at, metadata, app_id, stand)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING id
     `,
     [
@@ -61,6 +65,7 @@ async function generateApiKey(name, description, createdBy, options = {}) {
       rateLimitPerMinute,
       allowedEndpoints,
       expiresAt,
+      JSON.stringify(herkunft ? { herkunft } : {}),
       appId,
       stand,
     ]

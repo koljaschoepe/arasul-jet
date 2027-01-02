@@ -38,6 +38,7 @@ const API_ROUTE_GROUPS = [
   { prefix: '/license', group: 'admin' },
   { prefix: '/ausgang', group: 'admin' },
   { prefix: '/ki-zugang', group: 'admin' },
+  { prefix: '/kit-schluessel', group: 'admin' },
   { prefix: '/gdpr', group: 'admin' },
   { prefix: '/backup', group: 'admin' },
   { prefix: '/ops', group: 'admin' },
@@ -125,6 +126,8 @@ router.use('/license', require('./admin/license'));
 router.use('/ausgang', require('./admin/ausgang'));
 // Der externe KI-Zugang, wenn das Geraet keine lokale KI hat (J67).
 router.use('/ki-zugang', require('./admin/kiZugang'));
+// Die Schluessel, mit denen das Ara-Kit auf dieses Geraet kommt (J83).
+router.use('/kit-schluessel', require('./admin/kitSchluessel'));
 router.use('/gdpr', require('./admin/gdpr'));
 router.use('/backup', require('./admin/backup'));
 router.use('/ops', require('./admin/ops'));

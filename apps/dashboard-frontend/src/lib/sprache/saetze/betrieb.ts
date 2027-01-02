@@ -40,6 +40,16 @@ export const SAETZE_BETRIEB: Record<string, string> = {
   'Eingeschaltet seit {}.': 'On since {}.',
   'Noch {} von 10 übrig.': '{} of 10 left.',
 
+  // Schlüssel für das Ara-Kit (J83)
+  'Konto: {}': 'Account: {}',
+  'zuletzt benutzt {}': 'last used {}',
+  'läuft ab {}': 'expires {}',
+  '„{}“ widerrufen': 'Revoke “{}”',
+  '„{}“ widerrufen?': 'Revoke “{}”?',
+  '„{}“ ist widerrufen.': '“{}” has been revoked.',
+  '„{}“ ersetzen': 'Replace “{}”',
+  '„{}“ gilt ab jetzt nicht mehr.': '“{}” is no longer valid.',
+
   // Gerät
   'Hier läuft Fassung {}.': 'This device runs version {}.',
   'Die Fassung davor (Stand {}.{}.{}) lässt sich wieder holen.':

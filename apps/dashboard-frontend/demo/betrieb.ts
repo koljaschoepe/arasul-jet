@@ -84,6 +84,20 @@ export function betriebApi(a: Anfrage, z: DemoZustand, sprache: Sprache): Antwor
         enthaelt: ['Fassung, Gerätetyp, Speicher, Auslastung und Temperatur'],
         enthaeltNicht: ['Namen, E-Mail-Adressen und Anmeldenamen von Personen'],
       });
+    case '/api/kit-schluessel':
+      return ok([
+        {
+          id: 1,
+          praefix: 'aras_4d19c07',
+          name: 'Ara-Kit von Miriam',
+          bereiche: ['app:deploy'],
+          herkunft: 'verwaltung',
+          konto: 'm.kerschner',
+          angelegt_am: '2026-10-05T08:12:00.000Z',
+          zuletzt_benutzt_am: jetzt(),
+          laeuft_ab_am: null,
+        },
+      ]);
     case '/api/system/info':
       return {
         status: 200,

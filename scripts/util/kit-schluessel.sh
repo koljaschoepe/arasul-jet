@@ -20,6 +20,10 @@
 # bcrypt-Abdruck. Wer ihn verliert, legt einen neuen an und widerruft den
 # alten; ihn nachzuschlagen geht nicht, und das ist der Sinn der Sache.
 #
+# `anlegen` ENTWERTET NICHTS. Wer einen Schluessel ersetzt, widerruft den alten
+# danach; die Ausgabe nennt, was im selben Bereich weiter gilt. Dasselbe geht in
+# der Oberflaeche: Verwaltung > Geraet > Schluessel fuer das Ara-Kit (J83).
+#
 # LAEUFT AUF DEM GERAET:
 #   ssh jetson
 #   cd ~/arasul/arasul-jet
@@ -54,7 +58,8 @@ BEFEHL="${1:-hilfe}"
 NAME="${2:-Ara-Kit}"
 BEREICH="${3:-app:deploy}"
 
-# Die Bereiche, die dieses Skript anlegt, zeigt und widerruft. Nur hier.
+# Die Bereiche, die dieses Skript anlegt, zeigt und widerruft. Dieselbe Liste
+# wie in `src/config/apiBereiche.js`, `kitSchluesselSkript.test.js` haelt sie gleich.
 KIT_BEREICHE="app:deploy system:update feedback:agent"
 
 case " $KIT_BEREICHE " in
@@ -77,6 +82,7 @@ fi
 lauf() {
   docker exec -i -e ARASUL_KIT_BEFEHL="$1" -e ARASUL_KIT_NAME="$2" -e ARASUL_KIT_ZIEL="${3:-}" \
     -e ARASUL_KIT_BEREICH="$BEREICH" -e ARASUL_KIT_BEREICHE="$KIT_BEREICHE" \
+    -e ARASUL_KIT_HERKUNFT="${ARASUL_KIT_HERKUNFT:-geraet}" \
     "$CONTAINER" node -e "$PROGRAMM"
 }
 
@@ -94,10 +100,9 @@ const ziel = process.env.ARASUL_KIT_ZIEL;
 const bereich = process.env.ARASUL_KIT_BEREICH || 'app:deploy';
 
 // Der Schluessel gehoert einem Menschen, naemlich dem Administrator. Ohne
-// `created_by` koennte niemand ihn ueber die Schnittstelle wieder loswerden
-// (`DELETE /api/v1/external/api-keys/:id` widerruft nur eigene), und ein
-// Schluessel, den man nicht widerrufen kann, ist kein Schluessel, sondern eine
-// Hintertuer.
+// `created_by` koennte niemand ihn ueber `DELETE /api/v1/external/api-keys/:id`
+// wieder loswerden (der Weg widerruft nur eigene). In der Verwaltung sieht und
+// widerruft ihn jeder Administrator.
 async function administrator() {
   const { rows } = await db.query(
     "SELECT id, username FROM admin_users WHERE role = 'admin' AND is_active ORDER BY id LIMIT 1"
@@ -115,7 +120,11 @@ async function main() {
       name,
       'Schluessel fuer das Ara-Kit (' + bereich + '). Angelegt mit scripts/util/kit-schluessel.sh.',
       admin.id,
-      { allowedEndpoints: [bereich], rateLimitPerMinute: 60 }
+      {
+        allowedEndpoints: [bereich],
+        rateLimitPerMinute: 60,
+        herkunft: process.env.ARASUL_KIT_HERKUNFT || 'geraet',
+      }
     );
     console.log('');
     console.log('  Schluessel  ' + key);
@@ -125,6 +134,22 @@ async function main() {
     console.log('');
     console.log('  Er erscheint genau EINMAL. Ins Kit eintragen, hier nicht aufheben.');
     console.log('');
+    // NACH dem neuen Schluessel: das Kit liest die erste Zeile mit "aras_".
+    const { rows: weitere } = await db.query(
+      `SELECT key_prefix, name FROM public.api_keys
+        WHERE allowed_endpoints && $1::text[] AND id <> $2
+          AND is_active AND (expires_at IS NULL OR expires_at > NOW())
+        ORDER BY created_at DESC`,
+      [[bereich], keyId]
+    );
+    if (weitere.length > 0) {
+      console.log('  Im selben Bereich gelten weiter:');
+      for (const z of weitere) {
+        console.log('    ' + z.key_prefix + '  ' + (z.name || ''));
+      }
+      console.log('  Nicht mehr gebraucht? kit-schluessel.sh widerrufen <Praefix>');
+      console.log('');
+    }
     return;
   }
 
@@ -139,7 +164,8 @@ async function main() {
 
   if (befehl === 'liste') {
     const { rows } = await db.query(
-      `SELECT id, key_prefix, name, created_at, last_used_at, is_active, allowed_endpoints
+      `SELECT id, key_prefix, name, created_at, last_used_at, is_active, allowed_endpoints,
+              (expires_at IS NOT NULL AND expires_at <= NOW()) AS abgelaufen
          FROM public.api_keys
         WHERE allowed_endpoints && $1::text[]
         ORDER BY created_at DESC`,
@@ -152,7 +178,7 @@ async function main() {
     for (const z of rows) {
       console.log(
         [
-          z.is_active ? 'gueltig  ' : 'widerrufen',
+          !z.is_active ? 'widerrufen' : z.abgelaufen ? 'abgelaufen' : 'gueltig   ',
           String(z.id).padStart(4),
           z.key_prefix,
           (z.allowed_endpoints || []).filter(e => bereiche.includes(e)).join(',').padEnd(14),

@@ -1987,8 +1987,8 @@ export const WOERTER_SHELL: Record<string, string> = {
 
   // Der Export für die Hilfe (J85); die Listen kommen aus hilfeExport.js
   Hilfe: 'Help',
-  'Name des Unternehmens, Aktualisierung, Lizenz, Fernzugriff und Hilfe.':
-    'Company name, update, license, remote access and help.',
+  'Name des Unternehmens, Aktualisierung, Lizenz, Fernzugriff, Schlüssel und Hilfe.':
+    'Company name, update, license, remote access, keys and help.',
   'Wenn etwas nicht läuft, hilft uns der Export weiter: eine Textdatei mit dem Zustand des Geräts, ohne Passwörter und ohne Daten von Personen.':
     'If something is not working, the export helps us: a text file with the state of the device, without passwords and without personal data.',
   'Export ansehen': 'View export',
@@ -2022,4 +2022,54 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Inhalte und Namen aus Apps, Flows und dem Firmenordner':
     'Content and names from apps, flows and the company folder',
   'Zeilen aus den Protokollen': 'Lines from the logs',
+
+  // Die Schlüssel für das Ara-Kit (J83)
+  'Schlüssel für das Ara-Kit': 'Keys for the Ara-Kit',
+  'Mit einem solchen Schlüssel kommt das Ara-Kit ohne Anmeldung auf dieses Gerät. Widerrufen Sie, was niemand mehr braucht.':
+    'With such a key, the Ara-Kit reaches this device without signing in. Revoke what nobody needs any more.',
+  'Neuer Schlüssel': 'New key',
+  'Die Schlüssel ließen sich nicht laden.': 'The keys could not be loaded.',
+  'Es gilt kein Schlüssel. Das Ara-Kit kommt erst mit einem neuen auf dieses Gerät.':
+    'No key is valid. The Ara-Kit needs a new one to reach this device.',
+  'Der Schlüssel aus der Einrichtung gilt noch': 'The key from the setup is still valid',
+  'Er stand nach der Installation auf dem Bildschirm und läuft nicht ab. Ersetzen Sie ihn durch einen eigenen, oder widerrufen Sie ihn, wenn ihn niemand benutzt.':
+    'It was shown on the screen after the installation and does not expire. Replace it with your own, or revoke it if nobody uses it.',
+  Ersetzen: 'Replace',
+  Widerrufen: 'Revoke',
+  'Apps einspielen': 'Install apps',
+  'Der übliche Schlüssel: Apps in den Test bringen, live schalten und entfernen.':
+    'The usual key: bring apps into test, switch them live and remove them.',
+  'Gerät aktualisieren': 'Update the device',
+  'Arasul auf eine neue Fassung bringen. Danach wieder widerrufen.':
+    'Bring Arasul to a new version. Revoke it again afterwards.',
+  'Rückmeldungen lesen': 'Read feedback',
+  'Meldungen aus den Apps lesen, mit den Namen der Personen.':
+    'Read feedback from the apps, including people’s names.',
+  'bei der Einrichtung entstanden': 'created during setup',
+  'am Gerät angelegt': 'created on the device',
+  'in der Verwaltung angelegt': 'created in administration',
+  'über die Schnittstelle angelegt': 'created through the interface',
+  'läuft nicht ab': 'does not expire',
+  'Tragen Sie ihn jetzt im Ara-Kit ein. Er wird nur dieses eine Mal angezeigt.':
+    'Enter it in the Ara-Kit now. It is shown only this once.',
+  'Wer ihn benutzt, zum Beispiel der Partner oder der Rechner.':
+    'Who uses it, for example the partner or the computer.',
+  Wofür: 'What for',
+  'Einen bisherigen ersetzen?': 'Replace an existing one?',
+  'Nein, alle bisherigen gelten weiter': 'No, all existing ones stay valid',
+  'Der bisherige gilt sofort nicht mehr. Wer ihn benutzt, braucht dann den neuen.':
+    'The existing one stops working at once. Whoever uses it then needs the new one.',
+  'Anlegen und ersetzen': 'Create and replace',
+  'Der Schlüssel gilt sofort nicht mehr, und das lässt sich nicht zurücknehmen. Wer ihn benutzt, braucht einen neuen. Ihre Apps laufen weiter.':
+    'The key stops working at once, and this cannot be undone. Whoever uses it needs a new one. Your apps keep running.',
+  'Der Schlüssel, den Sie ersetzen wollten, gilt nicht mehr. Es wurde kein neuer angelegt.':
+    'The key you wanted to replace is no longer valid. No new one was created.',
+  'Diesen Schlüssel gibt es nicht, oder er gilt nicht mehr.':
+    'This key does not exist, or it is no longer valid.',
+  'läuft ab': 'expires',
+  '“ widerrufen': '” revoke',
+  '“ widerrufen?': '” revoke?',
+  '“ ist widerrufen.': '” has been revoked.',
+  '“ ersetzen': '” replace',
+  '“ gilt ab jetzt nicht mehr.': '” is no longer valid.',
 };
