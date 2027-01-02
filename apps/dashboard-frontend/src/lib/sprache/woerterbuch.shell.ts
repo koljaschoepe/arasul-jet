@@ -977,6 +977,34 @@ export const WOERTER_SHELL: Record<string, string> = {
   '. Dann entfallen': '. This deletes',
   'Stände, die älter sind.': 'older snapshots.',
   'Ältere Stände entfallen bald': 'Older snapshots will soon be deleted',
+  'Ältere Kopien entfallen bald': 'Older copies will soon be deleted',
+  'Dazu liegt': 'There is also',
+  'Kopie von vor einem Zurückholen auf dem Gerät,': 'copy from before a restore on the device,',
+  '. Auch sie entfällt nach': '. It is deleted after',
+  'Dazu liegen': 'There are also',
+  'Kopien von vor einem Zurückholen auf dem Gerät, zusammen':
+    'copies from before a restore on the device, in total',
+  '. Auch sie entfallen nach': '. They are deleted after',
+  'Kopie, die älter ist.': 'older copy.',
+  'Kopien, die älter sind.': 'older copies.',
+  'Ältere Sicherungen': 'Older backups',
+  'Diese Sicherungen entfallen nie von selbst. Brauchen Sie sie nicht mehr, löschen Sie sie hier.':
+    'These backups are never deleted automatically. If you no longer need them, delete them here.',
+  'Stände mit einem anderen Schlüssel': 'Snapshots with a different key',
+  'Tagesordner aus einer alten Fassung': 'Daily folders from an old version',
+  'Von einer früheren Installation oder einem anderen Gerät. Lesbar nur mit dem Wiederherstellungscode von dort.':
+    'From an earlier installation or another device. Readable only with the recovery code from there.',
+  'So hat das Gerät gesichert, bevor es Stände gab. Seitdem kommt hier nichts mehr dazu.':
+    'This is how the device made backups before there were snapshots. Nothing has been added here since.',
+  'Diese Stände sind danach weg und lassen sich nicht zurückholen. Gehören sie zu einem anderen Gerät, fehlen sie dort. Die Stände dieses Geräts bleiben.':
+    'These snapshots will be gone and cannot be restored. If they belong to another device, it will lose them. The snapshots of this device stay.',
+  'Diese Dateien sind danach weg und lassen sich nicht zurückholen. Die Stände dieses Geräts bleiben.':
+    'These files will be gone and cannot be restored. The snapshots of this device stay.',
+  'Alte Stände löschen': 'Delete old snapshots',
+  'Tagesordner löschen': 'Delete daily folders',
+  'Löscht …': 'Deleting …',
+  'Alte Sicherung gelöscht': 'Old backup deleted',
+  Löschen: 'Delete',
   'Letzte 7 Tage': 'Last 7 days',
   'Letzte Sicherung': 'Last backup',
   'Letzte Stunde': 'Last hour',

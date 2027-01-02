@@ -292,6 +292,102 @@ describe('Sicherung', () => {
     expect(screen.queryByTestId('sicherung-vorher-ankuendigung')).not.toBeInTheDocument();
   });
 
+  // J86: Kopien von vor einem Zurückholen haben dieselbe Frist, Altes ohne Frist
+  // steht für sich und fällt nur nach Passwort.
+  const mitKopien = (extra: object = {}) =>
+    ({
+      ...STATUS,
+      weitereKopien: {
+        vorZurueckholen: {
+          anzahl: 3,
+          bytes: 42_000_000,
+          aelteste: '2026-09-26T10:03:44.000Z',
+          unverschluesselt: 0,
+          tage: 90,
+          frist: {
+            angekuendigt: '2027-01-02T01:00:00Z',
+            loeschtAb: '2099-01-16T01:00:00.000Z',
+            betroffen: 1,
+          },
+        },
+        alte: [
+          {
+            id: 'lokal:tagesordner',
+            art: 'tagesordner',
+            ort: 'lokal',
+            anzahl: 42,
+            bytes: 11_000_000_000,
+            aeltester: '2026-09-26T02:00:00.000Z',
+            neuester: '2026-10-03T02:00:00.000Z',
+            kennzeichen: '0123456789abcdef',
+          },
+          {
+            id: 'extern:staende-00112233445566ff',
+            art: 'schluessel',
+            ort: 'extern',
+            anzahl: 1,
+            bytes: 2_000_000,
+            aeltester: '2026-08-01T02:00:00.000Z',
+            neuester: '2026-08-01T02:00:00.000Z',
+            kennzeichen: 'fedcba9876543210',
+          },
+        ],
+        ...extra,
+      },
+    }) as SicherungStatus;
+
+  it('nennt die Kopien von vor einem Zurückholen mit Frist und Ankündigung', async () => {
+    antworte(mitKopien());
+    render(<Sicherung />, { wrapper: huelle() });
+    const satz = await screen.findByTestId('sicherung-kopien');
+    expect(satz.textContent).toContain('3 Kopien von vor einem Zurückholen');
+    expect(satz.textContent).toContain('entfallen nach 90 Tagen');
+    expect(screen.getByTestId('sicherung-kopien-ankuendigung').textContent).toContain(
+      'Dann entfällt 1 Kopie'
+    );
+  });
+
+  it('zeigt alte Sicherungen mit Ort, Alter und Größe und löscht erst nach dem Passwort', async () => {
+    antworte(mitKopien());
+    apiMock.post.mockRejectedValueOnce(new Error('Das Passwort stimmt nicht.'));
+    render(<Sicherung />, { wrapper: huelle() });
+
+    const zeile = await screen.findByTestId('alte-lokal:tagesordner');
+    expect(zeile.textContent).toContain('Auf diesem Gerät');
+    expect(zeile.textContent).toContain('11 GB');
+    expect(zeile.textContent).toContain(wieAngezeigt('2026-09-26T02:00:00.000Z'));
+    expect(screen.getByTestId('alte-extern:staende-00112233445566ff').textContent).toContain(
+      'Auf dem Datenträger'
+    );
+
+    fireEvent.click(screen.getByTestId('alte-loeschen-lokal:tagesordner'));
+    expect(screen.getByTestId('ziel-passwort-absenden')).toBeDisabled();
+    expect(apiMock.post).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByTestId('ziel-eigenes-passwort'), { target: { value: 'falsch' } });
+    fireEvent.click(screen.getByTestId('ziel-passwort-absenden'));
+    expect(await screen.findByText('Das Passwort stimmt nicht.')).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+
+    apiMock.post.mockResolvedValueOnce({ data: {} });
+    fireEvent.change(screen.getByTestId('ziel-eigenes-passwort'), { target: { value: 'richtig' } });
+    fireEvent.click(screen.getByTestId('ziel-passwort-absenden'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Alte Sicherung gelöscht'));
+    expect(apiMock.post).toHaveBeenLastCalledWith(
+      '/backup/alte/loeschen',
+      { id: 'lokal:tagesordner', kennzeichen: '0123456789abcdef', passwort: 'richtig' },
+      expect.anything()
+    );
+    expect(screen.queryByTestId('ziel-passwort-absenden')).not.toBeInTheDocument();
+  });
+
+  it('ohne alte Sicherungen gibt es den Abschnitt nicht', async () => {
+    antworte(mitKopien({ alte: [] }));
+    render(<Sicherung />, { wrapper: huelle() });
+    await screen.findByTestId('sicherung-kopien');
+    expect(screen.queryByText('Ältere Sicherungen')).not.toBeInTheDocument();
+  });
+
   it('sagt, dass noch nie eine Kopie ausserhalb entstanden ist', async () => {
     antworte();
     render(<Sicherung />, { wrapper: huelle() });
