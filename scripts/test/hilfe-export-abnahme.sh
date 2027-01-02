@@ -122,7 +122,7 @@ pruefe "eine App ist eingespielt" "$(ja [ "$CODE" = 201 ])" "HTTP $CODE $(feld .
 # Freitext, wo der Betrieb ihn hinschreibt, auch in Spalten, die der Export liest.
 sql > "$T/sql.log" 2>&1 <<SQL
 INSERT INTO flow_runs (flow_name, app_id, stand, status, ausloeser, titel, error)
-  VALUES ('$APP', '$APP', 'test', 'fehler', 'api', '$INHALT', '$INHALT $MAIL');
+  VALUES ('$APP', '$APP', 'test', 'fehler', 'hand', '$INHALT', '$INHALT $MAIL');
 INSERT INTO self_healing_events (event_type, severity, description, action_taken, service_name, success)
   VALUES ('$INHALT', 'WARNING', '$INHALT', '$INHALT', '$APP', false);
 INSERT INTO update_events (version_from, version_to, status, source, initiated_by, error_message)
