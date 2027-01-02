@@ -44,7 +44,7 @@ if [ -z "$name" ]; then
   fi
   sagen "Benutzer ${name} angelegt (UID 1000)"
 fi
-heim="$(getent passwd "$name" | cut -d: -f6)"
+heim="$(getent passwd "$name" | cut -d: -f6)" || { sagen "Das Heimatverzeichnis von ${name} ist nicht zu ermitteln."; exit 1; }
 gruppe="$(id -gn "$name")"
 
 usermod -aG docker "$name"

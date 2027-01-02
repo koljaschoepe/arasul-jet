@@ -91,6 +91,9 @@ describe('Ziel außer Haus', () => {
     });
     const hinweis = await screen.findByTestId('ziel-fremde');
     expect(hinweis).toHaveTextContent(ordner);
+    // Die Überschrift hat eine Zeile; am Handy passen etwa 40 Zeichen hinein (J89).
+    const titel = hinweis.querySelector('[data-slot="alert-title"]')?.textContent ?? '';
+    expect(titel).toBe('Stände mit anderem Schlüssel');
     expect(hinweis).toHaveTextContent('in 2 Ständen');
     expect(hinweis.querySelector('button')).toBeNull();
   });

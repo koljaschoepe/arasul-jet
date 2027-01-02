@@ -120,7 +120,7 @@ fi
 info "Detecting network interfaces..."
 PHYSICAL_INTERFACES=$(ip -o link show | awk -F': ' '{print $2}' | \
     grep -vE '^(lo|docker|br-|veth|virbr)' | \
-    tr '\n' ',' | sed 's/,$//')
+    tr '\n' ',' | sed 's/,$//' || true)
 
 if [ -z "$PHYSICAL_INTERFACES" ]; then
     warn "Could not detect interfaces, using defaults"

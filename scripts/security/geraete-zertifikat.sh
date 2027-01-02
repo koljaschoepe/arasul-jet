@@ -46,6 +46,13 @@ SCHLUESSEL="${ZERT_ORDNER}/arasul.key"
 ZERT="${ZERT_ORDNER}/arasul.crt"
 CA_NAME="Arasul Geraete-CA (${NETZNAME})"
 
+# openssl schreibt auch im Gutfall Zeilen nach stderr. Zu sehen sind sie nur, wenn
+# es scheitert: sonst endete das Skript unter `set -e` ohne Grund (J89).
+still() {
+  local aus
+  aus="$("$@" 2>&1)" || { printf 'openssl ist gescheitert: %s\n' "$aus" >&2; return 1; }
+}
+
 mkdir -p "$ZERT_ORDNER"
 chmod 755 "$ZERT_ORDNER"
 
@@ -64,16 +71,15 @@ if [ -f "$CA_SCHLUESSEL" ] && [ -f "$CA_ZERT" ]; then
   echo "  CA:        vorhanden, bleibt ($(openssl x509 -in "$CA_ZERT" -noout -enddate | cut -d= -f2))"
 else
   echo "  CA:        wird angelegt"
-  openssl genrsa -out "$CA_SCHLUESSEL" 4096 2>/dev/null
+  still openssl genrsa -out "$CA_SCHLUESSEL" 4096
   chmod 600 "$CA_SCHLUESSEL"
-  openssl req -x509 -new -nodes \
+  still openssl req -x509 -new -nodes \
     -key "$CA_SCHLUESSEL" \
     -sha256 -days "$CA_TAGE" \
     -out "$CA_ZERT" \
     -subj "/C=DE/O=Arasul/OU=Geraete-CA/CN=${CA_NAME}" \
     -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
-    -addext "keyUsage=critical,keyCertSign,cRLSign" \
-    2>/dev/null
+    -addext "keyUsage=critical,keyCertSign,cRLSign"
   chmod 644 "$CA_ZERT"
 fi
 
@@ -84,7 +90,7 @@ if [ -f "$ZERT" ] && [ -f "$SCHLUESSEL" ] && [ "${FORCE_OVERWRITE:-}" != "true" 
   # Traegt das vorhandene Zertifikat noch die Unterschrift der CA? Ein Geraet
   # aus der Zeit vor dieser Phase hat ein selbstsigniertes. Das wird ersetzt,
   # sonst bliebe die frisch angelegte CA fuer immer wirkungslos.
-  aussteller=$(openssl x509 -in "$ZERT" -noout -issuer 2>/dev/null | sed 's/.*CN *= *//')
+  aussteller=$(openssl x509 -in "$ZERT" -noout -issuer 2>/dev/null | sed 's/.*CN *= *//' || true)
   if [ "$aussteller" = "$CA_NAME" ]; then
     echo "  Zertifikat: vorhanden und von der CA ausgestellt, bleibt"
     echo "              gueltig bis $(openssl x509 -in "$ZERT" -noout -enddate | cut -d= -f2)"
@@ -127,22 +133,20 @@ extendedKeyUsage=serverAuth
 subjectAltName=${SAN}
 EOF
 
-openssl genrsa -out "$SCHLUESSEL" 4096 2>/dev/null
+still openssl genrsa -out "$SCHLUESSEL" 4096
 chmod 600 "$SCHLUESSEL"
 
-openssl req -new \
+still openssl req -new \
   -key "$SCHLUESSEL" \
   -out "$ANTRAG" \
-  -subj "/C=DE/O=Arasul/CN=${NETZNAME}" \
-  2>/dev/null
+  -subj "/C=DE/O=Arasul/CN=${NETZNAME}"
 
-openssl x509 -req \
+still openssl x509 -req \
   -in "$ANTRAG" \
   -CA "$CA_ZERT" -CAkey "$CA_SCHLUESSEL" -CAcreateserial \
   -out "$ZERT" \
   -days "$ZERT_TAGE" -sha256 \
-  -extfile "$ERWEITERUNG" \
-  2>/dev/null
+  -extfile "$ERWEITERUNG"
 
 # Die CA hinter das Zertifikat: Traefik reicht beides an den Browser, und
 # Android verlangt die Kette, statt sie sich aus dem eigenen Speicher zu holen.

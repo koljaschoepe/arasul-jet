@@ -183,6 +183,11 @@ gzip -c "$Q/firmenordner/regeln.txt" >"$TMP/ziel-gegen/20260930/firmenordner_202
 echo '{"apps":[]}' >"$TMP/ziel-gegen/MANIFEST.json"
 pruefe "Gegenprobe: ein Tagesordner-Archiv ohne Salted__ zaehlt, das Manifest nicht" \
   "$(ja zaehle_gegen 3)"
+# Nullstellen an den geprueften Stellen: nichts davon kommt ins Protokoll (J89).
+head -c 400 /dev/zero >"$TMP/ziel-gegen/20260930/nullen"
+mkdir -p "$TMP/ziel-gegen/staende-nullen" && head -c 400 /dev/zero >"$TMP/ziel-gegen/staende-nullen/nullen"
+NULLEN="$(stand_klartext "$TMP/ziel-gegen" 2>&1 >/dev/null)"
+pruefe "Nullstellen schreiben keine Warnung ins Protokoll" "$(ja [ -z "$NULLEN" ])" "$NULLEN"
 # Und die Quelle im Klartext ist im Repo nirgends zu finden.
 if grep -rqF "Zeile 17 einer Regel" "$TMP/ziel"; then
   pruefe "ein Satz aus der Quelle steht nirgends im Repo" nein

@@ -162,7 +162,8 @@ authenticate_tailscale() {
         ts_args+=(--hostname "$hostname")
     fi
 
-    if tailscale up "${ts_args[@]}" 2>/dev/null; then
+    local grund
+    if grund="$(tailscale up "${ts_args[@]}" 2>&1)"; then
         # Warte kurz auf Verbindung
         sleep 2
         local ts_ip
@@ -205,7 +206,8 @@ authenticate_tailscale() {
         fi
     fi
 
-    log_error "Authentifizierung fehlgeschlagen"
+    # Der Auth-Key gehoert in keine Meldung, auch nicht in eine fremde.
+    log_error "Authentifizierung fehlgeschlagen${grund:+: ${grund//"$auth_key"/<Auth-Key>}}"
     log_info "Pruefe den Auth-Key und versuche es erneut"
     return 1
 }
@@ -267,7 +269,7 @@ main() {
         install)
             install_tailscale
             enable_tailscaled
-            exit $?
+            exit 0
             ;;
         connect)
             if [ -z "$auth_key" ]; then
@@ -275,7 +277,7 @@ main() {
                 exit 1
             fi
             authenticate_tailscale "$auth_key" "$hostname"
-            exit $?
+            exit 0
             ;;
         setup|*)
             # Vollstaendiges Setup: Install → Enable → Authenticate
@@ -292,8 +294,8 @@ main() {
 
             # 3. Authentifizieren (wenn Key vorhanden)
             if [ -n "$auth_key" ]; then
-                authenticate_tailscale "$auth_key" "$hostname"
-                local result=$?
+                local result=0
+                authenticate_tailscale "$auth_key" "$hostname" || result=$?
                 show_status
                 exit $result
             else

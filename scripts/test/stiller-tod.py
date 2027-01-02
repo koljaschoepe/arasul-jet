@@ -52,7 +52,22 @@ Pruefung meldet auch, wenn eine gelistete Stelle gar nicht mehr existiert,
 damit die Liste nicht zum Friedhof wird.
 
 Gesucht wird in allen Shell-Skripten unter `scripts/`, in jeder `.sh` im
-Wurzelverzeichnis und in `arasul` selbst -- siehe `dateien()`.
+Wurzelverzeichnis und in `arasul` selbst -- siehe `dateien()`. Eine Zuweisung
+ueber mehrere Zeilen zaehlt als eine.
+
+DIE ZWEITE FORM (J89, 02.01.2027): `$?` nach einem Befehl, der das Skript unter
+`set -e` schon beendet hat.
+
+    pw_error=$(validate_password "$ADMIN_PASSWORD" 8)
+    if [ $? -ne 0 ]; then
+        print_err "ADMIN_PASSWORD ungueltig: ${pw_error}"
+
+Der Installer nannte damit bei einem Passwort ohne Ziffer keinen Grund, er
+endete. Unter `set -e` ist `$?` in der naechsten Zeile immer 0. Gemeldet wird
+jedes `$?` in einem Skript mit `set -e` (auch ohne `pipefail`, auch in den
+Bibliotheken unter `scripts/lib/` und in den Diensten). Erlaubt sind
+`befehl || rc=$?`, `if befehl; then ... else rc=$?`, eine Falle (`trap`) und
+ein Abschnitt hinter `set +e`.
 
 Rueckgabe: 0 wenn keine neue Stelle dazukommt, 1 sonst.
 """
@@ -72,7 +87,7 @@ ZUWEISUNG = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*="?\$\(')
 # Der erste Wurf dieser Pruefung hatte `find` mit im Muster und meldete
 # dadurch drei Stellen, an denen nichts kaputt war. Genau so verliert eine
 # Pruefung ihre Glaubwuerdigkeit.
-FEHLSCHLAEGT = re.compile(r'\b(grep|ls)\b')
+FEHLSCHLAEGT = re.compile(r'\b(grep|ls|getent)\b')
 NETZ = re.compile(r'\|\|')
 KOPF_E = re.compile(r'^set -[a-z]*e', re.M)
 
@@ -107,13 +122,53 @@ def dateien(wurzel: Path) -> list[Path]:
     return gefunden
 
 
+def befehlszeilen(text: str) -> list[tuple[int, str]]:
+    """Zeilen mit ihrer Nummer; was mit `\\` oder `|` endet, gehoert zusammen."""
+    fertig: list[tuple[int, str]] = []
+    offen = False
+    for nummer, zeile in enumerate(text.splitlines(), 1):
+        schlank = zeile.strip()
+        if offen:
+            beginn, bisher = fertig[-1]
+            fertig[-1] = (beginn, f'{bisher} {schlank}'.replace('\\ ', ' '))
+        else:
+            fertig.append((nummer, schlank))
+        offen = not fertig[-1][1].startswith('#') and schlank.endswith(('\\', '|'))
+    return fertig
+
+
+def zu_spaet_gefragt(datei: Path, wurzel: Path) -> list[tuple[int, str]]:
+    """`$?` in einer Zeile, die unter `set -e` nur nach Erfolg erreicht wird."""
+    text = datei.read_text(encoding='utf-8', errors='replace')
+    # Eine Bibliothek setzt nichts selbst; wer sie laedt, setzt `set -e`.
+    streng = 'scripts/lib/' in datei.relative_to(wurzel).as_posix()
+    gefunden = []
+    davor = ''
+    for nummer, schlank in befehlszeilen(text):
+        if not schlank or schlank.startswith('#'):
+            continue
+        if re.match(r'set -[a-zA-Z]*e', schlank):
+            streng = True
+        elif re.match(r'set \+[a-zA-Z]*e', schlank):
+            streng = False
+        # In einfachen Anfuehrungszeichen fragt hier niemand: eine Falle, ein Beispiel.
+        blank = re.sub(r"'[^']*'", "''", schlank)
+        stelle = blank.find('$?')
+        if (streng and stelle >= 0
+                and not NETZ.search(blank[:stelle])
+                and not re.search(r'\belse\b', blank[:stelle])
+                and davor != 'else'):
+            gefunden.append((nummer, schlank[:100]))
+        davor = schlank
+    return gefunden
+
+
 def stellen(datei: Path) -> list[tuple[int, str]]:
     text = datei.read_text(encoding='utf-8', errors='replace')
     if not kopf_ist_streng(text):
         return []
     gefunden = []
-    for nummer, zeile in enumerate(text.splitlines(), 1):
-        schlank = zeile.strip()
+    for nummer, schlank in befehlszeilen(text):
         if schlank.startswith('#') or schlank.startswith('local '):
             continue
         if not ZUWEISUNG.match(schlank):
@@ -144,6 +199,19 @@ def main() -> int:
         for nummer, zeile in stellen(datei):
             befunde.append((datei.relative_to(wurzel), nummer, zeile))
 
+    spaet = []
+    for datei in sorted({*dateien(wurzel), *wurzel.glob('services/**/*.sh')}):
+        for nummer, zeile in zu_spaet_gefragt(datei, wurzel):
+            spaet.append((datei.relative_to(wurzel), nummer, zeile))
+    if spaet:
+        print(f'   Stiller Tod: {len(spaet)} Stelle(n) fragen `$?`, nachdem `set -e` das')
+        print('   Skript schon beendet haette. Die Meldung danach kommt nie:')
+        for datei, nummer, zeile in spaet:
+            print(f'     {datei}:{nummer}')
+            print(f'       {zeile}')
+        print('   Den Befehl zur Bedingung machen: `if ! wert="$(befehl)"; then`')
+        print('   oder `befehl || rc=$?`.')
+
     jetzt = {f'{datei}:{nummer}' for datei, nummer, _ in befunde}
     neu = sorted(jetzt - BEKANNT)
     # Nur Stellen als verschwunden melden, deren Datei es im geprueften Baum
@@ -155,11 +223,11 @@ def main() -> int:
         if (wurzel / stelle.rsplit(':', 1)[0]).exists()
     )
 
-    if not neu and not verschwunden:
+    if not neu and not verschwunden and not spaet:
         print(f'   Stiller Tod: {len(jetzt)} bekannte Stellen, keine neue')
         return 0
 
-    fehler = 0
+    fehler = 1 if spaet else 0
     if neu:
         fehler = 1
         print(f'   Stiller Tod: {len(neu)} NEUE Zuweisung(en), die unter `set -e`')

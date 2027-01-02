@@ -23,6 +23,8 @@ source "${SCRIPT_DIR}/scripts/lib/vorabpruefung.sh"
 source "${SCRIPT_DIR}/scripts/lib/fassung.sh"
 # shellcheck source=scripts/lib/fertige-images.sh
 source "${SCRIPT_DIR}/scripts/lib/fertige-images.sh"
+# shellcheck source=scripts/lib/abbruch.sh
+source "${SCRIPT_DIR}/scripts/lib/abbruch.sh"
 
 # Ein Verzeichnis, das sein Geraet abgegeben hat, ist kein Geraet mehr.
 #
@@ -728,9 +730,9 @@ gib_data_dem_benutzer() {
 # Run interactive setup to generate .env
 run_interactive_setup() {
     if [ -f "${SCRIPT_DIR}/scripts/interactive_setup.sh" ]; then
-        ARASUL_SETUP_TEIL=ja bash "${SCRIPT_DIR}/scripts/interactive_setup.sh"
-        if [ $? -ne 0 ]; then
+        if ! ARASUL_SETUP_TEIL=ja bash "${SCRIPT_DIR}/scripts/interactive_setup.sh"; then
             log_error "Setup abgebrochen"
+            ABBRUCH_GENANNT=ja
             exit 1
         fi
     else
@@ -809,7 +811,10 @@ pull_images() {
     done
 
     log_error "Docker pull nach ${max_retries} Versuchen fehlgeschlagen"
-    echo "$pull_output" | grep -iE "error|fail|denied|timeout" | head -5 || true
+    # Passt keine Zeile, steht der Grund am Ende der Ausgabe.
+    local grund
+    grund="$(grep -iE "error|fail|denied|timeout" <<<"$pull_output" | sed -n '1,5p' || true)"
+    printf '%s\n' "${grund:-$(tail -n 5 <<<"$pull_output")}"
     log_info "Hinweis: './arasul bootstrap --skip-pull' nutzen wenn Images bereits lokal vorhanden"
     return 1
 }
@@ -1032,7 +1037,7 @@ init_admin_user() {
     # Ein selbst gewaehltes Passwort bleibt: ersetzt wird nur ein Startpasswort.
     log_info "Erstelle Admin-Benutzer in Datenbank..."
 
-    docker compose exec -T postgres-db psql -U arasul -d arasul_db \
+    if docker compose exec -T postgres-db psql -U arasul -d arasul_db \
         -v "admin_user=${safe_user}" \
         -v "admin_hash=${admin_hash}" \
         -v "admin_email=${safe_email}" <<'EOSQL'
@@ -1042,8 +1047,7 @@ init_admin_user() {
             SET password_hash = EXCLUDED.password_hash, passwort_vom_admin = true
             WHERE admin_users.passwort_vom_admin;
 EOSQL
-
-    if [ $? -eq 0 ]; then
+    then
         log_success "Administrator erstellt: ${admin_user:-admin}"
     else
         log_error "Administrator-Erstellung fehlgeschlagen"
@@ -1791,14 +1795,19 @@ cmd_bootstrap() {
     # has been created (see redact_plaintext_password_on_exit). This keeps the
     # password available for a retry if bootstrap fails before admin creation.
     ADMIN_USER_INITIALIZED=0
-    trap 'redact_plaintext_password_on_exit 2>/dev/null' EXIT
+    # Davor die Zeile, in welchem Schritt es abbrach (scripts/lib/abbruch.sh).
+    ABBRUCH_PROTOKOLL="$logfile"
+    abbruch_melden_an
+    trap 'abbruch_ende "$?"; redact_plaintext_password_on_exit 2>/dev/null' EXIT
 
     # 0. Lokale KI: ja oder nein (scripts/lib/lokale-ki.sh). VOR der
     # Hardwarepruefung, denn davon haengt ab, was sie verlangt.
+    schritt "Lokale KI waehlen"
     lokale_ki_festlegen
 
     # 0b. Eine Erstinstallation ohne install.sh (aus dem Quellbaum): dieselbe
     # Pruefung, bevor irgendetwas geschrieben wird (J69).
+    schritt "Rechner pruefen"
     if [ ! -f .env ]; then
         local art_zugang fehlliste
         art_zugang="$(zugang_entscheiden "${ARASUL_ZUGANG:-}")" || exit 1
@@ -1826,9 +1835,11 @@ cmd_bootstrap() {
     fi
 
     # 2. Software-Voraussetzungen
+    schritt "Software-Voraussetzungen"
     check_requirements
 
     # 3. Interactive Setup (generiert .env)
+    schritt "Konfiguration (.env)"
     if [ ! -f .env ] || [ "$FORCE_SETUP" = "true" ]; then
         run_interactive_setup
     else
@@ -1845,6 +1856,7 @@ cmd_bootstrap() {
     bash "${SCRIPT_DIR}/scripts/util/modell-holen.sh" --nur-env || true
 
     # 5. Konfiguration validieren
+    schritt "Konfiguration pruefen"
     log_info "Validiere Konfiguration..."
     if [ -f "${SCRIPT_DIR}/scripts/validate/validate-config.sh" ]; then
         if ! "${SCRIPT_DIR}/scripts/validate/validate-config.sh"; then
@@ -1861,15 +1873,19 @@ cmd_bootstrap() {
     fi
 
     # 6. Verzeichnisse erstellen
+    schritt "Verzeichnisse anlegen"
     create_directories
 
     # 7. Secrets & Auth konfigurieren
+    schritt "Geheimnisse anlegen"
     setup_secrets
 
     # 8. TLS-Zertifikate
+    schritt "Zertifikate ausstellen"
     setup_https
 
     # 9. Docker-Images (--skip-pull / --skip-build fuer Factory-Images)
+    schritt "Images laden und bauen"
     if [ "$SKIP_PULL" != "true" ]; then
         if ! pull_images; then
             log_error "Docker-Images konnten nicht geladen werden - Bootstrap abgebrochen"
@@ -1907,21 +1923,25 @@ cmd_bootstrap() {
     # dieses Geraets liegt in `arasul-platform_arasul-postgres` und ueberlebt
     # den Wechsel -- sie ist der Grund, warum es ihn ueberhaupt gibt.
     if [ "${AKTUALISIERUNG:-false}" = "true" ]; then
+        schritt "Alten Stapel abschalten"
         log_info "Alter Stapel wird abgeschaltet (die neuen Images stehen)..."
         docker compose down --remove-orphans || \
             log_warning "down meldete einen Fehler -- up legt gleich trotzdem neu an"
     fi
 
     # 10. Datenbank initialisieren
+    schritt "Datenbank starten"
     init_database
 
     # 11. Services starten
+    schritt "Dienste starten"
     start_services
 
     # 12. MinIO-Buckets gab es hier bis zum 26.08.2026 (Phase B4 des
     # Rueckbaus); der Objektspeicher ist weg, es gibt nichts mehr anzulegen.
 
     # 14. Verify database schema is ready (migrations via docker-entrypoint-initdb.d)
+    schritt "Datenbankschema pruefen"
     log_info "Verifying database schema..."
     local schema_ready=false
     for i in {1..30}; do
@@ -1940,29 +1960,36 @@ cmd_bootstrap() {
 
     # 15. Admin-Benutzer anlegen. Only on success do we mark the admin as
     # initialized and redact — otherwise the password must survive for a retry.
+    schritt "Administrator anlegen"
     administrator_einrichten
 
     # 15c. Das Standardmodell, im Hintergrund (siehe standardmodell_holen).
+    schritt "Standardmodell holen"
     standardmodell_holen
 
     # 16. Smoke Tests
+    schritt "Rauchtest"
     local rauchtest=0
     run_smoke_tests || rauchtest=1
 
     if [ "$rauchtest" -eq 0 ]; then
         # 17. Production-Haertung (nicht kritisch - Fehler blockieren Bootstrap nicht)
+        schritt "SSH und Firewall haerten"
         harden_production_security
 
         # 18. Systemd-Timer installieren
+        schritt "Systemd-Einheiten installieren"
         install_systemd_timers
 
         # 19. Tailscale Remote-Zugriff (optional, nicht kritisch)
+        schritt "Fernzugriff einrichten"
         setup_tailscale
         zugang_nachziehen
 
         # 19b. mDNS (arasul.local) — the completion summary advertises this URL,
         # so configure Avahi here. Non-fatal and only when we can escalate without
         # an interactive prompt (root or passwordless sudo), to stay unattended-safe.
+        schritt "mDNS einrichten"
         setup_mdns_if_possible
     fi
 
@@ -1973,6 +2000,7 @@ cmd_bootstrap() {
     # trotzdem hat den Kit-Schluessel nie jemand gesehen. Ein Fehlerbericht ist
     # nachlesbar (/tmp/arasul_bootstrap_errors.json, `./arasul logs`), ein
     # einmal gezeigtes Geheimnis nicht -- also kommt es zuerst.
+    schritt "Abschluss"
     show_completion_summary
 
     if [ "$rauchtest" -eq 0 ]; then
@@ -1982,6 +2010,8 @@ cmd_bootstrap() {
         return 0
     fi
     generate_error_report 1 "smoke_tests"
+    # Der Rauchtest hat seine roten Punkte genannt, abgebrochen wurde nichts.
+    ABBRUCH_GENANNT=ja
     exit 1
 }
 

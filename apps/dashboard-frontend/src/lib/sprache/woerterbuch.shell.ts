@@ -991,8 +991,7 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Diese Sicherungen entfallen nie von selbst. Brauchen Sie sie nicht mehr, löschen Sie sie hier.':
     'These backups are never deleted automatically. If you no longer need them, delete them here.',
   'Stände mit einem anderen Schlüssel': 'Snapshots with a different key',
-  'Am Ziel liegen auch Stände mit einem anderen Schlüssel':
-    'The destination also holds snapshots with a different key',
+  'Stände mit anderem Schlüssel': 'Snapshots with another key',
   'Von einer früheren Installation oder einem anderen Gerät. Sie entfallen nie von selbst, und dieses Gerät kann sie nicht löschen. Brauchen Sie sie nicht mehr, löschen Sie den Ordner beim Anbieter.':
     'From an earlier installation or another device. They are never deleted automatically, and this device cannot delete them. If you no longer need them, delete the folder at the provider.',
   'Tagesordner aus einer alten Fassung': 'Daily folders from an old version',
