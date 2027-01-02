@@ -169,7 +169,8 @@ Namen, indem er das Gerät aus dem Internet aufruft.
 3. `./arasul domain arasul.firma.de`
 
 Der Befehl wartet bis zu zwei Minuten auf das Zertifikat. Kommt keines, bleibt
-alles, wie es war, und er nennt den Grund. Let's Encrypt erlaubt nur wenige
+alles, wie es war, und er nennt den Grund. Ist es da, wartet er noch, bis Arasul
+unter dem Namen antwortet (bis zu drei Minuten), und meldet erst dann Erfolg. Let's Encrypt erlaubt nur wenige
 Fehlversuche je Stunde, also erst den Grund beheben. Ein Zertifikat steht in
 öffentlichen Verzeichnissen; der Name ist danach allgemein bekannt.
 

@@ -10,7 +10,8 @@
 # VIER ZEILEN IN DER .env, geschrieben bei der ERSTINSTALLATION:
 #   ARASUL_ZUGANG            firmennetz | privat | oeffentlich
 #   ARASUL_BIND_ADRESSE      worauf 80, 443 und 8443 hoeren (compose.core.yaml)
-#   ARASUL_PRIVATE_ADRESSE   nur wenn jemand die Adresse von Hand genannt hat
+#   ARASUL_PRIVATE_ADRESSE   nur wenn jemand die Adresse von Hand genannt hat; sie
+#                            bleibt auch im Zugang oeffentlich gemerkt (J78)
 #   ARASUL_EINGANG           standard | ipv6, Traefiks Netz (compose/eingang/, J71)
 #
 # EIN GERAET VON FRUEHER hat keine davon. Leer heisst: alle Adressen, wie immer.
@@ -161,6 +162,15 @@ zugang_private_adresse() { # [von Hand genannte]
   return 0
 }
 
+# Welche von Hand genannte Adresse gilt bei `zugang privat` ohne Angabe? Die
+# gemerkte. Gibt es sie hier nicht mehr, aber ein anderes privates Netz: keine,
+# dann gilt das gefundene.
+zugang_gemerkte_adresse() { # <gemerkte|leer>
+  [ -n "$1" ] || return 0
+  if _zugang_adresse_da "$1" || [ -z "$(zugang_private_adresse)" ]; then printf '%s\n' "$1"; fi
+  return 0
+}
+
 # Taugt eine von Hand genannte Adresse? Druckt den Grund, wenn nicht.
 zugang_adresse_pruefen() { # <adresse>
   case "$1" in *:*) echo "Bitte die IPv4-Adresse des privaten Netzes nennen, nicht ${1}."; return 0 ;; esac
@@ -303,7 +313,7 @@ zugang_auffrischen() { # <env-datei>
   [ -f "$datei" ] || return 0
   # Oeffentlich seit vor 0.15.0: den Eingang einmal nachtragen (J71).
   if [ "$(zugang_art "$datei")" = oeffentlich ] && [ -z "$(_ki_env_lesen "$datei" ARASUL_EINGANG)" ]; then
-    zugang_schreiben "$datei" oeffentlich "$(zugang_bindung oeffentlich)"
+    zugang_schreiben "$datei" oeffentlich "$(zugang_bindung oeffentlich)" "$(_ki_env_lesen "$datei" ARASUL_PRIVATE_ADRESSE)"
     return
   fi
   [ "$(zugang_art "$datei")" = privat ] || return 0

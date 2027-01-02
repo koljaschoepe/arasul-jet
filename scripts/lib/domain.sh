@@ -61,3 +61,13 @@ domain_zertifikat_da() { # <name> <geraetezertifikat>
   [ "$(openssl x509 -noout -fingerprint -sha256 <<<"$pem" 2>/dev/null)" != "$eigenes" ] || return 1
   grep -q 'does match' <<<"$(openssl x509 -noout -checkhost "$1" <<<"$pem" 2>/dev/null)"
 }
+
+# Antwortet Arasul unter diesem Namen, Oberflaeche und Backend? Gefragt wird am
+# Geraet selbst; den Weg aus dem Internet hat der Aussteller geprueft. `-k`, weil
+# das Zertifikat schon `domain_zertifikat_da` prueft.
+domain_antwortet() { # <name>
+  local weg
+  for weg in / /api/health; do
+    curl -skf --noproxy '*' --max-time 10 --resolve "$1:443:127.0.0.1" -o /dev/null "https://$1$weg" || return 1
+  done
+}

@@ -144,6 +144,7 @@ attrappe sed 'if [ "$1" = -i ]; then shift; /usr/bin/sed "$1" "$2" > "$2.neu" &&
 [ -x /usr/bin/sed ] || rm -f "$TMP/bin/sed"
 echo 'echo "ERSTAUSGABE $*"' > "$SELBST/scripts/util/erstausgabe.sh"
 schritt15() { # <aktualisierung> <fortsetzung> <konten> <startpasswoerter> [zeilen der .env]
+  mkdir -p "$SELBST/config/secrets"; printf 'Geheim2026x' > "$SELBST/config/secrets/admin_password"
   printf '%b' "${5:-ADMIN_USERNAME=admin\nADMIN_PASSWORD=Geheim2026x\nPOSTGRES_DB=arasul_db\n}" > "$SELBST/.env"
   (cd "$SELBST" || exit 9
    export PATH="$TMP/bin:$PATH"
@@ -156,14 +157,17 @@ schritt15() { # <aktualisierung> <fortsetzung> <konten> <startpasswoerter> [zeil
    erstausgabe_nachlesen() { echo NACHGELESEN; }
    administrator_einrichten; echo "ANZEIGE=${STARTPASSWORT}") 2>&1
 }
-lesbar() { ja grep -q 'Geheim2026x' "$SELBST/.env"; }
+lesbar() { ja grep -q 'Geheim2026x' "$SELBST/.env" "$SELBST/config/secrets/admin_password"; }
 aus="$(schritt15 true false 3 0)"
 pruefe "Update: das Startpasswort steht nicht mehr in der .env" "$(nicht "$(lesbar)")" "$aus"
 pruefe "  der Rest der .env bleibt" "$(ja [ "$(grep -cE '^(ADMIN_USERNAME=admin|ADMIN_PASSWORD=REDACTED_AFTER_BOOTSTRAP|POSTGRES_DB=arasul_db)$' "$SELBST/.env")" = 3 ])"
+pruefe "  die Datei des Docker-Secrets bleibt, aber leer (J78)" "$([ -e "$SELBST/config/secrets/admin_password" ] && [ ! -s "$SELBST/config/secrets/admin_password" ] && echo ja || echo nein)"
 pruefe "  das Konto und die Schluessel bleiben, wie sie sind" "$(nicht "$(ja hat 'ANGELEGT|KIT|ERSTAUSGABE' "$aus")")" "$aus"
 pruefe "  und niemand bekommt das alte Passwort gezeigt" "$(ja hat '^ANZEIGE=$' "$aus")" "$aus"
 aus="$(schritt15 true false 3 0 'ADMIN_PASSWORD=Geheim2026x\nADMIN_PASSWORD=REDACTED_AFTER_BOOTSTRAP\n')"
 pruefe "Update: auch eine zweite, aeltere Zeile wird geraeumt" "$(nicht "$(lesbar)")" "$aus"
+aus="$(schritt15 true false 3 0 'ADMIN_PASSWORD=REDACTED_AFTER_BOOTSTRAP\n')"
+pruefe "Update: steht es nur noch im Docker-Secret, geht es auch dort weg (J78)" "$(nicht "$(lesbar)")" "$aus"
 aus="$(schritt15 true false '' '')"
 pruefe "Gegenprobe: schweigt die Datenbank, bleibt alles stehen" \
   "$([ "$(lesbar)" = ja ] && hat WARNUNG "$aus" && ! hat ANGELEGT "$aus" && echo ja || echo nein)" "$aus"

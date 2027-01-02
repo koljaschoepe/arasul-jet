@@ -52,7 +52,7 @@ case "$1 $2" in
   "info --format") case "$3" in *MemoryLimit*) cat "$A/speichergrenze" ;; *DockerRootDir*) echo "$A" ;; esac ;;
   "inspect --format") cat "$A/proxy" 2>/dev/null || exit 1 ;;
   "version --format") cat "$A/docker-fassung" 2>/dev/null ;;
-  "compose exec") case "$*" in *"AS konten"*) cat "$A/konten" 2>/dev/null || echo 1 ;; *zweiter_faktor*) cat "$A/ohne_faktor" 2>/dev/null ;; *) cat "$A/startpasswoerter" ;; esac ;;
+  "compose exec") case "$*" in *json_build_object*) cat "$A/personen.json" 2>/dev/null ;; *string_agg*) cat "$A/personen" 2>/dev/null ;; *"AS konten"*) cat "$A/konten" 2>/dev/null || echo 1 ;; *zweiter_faktor*) cat "$A/ohne_faktor" 2>/dev/null ;; *) cat "$A/startpasswoerter" ;; esac ;;
   "compose ps") [ ! -e "$A/halb" ] || echo abc ;;
   "compose up") [ ! -e "$A/up-rot" ] || exit 1
     # Einmal halb: der alte Container ist weg, der neue steht noch nicht.
@@ -71,6 +71,8 @@ cat "$A/kerne"
 SH
 attrappe curl <<'SH'
 #!/bin/bash
+# `./arasul domain` fragt Arasul unter dem Namen; "$A/stumm" heisst: keine Antwort.
+case "$*" in *--resolve*) echo "$*" >> "$A/curl.log"; [ ! -e "$A/stumm" ]; exit ;; esac
 printf '%s' "$(cat "$A/registry")"
 SH
 attrappe df <<'SH'
@@ -328,7 +330,20 @@ echo 2 > "$A/ohne_faktor"
 gleich "Administratoren ohne zweiten Faktor: Hinweis, und es geht" 'ja ja' "$(ja z oeffentlich) $(ja grep -q '2 Administrator(en) ohne zweiten Faktor' <<<"$(z oeffentlich)")"
 echo 0 > "$A/ohne_faktor"
 gleich "  mit zweitem Faktor: kein Hinweis" nein "$(ja grep -q 'zweiten Faktor' <<<"$(z oeffentlich)")"
-d() { (cd "$B" && DOMAIN_WARTEN=0 bash ./arasul domain "$@" 2>&1); }
+# Wer noch etwas tun muss, vor dem Oeffnen (J78). Die Abfrage selbst prueft
+# apps/dashboard-backend/__tests__/pg/zugangPersonen.test.js.
+vor="$(cat "$B/.env")"; : > "$A/docker.log"
+echo '{"version" : 1, "startpasswort" : ["petra"]}' > "$A/personen.json"; printf '3\npetra\nadmin, chefin\n' > "$A/personen"
+gleich "pruefen nennt beide Gruppen mit Namen" 'ja ja' "$(ja grep -q 'Startpasswort: *petra$' <<<"$(z pruefen)") $(ja grep -q 'Ohne zweiten Faktor: *admin, chefin ' <<<"$(z pruefen)")"
+gleich "  fuer Programme genau eine Zeile JSON" "$(cat "$A/personen.json")" "$(z pruefen --json)"
+printf '3\n\nadmin\n' > "$A/personen"
+gleich "  niemand mit Startpasswort: die zweite Gruppe rutscht nicht hinein" 'ja ja' "$(ja grep -q 'Startpasswort: *niemand$' <<<"$(z pruefen)") $(ja grep -q 'Ohne zweiten Faktor: *admin ' <<<"$(z pruefen)")"
+printf '0\n\n\n' > "$A/personen"; gleich "  noch kein Konto" ja "$(ja grep -q 'noch kein Konto' <<<"$(z pruefen)")"
+rm "$A/personen" "$A/personen.json"
+gleich "  die Datenbank schweigt: Fehler, und auf stdout nichts" 'nein ' "$(ja z pruefen) $(cd "$B" && bash ./arasul zugang pruefen --json 2>/dev/null)"
+gleich "  unbekannter Schalter: Fehler" nein "$(ja z pruefen --xml)"
+gleich "  geaendert ist nichts" "$vor nein" "$(cat "$B/.env") $(ja grep -q 'compose up' "$A/docker.log")"
+d() { (cd "$B" && DOMAIN_WARTEN=0 DOMAIN_ANTWORT_WARTEN=0 bash ./arasul domain "$@" 2>&1); }
 D=arasul.example.org; mkdir -p "$B/config/traefik/certs"; : > "$B/config/traefik/certs/arasul.crt"
 for n in arasul 203.0.113.10 arasul.local 'a b.de' 'arasul.firma.de;x' -x.de arasul.firma.1; do gleich "Domain '$n': abgelehnt" nein "$(ja d "$n")"; done
 gleich "Domain ohne DNS-Eintrag: abgelehnt" ja "$(ja grep -q 'nirgendwohin' <<<"$(d $D)")"
@@ -339,6 +354,11 @@ echo fremd > "$A/gezeigt"
 gleich "Zertifikat da: gesetzt, Grossschreibung egal" "ja $D" "$(ja d Arasul.Example.ORG) $(wert ARASUL_DOMAIN)"
 gleich "  die Anmeldung kennt den Namen" ja "$(ja grep -q "https://$D" <<<"$(wert ALLOWED_ORIGINS)")"
 gleich "  kein Hinweis auf eine fremde Adresse" nein "$(ja grep -q 'keine dieser Adressen' <<<"$(d $D)")"
+gleich "  gefragt wird Arasul selbst unter dem Namen" ja "$(ja grep -q -- "--resolve $D:443:127.0.0.1 .*https://$D/api/health" "$A/curl.log")"
+: > "$A/stumm"; aus="$(d $D; echo "rc=$?")"
+gleich "Zertifikat da, aber Arasul antwortet dort nicht: kein Erfolg" 'ja ja nein' \
+  "$(ja grep -q '^rc=1$' <<<"$aus") $(ja grep -q 'antwortet dort noch nicht' <<<"$aus") $(ja grep -q 'hat ein oeffentliches' <<<"$aus")"
+gleich "  die Domain bleibt, der zweite Aufruf gelingt" "$D ja" "$(wert ARASUL_DOMAIN) $(rm "$A/stumm"; ja d $D)"
 echo 198.51.100.9 > "$A/dns"; gleich "zeigt woandershin: Hinweis, und es geht" 'ja ja' "$(ja d $D) $(ja grep -q 'keine dieser Adressen' <<<"$(d $D)")"
 gleich "aus: kein Name mehr" 'ja ' "$(ja d aus) $(wert ARASUL_DOMAIN)"
 d $D >/dev/null; z privat >/dev/null
@@ -351,6 +371,19 @@ gleich "firmennetz auf dem Mietserver: abgelehnt" nein "$(ja z firmennetz)"
 gleich "privat mit oeffentlicher Adresse: abgelehnt" nein "$(ja z privat 203.0.113.10)"
 gleich "privat mit Adresse" ja "$(ja z privat 10.0.0.2)"
 gleich "  Traefik hoert dort" 'true 10.0.0.2' "$(cat "$A/proxy")"
+z oeffentlich >/dev/null; z auffrischen >/dev/null
+gleich "oeffentlich: die genannte Adresse bleibt gemerkt" 'oeffentlich 10.0.0.2' "$(wert ARASUL_ZUGANG) $(wert ARASUL_PRIVATE_ADRESSE)"
+z privat >/dev/null
+gleich "  zurueck ohne Angabe: dort hoert Arasul wieder" 'privat true 10.0.0.2' "$(wert ARASUL_ZUGANG) $(cat "$A/proxy")"
+cp "$A/adressen" "$TMP/adr"; printf 'eth0 203.0.113.10/32\n' > "$A/adressen"; z oeffentlich >/dev/null; z privat >/dev/null
+gleich "  die Adresse fehlt gerade: zu, aber gemerkt" 'true 127.0.0.1 10.0.0.2' "$(cat "$A/proxy") $(wert ARASUL_PRIVATE_ADRESSE)"
+cp "$TMP/adr" "$A/adressen"; z auffrischen >/dev/null
+gleich "  sie kommt wieder: nachgezogen" 'true 10.0.0.2' "$(cat "$A/proxy")"
+echo 100.90.1.2 > "$A/tailscale"; printf 'eth0 203.0.113.10/32\ntailscale0 100.90.1.2/32\n' > "$A/adressen"
+gleich "  sie ist weg, ein anderes privates Netz ist da: das gilt, mit Hinweis" 'ja true 100.90.1.2 ' "$(ja grep -q '10.0.0.2 gibt es hier nicht mehr' <<<"$(z privat)") $(cat "$A/proxy") $(wert ARASUL_PRIVATE_ADRESSE)"
+cat "$TMP/adr" >> "$A/adressen"; z privat 10.0.0.2 >/dev/null; z privat automatisch >/dev/null
+gleich "  automatisch: das gefundene Netz statt der genannten Adresse" 'true 100.90.1.2 ' "$(cat "$A/proxy") $(wert ARASUL_PRIVATE_ADRESSE)"
+rm "$A/tailscale"; cp "$TMP/adr" "$A/adressen"; z privat 10.0.0.2 >/dev/null
 echo 'false 10.0.0.2' > "$A/proxy"; z auffrischen >/dev/null
 gleich "auffrischen: ein stehender Traefik startet" 'true 10.0.0.2' "$(cat "$A/proxy")"
 rm "$A/proxy"; : > "$A/docker.log"; z auffrischen >/dev/null

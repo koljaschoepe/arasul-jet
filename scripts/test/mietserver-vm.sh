@@ -128,6 +128,7 @@ pruefe "kein Prozess fiel dem Speicher zum Opfer" "$(ja [ "$opfer" = 0 ])" "$opf
 wert() { als_kunde "sed -n 's/^$1=//p' arasul/.env"; }
 pruefe "die .env: Zugang privat, noch zu, Proxy ohne IPv6" \
   "$(ja [ "$(wert ARASUL_ZUGANG) $(wert ARASUL_BIND_ADRESSE) $(wert DOCKER_PROXY_DISABLE_IPV6)" = 'privat 127.0.0.1 1' ])"
+pruefe "das Startpasswort liegt auch im Docker-Secret nicht mehr" "$(ja als_kunde 'test -e arasul/config/secrets/admin_password && test ! -s arasul/config/secrets/admin_password')"
 [ "$rc" -eq 0 ] || ende
 
 # --- 4. Von aussen ----------------------------------------------------------------------------
@@ -184,12 +185,24 @@ als_kunde 'cd arasul && ./arasul zugang'
 
 # --- 6. Ausdruecklich oeffentlich -------------------------------------------------------------------
 abschnitt "6. Oeffentlich nur ausdruecklich und nie mit Startpasswort"
+# Eine von Hand genannte private Adresse, die kein VPN ist: von selbst faende
+# Arasul sie nicht. In Abschnitt 9 muss `zugang privat` zu ihr zurueckfinden (J78).
+HAND=10.77.0.1
+als_root "ip link add probe0 type dummy; ip addr add $HAND/24 dev probe0; ip link set probe0 up"
+als_kunde "cd arasul && ./arasul zugang privat $HAND"
+pruefe "privat auf einer von Hand genannten Adresse" "$(ja [ "$(wert ARASUL_BIND_ADRESSE)" = "$HAND" ])"
+personen() { als_kunde 'cd arasul && ./arasul zugang pruefen --json' | jq -c "$1"; }
+als_kunde 'cd arasul && ./arasul zugang pruefen'
+aus="$(personen '[(.startpasswort | index("admin") != null), .oeffentlich_moeglich]')"
+pruefe "zugang pruefen nennt vorher, wer noch ein Startpasswort hat" "$(ja [ "$aus" = '[true,false]' ])" "$aus"
 aus="$(als_kunde 'cd arasul && ./arasul zugang oeffentlich' 2>&1)"; rc=$?
 echo "$aus"
 pruefe "abgelehnt, solange ein Startpasswort gilt" "$(ja [ "$rc" -ne 0 ])"
 o="$(offene "$V4")$(offene "$V6")"; pruefe "und nichts ist offen" "$(ja [ -z "$o" ])" "$o"
 als_kunde 'cd arasul && docker exec postgres-db psql -U arasul -d arasul_db -tA -c "SELECT username FROM admin_users WHERE passwort_vom_admin" \
   | while read -r wer; do printf "Eigenes%sPasswort\n" "$RANDOM" | ./arasul reset-password "$wer"; done' | grep -i zurueckgesetzt
+aus="$(personen '[.startpasswort, (.ohne_zweiten_faktor | index("admin") != null), .oeffentlich_moeglich]')"
+pruefe "danach niemand mehr, aber admin ohne zweiten Faktor" "$(ja [ "$aus" = '[[],true,true]' ])" "$aus"
 als_kunde 'cd arasul && ./arasul zugang oeffentlich arasul.example.org'
 pruefe "danach geht es: IPv4" "$(antwortet "$V4" 240)"
 pruefe "danach geht es: IPv6" "$(antwortet "[$V6]" 60)"
@@ -274,8 +287,8 @@ sleep 2
 als_kunde "cd arasul && ./arasul domain $D"; rc=$?
 pruefe "./arasul domain $D" "$(ja [ "$rc" -eq 0 ])" "Rueckgabe $rc"
 [ "$rc" -eq 0 ] || tail -30 "$T/acme/pebble.log"
-# Der Befehl zieht das Backend mit dem neuen Namen nach und wartet nicht darauf.
-pruefe "  Arasul antwortet" "$(antwortet "$V4" 120)"
+# Ohne Warten: Erfolg meldet der Befehl erst, wenn Arasul antwortet (J78).
+pruefe "  Arasul antwortet sofort danach" "$(ja curl -skf --max-time 10 -o /dev/null --resolve "$D:443:$V4" "https://$D/api/health")"
 curl -fsS --cacert "$T/acme/ca.crt" -o "$T/acme/wurzel.pem" https://203.0.113.1:15000/roots/0
 # Ab hier ohne -k: nur ein gueltiges Zertifikat fuer den Namen kommt durch.
 unter() { curl -s --cacert "$T/acme/wurzel.pem" --resolve "$D:443:$V4" --resolve "$D:8443:$V4" --max-time 20 -H "Origin: https://$D" "$@"; }
@@ -321,6 +334,8 @@ pruefe "  mit demselben Zertifikat, ohne ein neues zu holen" "$(ja [ "$(nummer)"
 # --- 9. Zurueck ------------------------------------------------------------------------------------------
 abschnitt "9. Zurueck auf privat"
 als_kunde 'cd arasul && ./arasul zugang privat'
+pruefe "die von Hand genannte Adresse gilt wieder" "$(ja [ "$(wert ARASUL_BIND_ADRESSE)" = "$HAND" ])" "$(wert ARASUL_BIND_ADRESSE)"
+als_kunde 'cd arasul && ./arasul zugang privat automatisch'
 pruefe "die Domain ist damit aus" "$(ja [ -z "$(wert ARASUL_DOMAIN)" ])"
 nur_privat "zurueck auf privat"
 aus="$(openssl s_client -connect "$WG:443" -servername "$D" </dev/null 2>/dev/null | openssl x509 -noout -issuer)"

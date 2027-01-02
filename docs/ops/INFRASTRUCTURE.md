@@ -82,14 +82,14 @@ All config under `config/traefik/`:
 | ------------------------- | ------------------------------------------------------- |
 | `traefik.yml`             | Static config: entrypoints, providers, logging, metrics |
 | `dynamic/routes.yml`      | HTTP routers and service definitions (priority 1-110)   |
-| `dynamic/middlewares.yml` | Rate limits, forward-auth, security headers, compress   |
+| `dynamic/middlewares.yml` | Rate limits, security headers, compress                 |
 | `dynamic/tls.yml`         | Self-signed cert, TLS 1.2+ with strong cipher suites    |
 
 **Entrypoints**:
 
 - `:80` (web) -- auto-redirects to HTTPS
 - `:443` (websecure) -- all routers use this
-- `:8080` (traefik) -- dashboard/ping, bound to `127.0.0.1` only
+- `:8080` (traefik) -- ping and metrics, bound to `127.0.0.1` only
 
 **Providers**:
 
@@ -101,7 +101,6 @@ All config under `config/traefik/`:
 | Priority | Router                | Rule                                          |
 | -------- | --------------------- | --------------------------------------------- |
 | 50       | apps-me, apps-me-test | `/apps/<id>/api/me`, `/apps/<id>/test/api/me` |
-| 35       | traefik-dashboard     | `/api/traefik`                                |
 | 30       | apps-frontend         | `/apps`                                       |
 | 25       | auth-probe-api        | `/api/auth/session`, `/api/auth/needs-setup`  |
 | 20       | auth-api              | `/api/auth`                                   |
@@ -113,10 +112,10 @@ The direct routes `/models` and `/embeddings` (straight to Ollama and the
 embedding service, past backend and queue) were removed on 2026-10-06; models
 go through `/api/models`, embeddings through `/v1/embeddings`.
 
-**Authentication middlewares**:
+**Authentication**: each app brings its own forward auth through its container
+labels (`services/app/appContainer.js`). Traefik's own dashboard is off; the
+route `/api/traefik` only ever answered 404 and was removed (J78).
 
-- `forward-auth`: JWT verification via `http://dashboard-backend:3001/api/auth/verify` (cookie or Authorization header), administrators only
-- `basicAuth-traefik`: htpasswd hash for Traefik dashboard
 - Hashes generated at bootstrap (`./arasul bootstrap`) or manually via `scripts/security/generate-htpasswd.sh`
 
 **SSE/streaming**: `serversTransports.sse-transport` with 600s timeout, `flushInterval: 1ms` on backend service. Compression middleware excludes `text/event-stream`.
@@ -176,6 +175,10 @@ Defined in `compose/compose.secrets.yaml`. Secret files stored in `config/secret
 | `admin_password`    | `config/secrets/admin_password`    | backend              |
 
 Secrets are mounted at `/run/secrets/<name>` and read via `*_FILE` environment variables (e.g., `POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password`). Backend uses `resolveSecrets.js` to read these.
+
+`admin_password` is emptied as soon as the administrator exists, together with
+`ADMIN_PASSWORD` in `.env` (`redact_plaintext_password` in `arasul`, J78). The
+empty file stays, because Compose mounts it.
 
 ## Security
 

@@ -282,7 +282,8 @@ der Modelle regelt das Gerät selbst nach Nutzung.
   Einrichtung steht oben als Hinweis: er läuft nicht ab, also ersetzen oder
   widerrufen Sie ihn. „Neuer Schlüssel“ legt einen an und fragt, ob er einen
   bisherigen ersetzt; ohne Ihre Wahl gelten beide. Angezeigt wird der neue nur
-  einmal.
+  einmal. Darunter stehen unter „Andere Schlüssel“ die übrigen, mit denen andere
+  Programme das Gerät aufrufen; auch sie lassen sich widerrufen.
 - **Hilfe:** der Export für uns, wenn etwas nicht läuft. „Export ansehen“ zeigt
   die ganze Datei, „Herunterladen“ speichert genau diesen Text. Darin stehen
   Zustand, Zahlen und Zeitpunkte, keine Passwörter, keine Namen und nichts aus
@@ -1317,10 +1318,12 @@ Soll die Oberfläche öffentlich im Internet stehen, wählen Sie das ausdrückli
 
 1. Startpasswort wechseln: im privaten Netz anmelden oder am Server
    `./arasul reset-password admin`.
-2. `./arasul zugang oeffentlich arasul.ihre-firma.de`, der Name ist freiwillig.
+2. Nachsehen, wer noch etwas tun muss: `./arasul zugang pruefen` nennt alle mit
+   Startpasswort und alle Administratoren ohne zweiten Faktor. Es ändert nichts.
+3. `./arasul zugang oeffentlich arasul.ihre-firma.de`, der Name ist freiwillig.
    Arasul lehnt ab, solange noch jemand ein Startpasswort hat.
 
-3. Melden Sie sich an. Ohne zweiten Faktor zeigt Arasul Administratoren jetzt nur
+4. Melden Sie sich an. Ohne zweiten Faktor zeigt Arasul Administratoren jetzt nur
    noch dessen Einrichtung: QR-Code mit einer Authenticator-App lesen, Code
    eingeben, Wiederherstellungscodes aufheben. Danach öffnet sich alles andere.
    Das gilt auch für jeden später angelegten Administrator.
@@ -1336,13 +1339,15 @@ A-Eintrag auf den Server. Dann am Server:
 ./arasul domain arasul.ihre-firma.de
 ```
 
-Arasul holt ein öffentliches Zertifikat und erneuert es selbst. Port 443 muss aus
+Arasul holt ein öffentliches Zertifikat und erneuert es selbst. Der Befehl ist
+fertig, wenn Arasul unter dem Namen antwortet. Port 443 muss aus
 dem Internet offen sein. Zurück geht es mit `./arasul domain aus`.
 
 **IPv6:** Arasul öffnet es nur, wenn sich Aufrufer dort unterscheiden lassen
 (Docker ab Version 28). Sonst bleibt es bei IPv4, und `./arasul zugang` sagt das.
 
-Zurück ins private Netz geht es mit `./arasul zugang privat`; eine Domain ist damit aus. Legen Sie im öffentlichen Betrieb
+Zurück ins private Netz geht es mit `./arasul zugang privat`; eine Domain ist damit aus. Haben Sie die private
+Adresse früher selbst genannt, gilt sie wieder. Legen Sie im öffentlichen Betrieb
 neue Personen an, kommen diese mit dem Startpasswort nur bis zur Seite, auf der
 sie ein eigenes wählen. Erst danach öffnen sich Apps und Firmenordner.
 

@@ -1550,6 +1550,16 @@ redact_plaintext_password() {
         return 0
     fi
 
+    # Dasselbe Passwort liegt als Docker-Secret daneben (J78). Leeren und nicht
+    # loeschen: Compose haengt die Datei ein und startet ohne sie nicht.
+    if [ -s config/secrets/admin_password ]; then
+        if : 2>/dev/null > config/secrets/admin_password; then
+            log_success "Startpasswort aus config/secrets entfernt (Sicherheit)"
+        else
+            log_warning "Konnte das Startpasswort nicht aus config/secrets/admin_password entfernen"
+        fi
+    fi
+
     # Nichts zu tun, wenn keine Zeile mehr einen Wert traegt. Jede Zeile, nicht
     # nur die letzte: es gab Geraete mit zweien (`services/werksreset`).
     local offen
@@ -2052,6 +2062,55 @@ ohne_zweiten_faktor() {
         -c "SELECT count(*) FROM admin_users u WHERE u.role = 'admin' AND u.is_active AND NOT EXISTS (SELECT 1 FROM zweiter_faktor z WHERE z.user_id = u.id AND z.aktiv_seit IS NOT NULL)" 2>/dev/null | tr -dc '0-9' || true
 }
 
+# Wer muss vor dem Oeffnen noch etwas tun? Liest nur (J78). Mit `--json` eine
+# Zeile fuer Programme, das Ara-Kit liest sie; Felder kommen hinzu, keines faellt
+# weg. Dieselben Bedingungen wie `startpasswoerter`, `konten` und
+# `ohne_zweiten_faktor`, nur mit den Namen.
+zugang_personen() { # json | text
+    local was
+    if [ "$1" = json ]; then
+        was="json_build_object('version', 1, 'konten', k.zahl,
+            'startpasswort', coalesce(json_agg(p.username ORDER BY p.username) FILTER (WHERE p.start), '[]'),
+            'administratoren', coalesce(json_agg(p.username ORDER BY p.username) FILTER (WHERE p.admin), '[]'),
+            'ohne_zweiten_faktor', coalesce(json_agg(p.username ORDER BY p.username) FILTER (WHERE p.admin AND NOT p.faktor), '[]'),
+            'oeffentlich_moeglich', k.zahl > 0 AND count(*) FILTER (WHERE p.start) = 0)"
+    else
+        was="k.zahl || E'\\n' || coalesce(string_agg(p.username, ', ' ORDER BY p.username) FILTER (WHERE p.start), '')
+            || E'\\n' || coalesce(string_agg(p.username, ', ' ORDER BY p.username) FILTER (WHERE p.admin AND NOT p.faktor), '')"
+    fi
+    docker compose exec -T postgres-db psql -U arasul -d arasul_db -tA -v ON_ERROR_STOP=1 -c "
+        SELECT ${was}
+          FROM (SELECT count(*) AS zahl FROM admin_users) k
+          LEFT JOIN (SELECT u.username, u.role = 'admin' AS admin, u.passwort_vom_admin AS start,
+                       EXISTS (SELECT 1 FROM zweiter_faktor z WHERE z.user_id = u.id AND z.aktiv_seit IS NOT NULL) AS faktor
+                  FROM admin_users u WHERE u.is_active) p ON true
+         GROUP BY k.zahl" </dev/null 2>/dev/null || true
+}
+
+zugang_pruefen() { # [--json]
+    local art=text lage zahl start ohne
+    case "${1:-}" in
+        '') ;;
+        --json) art=json ;;
+        *) log_error "Aufruf: ./arasul zugang pruefen [--json]"; exit 1 ;;
+    esac
+    lage="$(zugang_personen "$art")"
+    if [ -z "$lage" ]; then
+        log_error "Die Datenbank antwortet nicht; wer noch etwas tun muss, ist offen." >&2
+        exit 1
+    fi
+    if [ "$art" = json ]; then printf '%s\n' "$lage"; return 0; fi
+    { read -r zahl; read -r start || true; read -r ohne || true; } <<<"$lage"
+    if [ "$zahl" = 0 ]; then
+        echo "Es gibt noch kein Konto. Oeffentlich wird Arasul erst nach der Ersteinrichtung."
+        return 0
+    fi
+    echo "Startpasswort:          ${start:-niemand}"
+    [ -z "$start" ] || echo "  Erst ein eigenes waehlen, vorher wird Arasul nicht oeffentlich."
+    echo "Ohne zweiten Faktor:    ${ohne:-niemand} (nur Administratoren)"
+    [ -z "$ohne" ] || echo "  Einrichten unter Einstellungen > Zweiter Faktor, sonst geht es oeffentlich nur bis dorthin."
+}
+
 # Die Anmeldung nimmt nur bekannte Adressen an. Private kennt das Backend, die
 # oeffentlichen dieses Rechners und seinen Namen im Internet nicht.
 zugang_adressen_erlauben() { # [name oder adresse, unter der man ihn erreicht]
@@ -2082,6 +2141,7 @@ zugang_zeigen() {
             if [ "$bindung" = "$ZUGANG_LOKAL" ]; then
                 echo "Zugang: nur ueber ein privates Netz, und es ist noch keines verbunden."
                 echo "  Tailscale oder WireGuard einrichten; Arasul hoert dann von selbst dort."
+                [ -z "$(_ki_env_lesen .env ARASUL_PRIVATE_ADRESSE)" ] || echo "  Genannt ist $(_ki_env_lesen .env ARASUL_PRIVATE_ADRESSE), und die gibt es hier gerade nicht."
                 echo "  Eine andere private Adresse nennen: ./arasul zugang privat <adresse>"
             else
                 echo "Zugang: nur ueber das private Netz, $(zugang_basis_url .env)/"
@@ -2104,16 +2164,31 @@ zugang_zeigen() {
 }
 
 cmd_zugang() {
-    local wahl="${1:-}" adresse="${2:-}" satz zahl grund davor
+    local wahl="${1:-}" adresse="${2:-}" satz zahl grund davor gemerkt
     [ -f .env ] || { log_error "Hier ist Arasul noch nicht installiert"; exit 1; }
     case "$wahl" in
         '') zugang_zeigen; return 0 ;;
         auffrischen) zugang_nachziehen; return 0 ;;
+        pruefen) zugang_pruefen "$adresse"; return 0 ;;
+    esac
+    # Die von Hand genannte private Adresse bleibt gemerkt, auch waehrend das
+    # Geraet oeffentlich ist: `zugang privat` findet sonst nicht zurueck (J78).
+    gemerkt="$(_ki_env_lesen .env ARASUL_PRIVATE_ADRESSE)"
+    case "$wahl" in
         privat)
-            if [ -n "$adresse" ]; then
-                satz="$(zugang_adresse_pruefen "$adresse")"
-                [ -z "$satz" ] || { log_error "$satz"; exit 1; }
-            fi
+            case "$adresse" in
+                automatisch) adresse='' ;;
+                '')
+                    adresse="$(zugang_gemerkte_adresse "$gemerkt")"
+                    if [ -n "$gemerkt" ] && [ -z "$adresse" ]; then
+                        log_info "Die genannte Adresse ${gemerkt} gibt es hier nicht mehr; es gilt das gefundene private Netz."
+                    fi
+                    ;;
+                *)
+                    satz="$(zugang_adresse_pruefen "$adresse")"
+                    [ -z "$satz" ] || { log_error "$satz"; exit 1; }
+                    ;;
+            esac
             ;;
         firmennetz)
             grund="$(zugang_oeffentlicher_grund)"
@@ -2122,6 +2197,7 @@ cmd_zugang() {
                 log_info "Entweder ./arasul zugang privat oder ausdruecklich ./arasul zugang oeffentlich"
                 exit 1
             fi
+            adresse="$gemerkt"
             ;;
         oeffentlich)
             zahl="$(startpasswoerter)"
@@ -2135,7 +2211,8 @@ cmd_zugang() {
             fi
             if [ "$zahl" -gt 0 ]; then
                 log_error "Noch ${zahl} Person(en) mit Startpasswort. Oeffentlich wird Arasul erst danach."
-                log_info "Selbst anmelden und wechseln, oder hier: ./arasul reset-password $(env_wert ADMIN_USERNAME admin)"
+                log_info "Selbst anmelden und wechseln, oder hier: ./arasul reset-password <person>"
+                log_info "Wer das ist, sagt: ./arasul zugang pruefen"
                 exit 1
             fi
             if [ -n "$adresse" ] && ! [[ "$adresse" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
@@ -2143,11 +2220,11 @@ cmd_zugang() {
                 exit 1
             fi
             zugang_adressen_erlauben "$(tr 'A-Z' 'a-z' <<<"$adresse")" || { log_error "Die Anmeldung kennt die neue Adresse nicht: ./arasul logs dashboard-backend"; exit 1; }
-            adresse=''
+            adresse="$gemerkt"
             ;;
-        *) log_error "Aufruf: ./arasul zugang [privat [adresse] | firmennetz | oeffentlich [name]]"; exit 1 ;;
+        *) log_error "Aufruf: ./arasul zugang [pruefen [--json] | privat [adresse|automatisch] | firmennetz | oeffentlich [name]]"; exit 1 ;;
     esac
-    davor=("$(zugang_art .env)" "$(_ki_env_lesen .env ARASUL_BIND_ADRESSE)" "$(_ki_env_lesen .env ARASUL_PRIVATE_ADRESSE)" "$(_ki_env_lesen .env ARASUL_EINGANG)")
+    davor=("$(zugang_art .env)" "$(_ki_env_lesen .env ARASUL_BIND_ADRESSE)" "$gemerkt" "$(_ki_env_lesen .env ARASUL_EINGANG)")
     zugang_schreiben .env "$wahl" "$(zugang_bindung "$wahl" "$adresse")" "$adresse" || { log_error ".env ist nicht zu schreiben"; exit 1; }
     # Ohne den Weg aus dem Internet laesst sich das Zertifikat nicht erneuern (J71).
     if [ "$wahl" != oeffentlich ] && [ -n "$(domain_name .env)" ]; then
@@ -2276,7 +2353,18 @@ cmd_domain() {
     done
     trap - INT TERM
     domain_dienste_nachziehen
-    log_success "https://${wahl}/ hat ein oeffentliches Zertifikat. Es erneuert sich von selbst."
+    # Das Backend startet dabei neu. Erfolg heisst: unter dem Namen antwortet es (J78).
+    log_info "Das Zertifikat ist da. Warten, bis Arasul unter ${wahl} antwortet."
+    frist=$((SECONDS + ${DOMAIN_ANTWORT_WARTEN:-180}))
+    until domain_antwortet "$wahl"; do
+        if [ "$SECONDS" -ge "$frist" ]; then
+            log_error "Das Zertifikat fuer ${wahl} ist da, aber Arasul antwortet dort noch nicht."
+            log_info "Die Domain bleibt gesetzt. Nachsehen: ./arasul status, danach noch einmal ./arasul domain ${wahl}"
+            exit 1
+        fi
+        sleep 2
+    done
+    log_success "https://${wahl}/ antwortet und hat ein oeffentliches Zertifikat. Es erneuert sich von selbst."
 }
 
 # Start command
@@ -2563,6 +2651,7 @@ cmd_help() {
     echo "  logs [service]    - Show logs (optionally for a specific service)"
     echo "  update            - Update to latest version"
     echo "  zugang [privat|firmennetz|oeffentlich] - Zeigen oder waehlen, wer dieses Geraet erreicht"
+    echo "  zugang pruefen [--json] - Wer vor dem Oeffnen noch ein Startpasswort oder keinen zweiten Faktor hat"
     echo "  domain [name|aus] - Eigene Domain mit oeffentlichem Zertifikat (nur bei Zugang oeffentlich)"
     echo "  mdns              - Configure mDNS (arasul.local)"
     echo "  modell [kennung]  - Standardmodell holen und Digest pruefen (Vorgabe: LLM_MODEL)"

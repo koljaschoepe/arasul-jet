@@ -795,9 +795,35 @@ Docker-Watchdog die Bindung innerhalb einer Minute nach. Ansehen und ändern:
 
 ```bash
 ./arasul zugang                              # wer dieses Gerät erreicht
-./arasul zugang privat [adresse]             # nur das private Netz
+./arasul zugang pruefen [--json]             # wer vor dem Öffnen noch etwas tun muss
+./arasul zugang privat [adresse|automatisch] # nur das private Netz
 ./arasul zugang oeffentlich [name]           # alle Adressen; name = Domain des Servers
 ```
+
+**Die private Adresse bleibt gemerkt (J78).** Eine mit `zugang privat <adresse>`
+genannte steht in `ARASUL_PRIVATE_ADRESSE`, auch während das Gerät öffentlich ist;
+`zugang privat` ohne Angabe kehrt zu ihr zurück. Gibt es sie am Gerät nicht mehr,
+aber ein anderes privates Netz, gilt das. `zugang privat automatisch` vergisst sie.
+
+**`zugang pruefen` liest nur (J78).** Es nennt, wer noch ein Startpasswort und
+welcher Administrator keinen zweiten Faktor hat. Mit `--json` kommt eine Zeile,
+die das Ara-Kit liest:
+
+```json
+{
+  "version": 1,
+  "konten": 3,
+  "startpasswort": ["petra"],
+  "administratoren": ["admin", "chefin"],
+  "ohne_zweiten_faktor": ["chefin"],
+  "oeffentlich_moeglich": false
+}
+```
+
+`oeffentlich_moeglich` heißt: `zugang oeffentlich` lehnt nicht wegen der Konten
+ab. Ein fehlender zweiter Faktor hindert es nicht. Antwortet die Datenbank nicht,
+bleibt die Ausgabe leer und die Rückgabe ist 1. Ein Gerät vor 0.23.0 kennt den
+Befehl nicht, Rückgabe ebenfalls 1.
 
 `--zugang oeffentlich` installiert deshalb erst einmal `privat` und nennt am
 Ende die zwei Schritte: Passwort wechseln, dann `./arasul zugang oeffentlich`.
