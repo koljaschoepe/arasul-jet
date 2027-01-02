@@ -169,7 +169,8 @@ sauber() { # <Beschriftung> <datei>
     "$(if grep -qE '[^ ]@[^ ]|([0-9]{1,3}\.){3}[0-9]{1,3}' "$2"; then echo nein; else echo ja; fi)"
 }
 zeige() { # <datei>: nur wenn kein Marker darin steht, auch wenn sonst etwas rot ist
-  if cat "$T"/m/* | grep -qiFf - "$1"; then echo "       (nicht gezeigt, ein Marker steht darin)"; else sed 's/^/       /' "$1"; fi
+  cat "$T"/m/* > "$T/alle"
+  if grep -qiFf "$T/alle" "$1"; then echo "       (nicht gezeigt, ein Marker steht darin)"; else sed 's/^/       /' "$1"; fi
 }
 traegt() { # <Beschriftung> <datei> <text>
   pruefe "$1: nennt: $3" "$(ja grep -qF -- "$3" "$2")"
