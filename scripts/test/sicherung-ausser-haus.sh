@@ -74,9 +74,9 @@ PERL
   printf '#!/bin/sh\nexec "$@"\n' >"$TMP/bin/setsid"
   chmod +x "$TMP/bin/flock" "$TMP/bin/setsid"
 fi
-# Das flock im Image (busybox) kennt kein `-w`; hier auch keines.
+# Das flock im Image (busybox) kennt kein `-w`; hier auch keines. `-a flock`: busybox erkennt sich am Namen.
 mv "$TMP/bin/flock" "$TMP/bin/flock.echt" 2>/dev/null || ln -s "$(command -v flock)" "$TMP/bin/flock.echt"
-printf '#!/bin/bash\n[ "$1" != -w ] || { echo "flock: unrecognized option: w" >&2; exit 1; }\nexec "%s" "$@"\n' "$TMP/bin/flock.echt" >"$TMP/bin/flock"
+printf '#!/bin/bash\n[ "$1" != -w ] || { echo "flock: unrecognized option: w" >&2; exit 1; }\nexec -a flock "%s" "$@"\n' "$TMP/bin/flock.echt" >"$TMP/bin/flock"
 chmod +x "$TMP/bin/flock"
 PATH="$TMP/bin:$PATH"
 
