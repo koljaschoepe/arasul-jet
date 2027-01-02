@@ -91,10 +91,11 @@ echo "$KARTE" > "$T/m/schluessel"
 echo "$TOK" > "$T/m/sitzung"
 hostname > "$T/m/geraetename"
 ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' > "$T/m/adresse"
+# In den Dateien steht auch Anleitung; ein Geheimnis ist ein langes Wort mit Ziffer.
 {
   sed -nE 's/^[A-Z0-9_]*(PASSWORD|PASSWORT|SECRET|TOKEN|KEY|SCHLUESSEL)[A-Z0-9_]*=//p' "$GERAET/.env" | tr -d "\"'"
   sudo find "$GERAET/config/secrets" -type f -exec sh -c 'for d; do head -c 4096 "$d"; echo; done' sh {} +
-} | awk 'length($0) >= 12' | sort -u > "$T/m/geheimnisse"
+} | tr -s '[:space:]' '\n' | awk 'length($0) >= 12 && /[0-9]/' | sort -u > "$T/m/geheimnisse"
 for art in "$T"/m/*; do
   pruefe "Marker: $(basename "$art")" "$(ja test -s "$art")" "$(wc -l < "$art")"
 done
@@ -121,8 +122,8 @@ pruefe "eine App ist eingespielt" "$(ja [ "$CODE" = 201 ])" "HTTP $CODE $(feld .
 
 # Freitext, wo der Betrieb ihn hinschreibt, auch in Spalten, die der Export liest.
 sql > "$T/sql.log" 2>&1 <<SQL
-INSERT INTO flow_runs (flow_name, app_id, stand, status, ausloeser, titel, error)
-  VALUES ('$APP', '$APP', 'test', 'fehler', 'hand', '$INHALT', '$INHALT $MAIL');
+INSERT INTO flow_runs (user_id, flow_name, app_id, stand, status, ausloeser, titel, error)
+  VALUES ((SELECT min(id) FROM admin_users), '$APP', '$APP', 'test', 'fehler', 'hand', '$INHALT', '$INHALT $MAIL');
 INSERT INTO self_healing_events (event_type, severity, description, action_taken, service_name, success)
   VALUES ('$INHALT', 'WARNING', '$INHALT', '$INHALT', '$APP', false);
 INSERT INTO update_events (version_from, version_to, status, source, initiated_by, error_message)

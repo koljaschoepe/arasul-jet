@@ -1558,7 +1558,8 @@ jobs:
           docker ps -a || true
           for d in dashboard-backend reverse-proxy docker-proxy; do
             echo "::group::logs $d"
-            docker logs --tail 80 "$d" 2>&1 || true
+            # Ohne die Zeilen, mit denen die Probe ihre Marker legt.
+            docker logs --tail 300 "$d" 2>&1 | grep -v 'Error generating token' | tail -80 || true
             echo "::endgroup::"
           done
 
