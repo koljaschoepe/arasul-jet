@@ -58,6 +58,12 @@ describe('Postgres-Codes im Fehlerpfad', () => {
     expect(doppelt.status).toBe(409);
     const fk = await request(appMit(pgFehler('23503', 'fk violation'))).get('/x');
     expect(fk.status).toBe(400);
+    expect(fk.body.error.message).toMatch(/verweist auf etwas, das es auf diesem Gerät nicht gibt/);
+    const haengt = await request(
+      appMit(pgFehler('23503', 'update or delete on table "apps" violates foreign key constraint'))
+    ).get('/x');
+    expect(haengt.status).toBe(400);
+    expect(haengt.body.error.message).toMatch(/wird noch verwendet/);
   });
 
   it('ein unbekannter Fehler bleibt 500', async () => {

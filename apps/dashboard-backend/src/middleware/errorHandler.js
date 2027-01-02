@@ -135,7 +135,10 @@ const errorHandler = (err, req, res, next) => {
   } else if (err.code === '23503') {
     // PostgreSQL foreign key violation
     statusCode = 400;
-    message = 'Invalid reference';
+    // Zwei Faelle, ein Code: das Ziel fehlt, oder es haengt noch etwas daran.
+    message = /^update or delete/.test(err.message || '')
+      ? 'Das wird noch verwendet und lässt sich deshalb nicht löschen oder ändern.'
+      : 'Die Anfrage verweist auf etwas, das es auf diesem Gerät nicht gibt.';
     code = 'VALIDATION_ERROR';
     logger.warn(`${req.method} ${req.originalUrl}: FK violation`, errorContext);
   } else if (err.code === '22P02') {
