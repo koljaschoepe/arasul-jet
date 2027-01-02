@@ -421,8 +421,10 @@ pruefe "Zielwechsel waehrend der Uebertragung: gelingt, am alten Ziel bleibt kei
   "$(gleich "$gesehen $(jq -r .ok <<<"$(ergebnis "$aus")") $(ls "$ZREPO/locks" | wc -l | tr -d ' ')" "ja true 0")" "$gesehen $(ergebnis "$aus") $(ls "$ZREPO/locks")"
 cp "$TMP/ziel.alt" "$BACKUP_DIR/ausser-haus/ziel.enc"
 printf '%s\n' "$alt_bericht" >"$BACKUP_DIR/ziel_bericht.json"
-haus uebertragen >/dev/null
 rm -f "$APPS_BACKUP_DIR/demo/gross.bin"
+# Der juengste Stand ist wieder klein: er muss unten auf das kleine Ziel passen.
+sichere "2026-09-15 07:00:00"
+haus uebertragen >/dev/null
 
 # Ein volles Ziel (tmpfs ueber sudo, also in der CI).
 if [ "$(uname)" = Linux ] && sudo -n true 2>/dev/null; then
@@ -435,7 +437,7 @@ if [ "$(uname)" = Linux ] && sudo -n true 2>/dev/null; then
     ARASUL_ZIEL="$(ziel_sftp "$TMPFS/a" "$FP")" haus setzen >/dev/null
     haus uebertragen >/dev/null
     vorher=$(jq '.staende | length' "$BACKUP_DIR/ziel_staende.json")
-    head -c 30000000 /dev/urandom >"$APPS_BACKUP_DIR/demo/gross2.bin"
+    head -c 60000000 /dev/urandom >"$APPS_BACKUP_DIR/demo/gross2.bin"
     STAND_ZEIT="2026-09-16 03:00:00" stand_sichern "$(stand_repo "$BACKUP_DIR" "$S")" "$S" "${QUELLEN[@]}"
     haus uebertragen >/dev/null
     bericht '.status + " " + .fehler.art' >"$TMP/voll"
