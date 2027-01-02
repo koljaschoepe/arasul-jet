@@ -19,6 +19,8 @@ source "${SCRIPT_DIR}/scripts/lib/zugang.sh"
 source "${SCRIPT_DIR}/scripts/lib/domain.sh"
 # shellcheck source=scripts/lib/vorabpruefung.sh
 source "${SCRIPT_DIR}/scripts/lib/vorabpruefung.sh"
+# shellcheck source=scripts/lib/fassung.sh
+source "${SCRIPT_DIR}/scripts/lib/fassung.sh"
 # shellcheck source=scripts/lib/fertige-images.sh
 source "${SCRIPT_DIR}/scripts/lib/fertige-images.sh"
 
@@ -269,6 +271,10 @@ wait_for_healthy() {
 
 # Banner
 show_banner() {
+    # Die Fassung aus dem Bau, nie eine feste Zahl (J88). Kennt der Baum keine,
+    # steht hier nur der Name.
+    local fassung
+    fassung="$(fassung_aus_bau "$SCRIPT_DIR")" || fassung=""
     echo ""
     echo -e "${GREEN}"
     echo "    _                        _ "
@@ -277,7 +283,7 @@ show_banner() {
     echo " / ___ \| | | (_| \__ \ |_| | |"
     echo "/_/   \_\_|  \__,_|___/\__,_|_|"
     echo ""
-    echo "Edge AI Platform - Version 1.0.0"
+    echo "Arasul${fassung:+ ${fassung}}"
     echo -e "${NC}"
 }
 
@@ -514,7 +520,7 @@ validate_hardware() {
     echo ""
 
     log_success "=== Hardware Validation Complete ==="
-    log_info "Passed: $validation_passed checks"
+    [ "$validation_passed" -eq 0 ] || log_info "Passed: $validation_passed checks"
     if [ $warnings -gt 0 ]; then
         log_warning "Warnings: $warnings (non-critical)"
     fi
@@ -722,7 +728,7 @@ gib_data_dem_benutzer() {
 # Run interactive setup to generate .env
 run_interactive_setup() {
     if [ -f "${SCRIPT_DIR}/scripts/interactive_setup.sh" ]; then
-        bash "${SCRIPT_DIR}/scripts/interactive_setup.sh"
+        ARASUL_SETUP_TEIL=ja bash "${SCRIPT_DIR}/scripts/interactive_setup.sh"
         if [ $? -ne 0 ]; then
             log_error "Setup abgebrochen"
             exit 1
@@ -740,14 +746,14 @@ apply_jetson_profile() {
         # Skip if interactive_setup already embedded the profile in .env
         if grep -q "^JETSON_PROFILE=" .env 2>/dev/null; then
             local existing_profile=$(env_wert JETSON_PROFILE)
-            log_info "Jetson-Profil bereits in .env vorhanden: ${existing_profile} (ueberspringe)"
+            log_info "Geraeteprofil steht schon in der .env: ${existing_profile}"
             return 0
         fi
 
-        log_info "Wende Jetson-Profil an..."
+        log_info "Wende Geraeteprofil an..."
         bash "$detect_script" generate >/dev/null 2>&1 || true
         bash "$detect_script" apply >/dev/null 2>&1 || true
-        log_success "Jetson-Profil angewendet"
+        log_success "Geraeteprofil angewendet"
     fi
 }
 
@@ -968,17 +974,25 @@ init_admin_user() {
     if [ -z "$admin_hash" ] || [ "$admin_hash" = "GENERATE_ON_FIRST_START" ]; then
         log_info "Generiere Passwort-Hash..."
 
+        # Der Platzhalter ist kein Hash: er darf nie in der Datenbank landen.
+        admin_hash=""
+
         # Methode 1: htpasswd
         if command -v htpasswd &>/dev/null; then
-            admin_hash=$(htpasswd -nbB -C 12 "" "$admin_pass" | cut -d: -f2)
-        # Methode 2: Backend-Container (bcryptjs)
-        elif grep -qx dashboard-backend <<<"$(docker compose ps --status running --services 2>/dev/null)"; then
-            admin_hash=$(docker compose exec -T dashboard-backend \
-                node -e "const b=require('bcryptjs');process.stdout.write(b.hashSync(process.argv[1],12))" "$admin_pass" \
-                2>/dev/null)
+            admin_hash=$(htpasswd -nbB -C 12 "" "$admin_pass" 2>/dev/null | cut -d: -f2) || admin_hash=""
+        fi
+        # Methode 2: Backend-Container, auf einem frischen Server der uebliche Weg.
+        # `bcrypt` und nicht `bcryptjs`: das liegt dort nicht, und dieser Weg
+        # schlug bis 0.20.0 immer fehl. Dann fehlte auch der Kit-Schluessel (J88).
+        # Das Passwort geht ueber stdin, nicht in die Prozessliste.
+        if [ -z "$admin_hash" ]; then
+            admin_hash=$(printf '%s' "$admin_pass" | docker compose exec -T dashboard-backend \
+                node -e "process.stdout.write(require('bcrypt').hashSync(require('fs').readFileSync(0,'utf8'),12))" \
+                2>/dev/null) || admin_hash=""
+        fi
         # Methode 3: Python3 bcrypt
-        elif command -v python3 &>/dev/null && python3 -c "import bcrypt" 2>/dev/null; then
-            admin_hash=$(printf '%s' "$admin_pass" | python3 -c "import sys,bcrypt; pw=sys.stdin.buffer.read(); print(bcrypt.hashpw(pw, bcrypt.gensalt(12)).decode())")
+        if [ -z "$admin_hash" ] && command -v python3 &>/dev/null && python3 -c "import bcrypt" 2>/dev/null; then
+            admin_hash=$(printf '%s' "$admin_pass" | python3 -c "import sys,bcrypt; pw=sys.stdin.buffer.read(); print(bcrypt.hashpw(pw, bcrypt.gensalt(12)).decode())") || admin_hash=""
         fi
 
         if [ -z "$admin_hash" ]; then
@@ -1292,9 +1306,9 @@ run_smoke_tests() {
     # Jetson-Profil pruefen
     local profile=$(env_wert JETSON_PROFILE)
     if [ -n "$profile" ]; then
-        log_success "Jetson-Profil: ${profile}"
+        log_success "Geraeteprofil: ${profile}"
     else
-        log_warning "Kein Jetson-Profil in .env"
+        log_warning "Kein Geraeteprofil in .env"
         warnings=1
     fi
 
@@ -1546,7 +1560,7 @@ harden_production_security() {
     if [ "${AKTUALISIERUNG:-false}" = "true" ] && [ "${FORTSETZUNG:-false}" != "true" ]; then
         zusatz+=(--aktualisierung)
     fi
-    bash "${SCRIPT_DIR}/scripts/security/haerten.sh" "${zusatz[@]+"${zusatz[@]}"}" || true
+    ARASUL_PROTOKOLL="${BOOTSTRAP_LOG:-}" bash "${SCRIPT_DIR}/scripts/security/haerten.sh" "${zusatz[@]+"${zusatz[@]}"}" || true
 }
 
 # Install systemd watchdog and deadman-switch timers
@@ -1677,6 +1691,7 @@ cmd_bootstrap() {
     # Persistent bootstrap log (feldsupport: Fehler nach Neustart nachvollziehen)
     local logdir="${SCRIPT_DIR}/logs"
     local logfile="${logdir}/bootstrap_$(date +%Y-%m-%d_%H-%M-%S).log"
+    BOOTSTRAP_LOG="$logfile"
     mkdir -p "$logdir"
     # Der SSH-Satz der Schlussmeldung gilt nur fuer DIESEN Lauf: die Haertung
     # schreibt ihn neu, und laeuft sie nicht (roter Rauchtest), sagt die
@@ -2333,13 +2348,15 @@ cmd_mdns() {
 # password prompt and never aborts bootstrap; if it can't run automatically it
 # tells the operator to run `./arasul mdns` manually.
 setup_mdns_if_possible() {
-    local mdns_script="${SCRIPT_DIR}/scripts/setup/setup-mdns.sh"
+    local mdns_script="${SCRIPT_DIR}/scripts/setup/setup-mdns.sh" netzname
+    netzname="$(env_wert MDNS_NAME arasul)"
+    netzname="${netzname%.local}"
     if trockenlauf; then
         uebersprungen "mDNS (der Laeufer behaelt seinen Namen)"
         return 0
     fi
     if [ ! -f "$mdns_script" ]; then
-        log_warning "mDNS-Setup-Skript nicht gefunden — arasul.local nicht verfuegbar"
+        log_warning "mDNS-Setup-Skript nicht gefunden — ${netzname}.local nicht verfuegbar"
         return 0
     fi
 
@@ -2348,17 +2365,17 @@ setup_mdns_if_possible() {
         return 0
     fi
 
-    log_info "Konfiguriere mDNS (arasul.local)..."
+    log_info "Konfiguriere mDNS (${netzname}.local)..."
     if [ "$(id -u)" -eq 0 ]; then
-        bash "$mdns_script" || log_warning "mDNS-Setup fehlgeschlagen — spaeter './arasul mdns' ausfuehren"
+        bash "$mdns_script" || { log_warning "mDNS-Setup fehlgeschlagen — spaeter './arasul mdns' ausfuehren"; return 0; }
     elif sudo -n true 2>/dev/null; then
-        sudo bash "$mdns_script" || log_warning "mDNS-Setup fehlgeschlagen — spaeter './arasul mdns' ausfuehren"
+        sudo bash "$mdns_script" || { log_warning "mDNS-Setup fehlgeschlagen — spaeter './arasul mdns' ausfuehren"; return 0; }
     else
         log_warning "mDNS uebersprungen (kein root / kein passwortloses sudo)"
-        log_info "Fuer Zugriff via https://arasul.local bitte './arasul mdns' ausfuehren"
+        log_info "Fuer Zugriff via https://${netzname}.local bitte './arasul mdns' ausfuehren"
         return 0
     fi
-    log_success "mDNS konfiguriert (arasul.local)"
+    log_success "mDNS konfiguriert (${netzname}.local)"
 }
 
 # Test commands

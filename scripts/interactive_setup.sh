@@ -296,20 +296,11 @@ generate_bcrypt_hash() {
     fi
     log_debug "node bcryptjs not available or failed"
 
-    # Methode 4: Docker mit node (bcryptjs installieren, dann hashen)
-    log_debug "Trying bcrypt hash with docker node..."
-    if command -v docker &>/dev/null; then
-        local result
-        result=$(docker run --rm node:20-alpine sh -c "npm install --no-fund --no-audit bcryptjs 2>/dev/null && node -e \"const b=require('bcryptjs');process.stdout.write(b.hashSync(process.argv[1],12))\" '$password'" 2>/dev/null)
-        if [ -n "$result" ]; then
-            echo "$result"
-            return
-        fi
-    fi
-    log_debug "docker node not available or failed"
-
-    # Fallback: Hash wird vom Backend beim ersten Start generiert
-    log_warn "All bcrypt hash methods failed - hash will be generated on first start"
+    # Kein Werkzeug auf diesem Rechner: auf einem frischen Server der Normalfall
+    # und kein Fehler. Den Hash erzeugt dann der Bootstrap im Backend-Container
+    # (`init_admin_user` im Skript `arasul`), und DORT wird gemeldet, wenn auch das
+    # nicht geht. Bis 0.20.0 stand hier "All bcrypt hash methods failed", davor lud
+    # ein vierter Weg node:20-alpine samt npm-Paket aus dem Netz (J88).
     echo "GENERATE_ON_FIRST_START"
 }
 
@@ -383,9 +374,18 @@ main() {
     detect_hardware
 
     echo -e "  Erkannt: ${GREEN}${DEVICE_MODEL}${NC}"
-    echo -e "  RAM:     $((($(ram_mb_gesamt) + 512) / 1024)) GB | CPU: ${DEVICE_CORES} Kerne | CUDA: ${DEVICE_CUDA}"
+    # CUDA und ein Modell sagen nur etwas, wo eine Grafikkarte rechnet. Ohne sie
+    # standen hier bis 0.20.0 die Vorgaben des Profils, als waeren sie gemessen (J88).
+    local cuda='' mit_modell=nein
+    if [ "${ARASUL_LOKALE_KI:-}" != nein ] && gpu_vorhanden; then
+        cuda=" | CUDA: ${DEVICE_CUDA}"
+        mit_modell=ja
+    fi
+    echo -e "  RAM:     $((($(ram_mb_gesamt) + 512) / 1024)) GB | CPU: ${DEVICE_CORES} Kerne${cuda}"
     echo -e "  Profil:  ${GREEN}${DEVICE_PROFILE}${NC}"
-    echo -e "  Modell:  ${DEFAULT_LLM_MODEL} (empfohlen)"
+    if [ "$mit_modell" = ja ]; then
+        echo -e "  Modell:  ${DEFAULT_LLM_MODEL} (empfohlen)"
+    fi
     echo ""
     print_ok "Hardware erkannt"
 
@@ -432,7 +432,11 @@ main() {
     # wer den Wert wieder liest, streicht sie (`env_wert` im Skript `arasul`).
     echo -n -e "  ${DIM}Generiere Passwort-Hash...${NC}"
     ADMIN_HASH=$(generate_bcrypt_hash "$ADMIN_PASSWORD")
-    echo -e "\r  ${GREEN}✓${NC} Passwort-Hash generiert       "
+    if [ "$ADMIN_HASH" = "GENERATE_ON_FIRST_START" ]; then
+        echo -e "\r  ${GREEN}✓${NC} Startpasswort uebernommen, das Konto entsteht beim ersten Start"
+    else
+        echo -e "\r  ${GREEN}✓${NC} Passwort-Hash generiert       "
+    fi
 
     # =========================================================================
     # Schritt 3: Netzwerk
@@ -831,7 +835,7 @@ ENVEOF
     fi
 
     if [ -n "$DEVICE_PROFILE" ] && [ "$DEVICE_PROFILE" != "generic" ]; then
-        print_ok "Jetson-Profil eingebettet: ${DEVICE_PROFILE}"
+        print_ok "Geraeteprofil: ${DEVICE_PROFILE}"
     fi
 
     echo ""
@@ -841,12 +845,15 @@ ENVEOF
     if [ "$ZUGANG" = privat ]; then
         echo -e "  Erreichbar nur ueber ein privates Netz, die Adresse zeigt: ${GREEN}./arasul zugang${NC}"
     else
-        echo -e "  Dashboard erreichbar unter: ${GREEN}https://${SETUP_HOSTNAME}.local${NC}"
+        echo -e "  Nach der Installation erreichbar unter: ${GREEN}https://${SETUP_HOSTNAME}.local${NC}"
         echo -e "  ${DIM}(unterwegs zusaetzlich via Tailscale-Name, siehe Fernzugriff-Tab)${NC}"
     fi
-    echo ""
-    echo -e "  Naechster Schritt:"
-    echo -e "    ${BOLD}./arasul bootstrap${NC}"
+    # Aus install.sh und dem Bootstrap heraus geht es von selbst weiter.
+    if [ "${ARASUL_SETUP_TEIL:-}" != ja ]; then
+        echo ""
+        echo -e "  Naechster Schritt:"
+        echo -e "    ${BOLD}./arasul bootstrap${NC}"
+    fi
     echo -e "${BOLD}══════════════════════════════════════════════════════${NC}"
     echo ""
 }

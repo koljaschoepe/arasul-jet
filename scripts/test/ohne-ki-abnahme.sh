@@ -115,9 +115,18 @@ pruefe "hat keine .env geschrieben" "$(ja [ ! -e .env ])"
 abschnitt "2. ./install.sh --ohne-lokale-ki"
 belegt_mb() { df -Pm . | awk 'NR == 2 { print $3 }'; }
 vor_mb="$(belegt_mb)"; vor_s=$SECONDS
-bash ./install.sh --ohne-lokale-ki --ssh-behalten --passwort "$PASSWORT" </dev/null
-rc=$?
+# Wie auf einem nackten Server: nichts hier kann einen bcrypt-Hash erzeugen, das
+# muss der Bootstrap im Backend-Container tun (J88). Die Laeufer bringen mehr mit.
+mkdir -p "$ARBEIT/nackt"
+printf '#!/bin/sh\nexit 1\n' > "$ARBEIT/nackt/htpasswd"; chmod +x "$ARBEIT/nackt/htpasswd"
+echo 'raise ImportError("nackter Server")' > "$ARBEIT/nackt/bcrypt.py"
+PATH="$ARBEIT/nackt:$PATH" PYTHONPATH="$ARBEIT/nackt" \
+  bash ./install.sh --ohne-lokale-ki --ssh-behalten --passwort "$PASSWORT" </dev/null 2>&1 | tee "$ARBEIT/installation.txt"
+rc=${PIPESTATUS[0]}
 pruefe "install.sh endet mit 0" "$(ja [ "$rc" -eq 0 ])" "Rueckgabe $rc"
+bash scripts/test/installer-meldungen.sh --ausgabe "$ARBEIT/installation.txt" . || rot=$((rot + 1))
+pruefe "der Hash kam aus dem Backend" \
+  "$(ja [ "$(grep -cE 'Startpasswort uebernommen, das Konto entsteht|\] Passwort-Hash generiert' "$ARBEIT/installation.txt")" = 2 ])"
 echo "Gemessen: Installation $((SECONDS - vor_s)) s, danach $(($(belegt_mb) - vor_mb)) MB mehr belegt"
 # Nennt das Artefakt fertige Images (J70), darf hier nichts gebaut worden sein.
 if [ -f arasul-images.txt ]; then
@@ -186,6 +195,9 @@ CODE="$(curl -sk -o "$ARBEIT/rumpf" -w '%{http_code}' --max-time 600 -H "x-api-k
   -F "paket=@$ARBEIT/paket.tgz" "$BASIS/api/v1/external/apps")"
 pruefe "App in den Teststand" "$(ja [ "$CODE" = 201 ])" "HTTP $CODE"
 [ "$CODE" = 201 ] || rumpf
+ruf POST /api/freigaben '{"app_id":"gibt-es-nicht","benutzer_id":1}'
+pruefe "Freigabe einer unbekannten App: 400 mit einem Satz (J88)" \
+  "$(ja [ "$CODE $(rumpf | feld error.message | grep -c 'gibt-es-nicht.*gibt es auf diesem Gerät nicht')" = '400 1' ])" "$(rumpf | feld error.message)"
 CODE="$(curl -sk -o "$ARBEIT/rumpf" -w '%{http_code}' --max-time 300 -X POST -H "x-api-key: $SCHLUESSEL" \
   -H 'content-type: application/json' -d '{"ziel":"live"}' "$BASIS/api/v1/external/apps/$APP/schalten")"
 pruefe "App live geschaltet" "$(ja [ "$CODE" = 200 ])" "HTTP $CODE"

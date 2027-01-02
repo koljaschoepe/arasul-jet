@@ -7,7 +7,10 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOG_PREFIX="CONFIG" source "${SCRIPT_DIR}/../lib/logging.sh"
+# Eigene Zeile: vor `source` gesetzt gilt die Variable nur waehrend des Ladens,
+# und jede Zeile begann mit einem leeren "[]" (J88).
+LOG_PREFIX="CONFIG"
+source "${SCRIPT_DIR}/../lib/logging.sh"
 # shellcheck source=../lib/lokale-ki.sh
 source "${SCRIPT_DIR}/../lib/lokale-ki.sh"
 
@@ -361,11 +364,9 @@ if [ ! -d "config/secrets" ]; then
     WARNINGS=$((WARNINGS + 1))
 fi
 
-# Check if admin hash exists
-if [ ! -f "config/secrets/admin.hash" ]; then
-    log_warning "Admin hash file not found - run bootstrap to generate"
-    WARNINGS=$((WARNINGS + 1))
-fi
+# config/secrets/admin.hash wird hier nicht geprueft (J88): der Bootstrap schreibt
+# ihn erst nach dieser Pruefung, und kein Dienst liest ihn, es gilt die Datenbank.
+# Die Warnung davor stand in jeder frischen Installation.
 
 # Check if JWT secret file exists
 if [ ! -f "config/secrets/jwt_secret" ]; then

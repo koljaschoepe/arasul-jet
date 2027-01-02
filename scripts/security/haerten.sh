@@ -16,6 +16,8 @@
 #      nicht, samt dem Befehl zum Nachholen.
 #   2. Die Ausgabe der beiden Skripte wird gezeigt, eingerueckt, und nicht
 #      weggeworfen. Scheitert eines, steht seine letzte Zeile in der Meldung.
+#      Was die Paketverwaltung beim Einrichten von fail2ban schreibt, steht nur
+#      im Protokoll (`ARASUL_PROTOKOLL`, J88); scheitert sie, steht es auch hier.
 #   3. Der SSH-Port wird vor und nach der Haertung bei `sshd -T` erfragt. Hat
 #      er sich geaendert, steht das als Warnung da (das Kit sammelt Zeilen mit
 #      "Warnung" aus der Ausgabe des Installers ein und zeigt sie am Ende) und
@@ -173,7 +175,7 @@ fi
 LETZTE_ZEILE=""
 ausfuehren() {
     local ausgabe rc
-    ausgabe="$("${ALS_ROOT[@]}" bash "$@" 2>&1)"
+    ausgabe="$("${ALS_ROOT[@]}" ${ARASUL_PROTOKOLL:+env "ARASUL_PROTOKOLL=$ARASUL_PROTOKOLL"} bash "$@" 2>&1)"
     rc=$?
     [ -n "$ausgabe" ] && printf '%s\n' "$ausgabe" | sed 's/^/    /'
     LETZTE_ZEILE="$(printf '%s\n' "$ausgabe" | awk 'NF { z = $0 } END { print z }')"

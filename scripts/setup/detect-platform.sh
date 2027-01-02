@@ -177,7 +177,7 @@ detect_x86_model() {
             echo "x86_64 Server (keine GPU erkannt)"
         fi
     else
-        echo "x86_64 Server (kein nvidia-smi)"
+        echo "x86_64 Server (ohne NVIDIA-Grafikkarte)"
     fi
 }
 

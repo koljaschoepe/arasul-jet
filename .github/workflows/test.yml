@@ -752,6 +752,13 @@ jobs:
       - name: Installation holt das Modell und haertet ohne stille Fehler
         run: bash scripts/test/installation-haertet-und-holt.sh
 
+      # 02.01.2027 (J88): eine gelungene Installation zeigte Warnungen zum
+      # Startpasswort, "Version 1.0.0", CUDA ohne Grafikkarte und die Hinweise
+      # fremder Pakete. Mit Gegenprobe: echte Fehler stehen weiter da. Dieselbe
+      # Liste prueft die Ausgabe der echten Installationen (ohne-ki, haertung).
+      - name: Meldungen der Installation stimmen
+        run: bash scripts/test/installer-meldungen.sh
+
       # Der Schwesterfall, 27.08.2026: `docker logs … | grep -q …` unter
       # `pipefail`. grep steigt beim ersten Treffer aus, docker logs schreibt
       # in ein geschlossenes Rohr und endet mit 141, und die Bedingung wird

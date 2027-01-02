@@ -467,6 +467,7 @@ else
   ARASUL_LOKALE_KI="$LOKALE_KI" \
   ARASUL_ZUGANG="$ZUGANG" \
   ARASUL_PRIVATE_ADRESSE="$PRIVATE_ADRESSE" \
+  ARASUL_SETUP_TEIL=ja \
     bash "${WURZEL}/scripts/interactive_setup.sh" --non-interactive
 fi
 

@@ -50,6 +50,8 @@ fi
 PATH="$PATH:/usr/sbin:/sbin"
 # shellcheck source=ssh-umzug.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ssh-umzug.sh"
+# shellcheck source=../lib/paket.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/paket.sh"
 
 case "$SSH_PORT" in
     ''|*[!0-9]*) echo "SSH_PORT '${SSH_PORT}' ist keine Zahl"; exit 1 ;;
@@ -126,10 +128,7 @@ FAIL2BAN_FEHLT=false
 if [ "$INSTALL_FAIL2BAN" = true ]; then
     echo "[3/3] Installing and configuring fail2ban..."
     if ! command -v fail2ban-client &> /dev/null; then
-        # Auf einem frischen Server aktualisiert sich das System gerade selbst.
-        export DEBIAN_FRONTEND=noninteractive
-        apt-get -o DPkg::Lock::Timeout=300 update -qq || true
-        apt-get -o DPkg::Lock::Timeout=300 install -y -qq fail2ban || FAIL2BAN_FEHLT=true
+        paket_installieren fail2ban || FAIL2BAN_FEHLT=true
     fi
     if [ "$FAIL2BAN_FEHLT" = false ]; then
         _fail2ban_regel "${SSH_PORT}${ALTE_PORTS:+,${ALTE_PORTS// /,}}"
