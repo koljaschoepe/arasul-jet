@@ -1499,6 +1499,70 @@ jobs:
           done
 
   # ----------------------------------------------------------------------------
+  # Der Export fuer die Hilfe (J85, 02.01.2027): auf einem installierten Geraet
+  # liegen Marker fuer Passwoerter, Schluessel, Namen, Adressen und App-Inhalte,
+  # und keiner steht im Export, auf keinem der Wege. Die Schritte stehen im Kopf
+  # von `scripts/test/hilfe-export-abnahme.sh`. NUR HIER, nie am Orin.
+  # ----------------------------------------------------------------------------
+  hilfe-export:
+    name: Export fuer die Hilfe (Marker, nachgesucht)
+    needs: [changes, fertige-images-bauen]
+    if: needs.changes.outputs.spark == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: fertige-images-99.0.0
+          path: /tmp/images
+
+      - name: Docker von get.docker.com, das Artefakt
+        run: |
+          set -eu
+          sudo rm -f /usr/local/lib/docker/cli-plugins/docker-compose /etc/apt/sources.list.d/docker.*
+          curl -fsSL --retry 3 https://get.docker.com -o /tmp/get-docker.sh
+          sudo sh /tmp/get-docker.sh
+          bash scripts/deploy/artefakt-bauen.sh --ausgabe /tmp/dist --fassung 99.0.0 \
+            --images /tmp/images/arasul-images.txt --images-quelle http://127.0.0.1:8099
+
+      # Warum UID 1000 und /srv: siehe Job ohne-ki.
+      - name: Benutzer mit UID 1000
+        run: |
+          set -eu
+          name=$(getent passwd 1000 | cut -d: -f1 || true)
+          if [ -z "$name" ]; then
+            name=arasul
+            sudo useradd -m -u 1000 -s /bin/bash "$name"
+          fi
+          sudo usermod -aG docker "$name"
+          echo "$name ALL=(ALL) NOPASSWD:ALL" | sudo tee "/etc/sudoers.d/90-$name" >/dev/null
+          sudo mkdir -p /srv/arasul /srv/pruefung
+          sudo cp -R scripts tests/probe-daten /srv/pruefung/
+          sudo chown -R "$name": /srv/arasul /srv/pruefung /tmp/images /tmp/dist
+          echo "GERAET_BENUTZER=$name" >> "$GITHUB_ENV"
+
+      - name: Marker legen, exportieren, nachsuchen
+        timeout-minutes: 20
+        run: |
+          sudo -H -u "$GERAET_BENUTZER" env "PATH=$PATH" WEGWERF_RECHNER=ja \
+            bash /srv/pruefung/scripts/test/hilfe-export-abnahme.sh \
+            /tmp/dist /tmp/images /srv/arasul /srv/pruefung/probe-daten
+
+      - name: Wenn es rot ist, Container und Protokolle
+        if: failure() || cancelled()
+        run: |
+          docker ps -a || true
+          for d in dashboard-backend reverse-proxy docker-proxy; do
+            echo "::group::logs $d"
+            docker logs --tail 80 "$d" 2>&1 || true
+            echo "::endgroup::"
+          done
+
+  # ----------------------------------------------------------------------------
   # Ein gemieteter Server (J69, 31.12.2026): eine VM mit 2 Kernen, 4 GB, ohne
   # IPv6 im Kern, nur mit `root` und mit einer oeffentlichen Adresse. Darin laeuft
   # dieselbe Abnahme wie im Job darueber; danach prueft der Laeufer von aussen,
@@ -1645,6 +1709,7 @@ jobs:
         fertige-images,
         ausser-haus,
         weitergabe,
+        hilfe-export,
         mietserver,
         haertung,
       ]
@@ -1678,6 +1743,7 @@ jobs:
             FertigeImages=${{ needs.fertige-images.result }}
             AusserHaus=${{ needs.ausser-haus.result }}
             Weitergabe=${{ needs.weitergabe.result }}
+            HilfeExport=${{ needs.hilfe-export.result }}
             Mietserver=${{ needs.mietserver.result }}
             Haertung=${{ needs.haertung.result }}
         run: |
@@ -1692,7 +1758,7 @@ jobs:
             # Pfadpruefungszeile setzt fehler=1. Wer hier etwas aendert, darf
             # sich also nicht auf eine Reihenfolge verlassen, die dieser Block
             # gar nicht erzwingt. Aus der Review von #454.
-            if { [ "$name" = "Docker" ] || [ "$name" = "FremdeImages" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "ImagesBauen" ] || [ "$name" = "FertigeImages" ] || [ "$name" = "AusserHaus" ] || [ "$name" = "Weitergabe" ] || [ "$name" = "Mietserver" ] || [ "$name" = "Haertung" ]; } && [ "$ergebnis" = "skipped" ]; then
+            if { [ "$name" = "Docker" ] || [ "$name" = "FremdeImages" ] || [ "$name" = "SparkTrockenlauf" ] || [ "$name" = "OhneKI" ] || [ "$name" = "ImagesBauen" ] || [ "$name" = "FertigeImages" ] || [ "$name" = "AusserHaus" ] || [ "$name" = "Weitergabe" ] || [ "$name" = "HilfeExport" ] || [ "$name" = "Mietserver" ] || [ "$name" = "Haertung" ]; } && [ "$ergebnis" = "skipped" ]; then
               printf '%-13s %s (keine betroffenen Pfade)\n' "$name" "$ergebnis"
               continue
             fi

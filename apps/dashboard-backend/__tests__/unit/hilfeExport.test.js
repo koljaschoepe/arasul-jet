@@ -151,7 +151,13 @@ test('echte Werte kommen an', async () => {
 test('ein ungepruefter Wert kommt nicht in eine Zeile', () => {
   expect(() => zeile`Name: ${MARKER.name}`).toThrow('ungeprüfter Wert');
   expect(() => zeile`Name: ${{ toString: () => MARKER.name }}`).toThrow('ungeprüfter Wert');
-  for (const w of [zahl(ALLE), zeit(ALLE), fassung(ALLE), fassung('20270102-zwiebel')]) {
+  for (const w of [
+    zahl(ALLE),
+    zeit(ALLE),
+    fassung(ALLE),
+    fassung('20270102-zwiebel'),
+    fassung(MARKER.adresse),
+  ]) {
     expect(`${w}`).toBe('unbekannt');
   }
   expect(`${ausListe('constructor', ['a'])}`).toBe('anderes');

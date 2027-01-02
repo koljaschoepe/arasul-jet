@@ -40,10 +40,10 @@ function zeit(roh) {
     : UNBEKANNT;
 }
 
-/** `1.2.3` oder die Form eines Deploys, `20270102-1a2b3c4`. Sonst nichts. */
+/** `1.2.3` oder die Form eines Deploys, `20270102-1a2b3c4`. Vier Teile waeren eine Adresse. */
 function fassung(roh) {
   const t = String(roh ?? '').trim();
-  return /^\d{1,4}(\.\d{1,4}){1,3}$/.test(t) || /^20\d{6}-[0-9a-f]{7,12}$/.test(t)
+  return /^\d{1,4}(\.\d{1,4}){1,2}$/.test(t) || /^20\d{6}-[0-9a-f]{7,12}$/.test(t)
     ? new Wert(t)
     : UNBEKANNT;
 }

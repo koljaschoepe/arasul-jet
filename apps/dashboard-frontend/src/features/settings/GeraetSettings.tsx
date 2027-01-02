@@ -7,6 +7,7 @@
  *   Lizenz           Stufe, Personen genutzt von erlaubt, gültig bis,
  *                    „Einspielen"; Fingerabdruck aufgeklappt
  *   Fernzugriff      ein Schalter mit der Adresse; Technik aufgeklappt
+ *   Hilfe            der Export für uns, erst ansehen, dann herunterladen (J85)
  *   Über Arasul      die Fußzeile
  *
  * Bis zum 04.10.2026 waren das vier Bereiche (Allgemein, Sicherheit, Lizenz,
@@ -21,6 +22,7 @@ import { Unternehmen } from './geraet/Unternehmen';
 import { Aktualisierung } from './geraet/Aktualisierung';
 import { Lizenz } from './geraet/Lizenz';
 import { Fernzugriff } from './geraet/Fernzugriff';
+import { Hilfe } from './geraet/Hilfe';
 import { UeberArasul } from './geraet/UeberArasul';
 
 export function GeraetSettings({ abschnitt }: { abschnitt?: string }) {
@@ -38,7 +40,7 @@ export function GeraetSettings({ abschnitt }: { abschnitt?: string }) {
     <div className="animate-in fade-in flex flex-col gap-8" data-testid="geraet-seite" ref={seite}>
       <Kopf
         titel="Gerät"
-        beschreibung="Name des Unternehmens, Aktualisierung, Lizenz und Fernzugriff dieses Geräts."
+        beschreibung="Name des Unternehmens, Aktualisierung, Lizenz, Fernzugriff und Hilfe."
       />
       <Formularseite>
         <ComponentErrorBoundary componentName="Unternehmen">
@@ -52,6 +54,9 @@ export function GeraetSettings({ abschnitt }: { abschnitt?: string }) {
         </ComponentErrorBoundary>
         <ComponentErrorBoundary componentName="Fernzugriff">
           <Fernzugriff />
+        </ComponentErrorBoundary>
+        <ComponentErrorBoundary componentName="Hilfe">
+          <Hilfe />
         </ComponentErrorBoundary>
       </Formularseite>
       <UeberArasul />

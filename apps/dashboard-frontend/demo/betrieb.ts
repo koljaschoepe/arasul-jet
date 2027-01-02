@@ -77,6 +77,13 @@ export function betriebApi(a: Anfrage, z: DemoZustand, sprache: Sprache): Antwor
         },
         200
       );
+    case '/api/ops/hilfe-export':
+      return ok({
+        dateiname: 'arasul-hilfe-demo.txt',
+        text: 'Arasul: Export für die Hilfe\n\n== Gerät ==\nTyp: NVIDIA Jetson AGX Orin 64 GB, 12 Kerne, 61 GB Arbeitsspeicher\n\n== Dienste ==\npostgres-db: läuft, gesund, Neustarts 0\n',
+        enthaelt: ['Fassung, Gerätetyp, Speicher, Auslastung und Temperatur'],
+        enthaeltNicht: ['Namen, E-Mail-Adressen und Anmeldenamen von Personen'],
+      });
     case '/api/system/info':
       return {
         status: 200,

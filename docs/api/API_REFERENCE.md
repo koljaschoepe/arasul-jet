@@ -2522,9 +2522,16 @@ eine Übertragung läuft.
 
 Single consolidated endpoint that aggregates backup status, restore-drill status, service health, active alerts, undelivered notifications, current metrics, and retention counts for the System-Gesundheit dashboard widget.
 
-| Method | Endpoint            | Auth  | Description                         |
-| ------ | ------------------- | ----- | ----------------------------------- |
-| GET    | `/api/ops/overview` | Admin | Aggregated platform health snapshot |
+| Method | Endpoint                | Auth  | Description                                  |
+| ------ | ----------------------- | ----- | -------------------------------------------- |
+| GET    | `/api/ops/overview`     | Admin | Aggregated platform health snapshot          |
+| GET    | `/api/ops/hilfe-export` | Admin | Der Export für die Hilfe als Text (seit J85) |
+
+**GET /api/ops/hilfe-export:** `data.text` ist die ganze Datei, `data.dateiname`
+ihr Name, `data.enthaelt` und `data.enthaeltNicht` die zwei Listen, die auch in
+der Datei stehen. Kein freier Text aus dem Betrieb: nur feste Sätze, Zahlen,
+Zeitpunkte, Fassungen und Wörter aus festen Listen. Ein Teil, der nicht
+antwortet, steht als „Nicht lesbar“ darin; die Antwort bleibt 200.
 
 **GET /api/ops/overview Response:**
 
