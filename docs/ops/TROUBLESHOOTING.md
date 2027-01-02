@@ -407,11 +407,14 @@ Bitte halten Sie folgende Informationen bereit:
 1. **Seriennummer** des Jetson
 2. **Fehlerbeschreibung:** Was genau passiert?
 3. **Zeitpunkt:** Wann trat das Problem auf?
-4. **Support-Logs exportieren:**
+4. **Export für die Hilfe:** Verwaltung → Gerät → Hilfe → „Export ansehen“,
+   dort herunterladen. Antwortet die Oberfläche nicht, am Gerät:
    ```bash
    ./scripts/util/export-support-logs.sh
-   # Erzeugt: data/support-logs-<datum>.tar.gz
+   # legt data/arasul-hilfe-<Datum>-<Uhrzeit>.txt an
    ```
+   Was darin steht und was nicht:
+   [REMOTE_MAINTENANCE.md](REMOTE_MAINTENANCE.md#export-für-die-hilfe)
 
 ### Kontakt
 

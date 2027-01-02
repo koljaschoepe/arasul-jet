@@ -274,6 +274,11 @@ der Modelle regelt das Gerät selbst nach Nutzung.
 - **Fernzugriff:** ein Schalter und die Adresse, unter der das Gerät unterwegs
   erreichbar ist, dazu die Adresse im Firmennetz und das Gerätezertifikat
   (Abschnitt 8). Die Technik (IP, Tailnet, Geräte im Tailnet, SSH) klappt auf.
+- **Hilfe:** der Export für uns, wenn etwas nicht läuft. „Export ansehen“ zeigt
+  die ganze Datei, „Herunterladen“ speichert genau diesen Text. Darin stehen
+  Zustand, Zahlen und Zeitpunkte, keine Passwörter, keine Namen und nichts aus
+  Ihren Apps ([vollständige Liste](REMOTE_MAINTENANCE.md#export-für-die-hilfe)).
+  Das Gerät verschickt nichts von selbst.
 - **Über Arasul:** die Fußzeile mit Gerätename, Laufzeit und Unterstützung;
   Versionskennung, Bau und JetPack klappen auf.
 

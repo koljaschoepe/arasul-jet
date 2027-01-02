@@ -1081,8 +1081,6 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Nachts selbst einspielen': 'Install automatically at night',
   Name: 'Name',
   'Name des Modells': 'Model name',
-  'Name des Unternehmens, Aktualisierung, Lizenz und Fernzugriff dieses Geräts.':
-    'Company name, update, licence and remote access for this device.',
   'Name im Tailnet': 'Name on the tailnet',
   'Neu erzeugen': 'Generate new',
   'Neu geschrieben': 'Newly written',
@@ -1985,4 +1983,42 @@ export const WOERTER_SHELL: Record<string, string> = {
   'Dieses Gerät ist aus dem Internet erreichbar. Das erste Konto entsteht nur im privaten Netz.':
     'This device can be reached from the internet. The first account is only created in the private network.',
   'Bitte richten Sie zuerst den zweiten Faktor ein.': 'Please set up the second factor first.',
+
+  // Der Export für die Hilfe (J85); die Listen kommen aus hilfeExport.js
+  Hilfe: 'Help',
+  'Name des Unternehmens, Aktualisierung, Lizenz, Fernzugriff und Hilfe.':
+    'Company name, update, license, remote access and help.',
+  'Wenn etwas nicht läuft, hilft uns der Export weiter: eine Textdatei mit dem Zustand des Geräts, ohne Passwörter und ohne Daten von Personen.':
+    'If something is not working, the export helps us: a text file with the state of the device, without passwords and without personal data.',
+  'Export ansehen': 'View export',
+  'Wird zusammengestellt …': 'Being compiled …',
+  'Der Export ließ sich nicht erzeugen. Am Gerät selbst geht es mit „./scripts/util/export-support-logs.sh“.':
+    'The export could not be created. On the device itself, “./scripts/util/export-support-logs.sh” does it.',
+  'Export für die Hilfe': 'Export for support',
+  'Das ist die ganze Datei. Das Gerät verschickt sie nicht, das tun Sie.':
+    'This is the whole file. The device does not send it, you do.',
+  'Darin steht': 'It contains',
+  'Nicht darin': 'It does not contain',
+  'Schicken Sie die Datei an': 'Send the file to',
+  'und schreiben Sie dazu, was nicht geht und seit wann.':
+    'and add what is not working and since when.',
+  'Fassung, Gerätetyp, Speicher, Auslastung und Temperatur':
+    'Version, device type, storage, load and temperature',
+  'Zustand der Dienste: läuft oder nicht, Neustarts, letzter Fehlercode':
+    'State of the services: running or not, restarts, last error code',
+  'Wie oft Dienste Fehler melden und welche bekannte Ursache dahintersteckt':
+    'How often services report errors and which known cause is behind them',
+  'Ereignisse der Selbstheilung, Sicherungen und Aktualisierungen mit Zeitpunkt und Ergebnis':
+    'Self-healing events, backups and updates with time and result',
+  'Anzahl der Apps, ihrer Flow-Läufe und der Personen, ohne Namen':
+    'Number of apps, their flow runs and people, without names',
+  'Passwörter, Schlüssel und Werte aus den Einstellungen':
+    'Passwords, keys and values from the settings',
+  'Namen, E-Mail-Adressen und Anmeldenamen von Personen':
+    'Names, email addresses and sign-in names of people',
+  'Name der Firma, Gerätename und Adressen im Netz':
+    'Company name, device name and network addresses',
+  'Inhalte und Namen aus Apps, Flows und dem Firmenordner':
+    'Content and names from apps, flows and the company folder',
+  'Zeilen aus den Protokollen': 'Lines from the logs',
 };

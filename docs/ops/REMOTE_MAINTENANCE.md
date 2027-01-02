@@ -203,16 +203,56 @@ sudo systemctl enable wg-quick@wg0
 
 ---
 
-## Support-Log Export
+## Export für die Hilfe
 
-Vor der Fernwartung Support-Logs exportieren:
+Vor der Fernwartung, oft statt ihr: eine Textdatei mit dem Zustand des Geräts.
+
+**In der Oberfläche:** Verwaltung → Gerät → **Hilfe** → „Export ansehen“. Dort
+steht der ganze Text, bevor ihn jemand herunterlädt. „Herunterladen“ speichert
+genau diesen Text. Das Gerät verschickt nichts von selbst.
+
+**Am Gerät**, auch wenn die Oberfläche nicht antwortet:
 
 ```bash
 ./scripts/util/export-support-logs.sh
+# legt data/arasul-hilfe-<Datum>-<Uhrzeit>.txt an
 ```
 
-Die erzeugte Datei (`data/support-logs-*.tar.gz`) kann per E-Mail oder Dateitransfer
-an den Support gesendet werden. Sie enthaelt keine Passwoerter oder persoenlichen Daten.
+Beide Wege nutzen denselben Erzeuger
+(`apps/dashboard-backend/src/services/hilfe/`).
+
+**Darin steht:**
+
+- Fassung, Gerätetyp, Speicher, Auslastung und Temperatur
+- Zustand der Dienste: läuft oder nicht, Neustarts, letzter Fehlercode
+- Wie oft Dienste Fehler melden und welche bekannte Ursache dahintersteckt
+- Ereignisse der Selbstheilung, Sicherungen und Aktualisierungen mit Zeitpunkt und Ergebnis
+- Anzahl der Apps, ihrer Flow-Läufe und der Personen, ohne Namen
+
+**Nicht darin:**
+
+- Passwörter, Schlüssel und Werte aus den Einstellungen
+- Namen, E-Mail-Adressen und Anmeldenamen von Personen
+- Name der Firma, Gerätename und Adressen im Netz
+- Inhalte und Namen aus Apps, Flows und dem Firmenordner
+- Zeilen aus den Protokollen
+
+**Warum das hält:** Der Export schwärzt nichts, er nimmt nur auf, was erlaubt
+ist: feste Sätze aus dem Quelltext, Zahlen, Zeitpunkte, Fassungsnummern und
+Wörter aus festen Listen. Aus den Protokollen zählt er bekannte Ursachen und die
+eigenen Meldungen der Verwaltung; statt der Werte darin steht „…“. Geprüft wird
+das bei jeder Änderung mit Markern für Passwörter, Schlüssel, Namen,
+E-Mail-Adressen und App-Inhalte, als Test
+(`apps/dashboard-backend/__tests__/unit/hilfeExport.test.js`) und an einem frisch
+installierten Gerät (`scripts/test/hilfe-export-abnahme.sh`).
+
+**Archive aus Fassungen vor 0.20.0** (`data/support-logs-*.tar.gz`,
+`data/diagnostics/`) enthalten Protokollzeilen und damit möglicherweise Namen und
+Zugangsdaten. Nicht mehr verschicken, löschen.
+
+Braucht die Hilfe mehr, etwa eine bestimmte Protokollzeile, sieht der
+Administrator sie am Gerät selbst an (`docker compose logs <dienst>`) und
+entscheidet, was er weitergibt.
 
 ---
 

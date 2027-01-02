@@ -13,6 +13,7 @@ const db = require('../../database');
 const dockerService = require('../../services/core/docker');
 const { requireAuth, requireRole } = require('../../middleware/auth');
 const { asyncHandler } = require('../../middleware/errorHandler');
+const hilfeExport = require('../../services/hilfe/hilfeExport');
 const logger = require('../../utils/logger');
 const {
   readBackupReport,
@@ -199,6 +200,21 @@ router.get(
       },
       timestamp: new Date().toISOString(),
     });
+  })
+);
+
+/**
+ * GET /api/ops/hilfe-export
+ *
+ * Der Export fuer die Hilfe (J85) als Text. Die Oberflaeche zeigt ihn und
+ * speichert genau diesen Text; geschickt wird er von einem Menschen.
+ */
+router.get(
+  '/hilfe-export',
+  requireAuth,
+  requireRole('admin'),
+  asyncHandler(async (req, res) => {
+    res.json({ data: await hilfeExport.erzeuge(), timestamp: new Date().toISOString() });
   })
 );
 
