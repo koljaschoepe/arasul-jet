@@ -211,7 +211,7 @@ Tabelle `arasul` und die App bekäme auf ihre eigenen Daten „permission denied
 **Nur eine App** (J35): `POST /api/backup/wiederherstellung/app/:id` ruft
 `wiederherstellen.sh --app-datenbank arasul_app_<id>_<stand>` je gesichertem
 Stand. Angefasst wird genau diese Datenbank — vorher abgezogen nach
-`vor_wiederherstellung/<name>_vorher_<zeit>.sql.gz.enc`, dann neu angelegt (ein
+`vor_wiederherstellung/<name>_vorher_<zeit>.sql.gz`, dann neu angelegt (ein
 Abzug mit `--clean` räumt nur weg, was er kennt) und eingespielt. Keine
 Plattform-Tabelle, kein Ordner, kein Bericht des ganzen Weges. Das geht auch,
 wenn die App gerade entfernt ist; das nächste Einspielen findet die Daten vor.
@@ -780,8 +780,8 @@ Außer den Ständen liegen bis zu drei Arten von Firmendaten unter `/backups`.
 | `staende-<abdruck>/` eines anderen Schlüssels                   | verschlüsselt mit jenem Schlüssel          | nur von Hand                              |
 | Tagesordner von vor M5 (`postgres/`, `apps/`, … `wal-archive/`) | wie damals geschrieben                     | nur von Hand                              |
 
-**Kopien davor.** Jede neue Kopie geht verschlüsselt auf die Platte (`.enc`,
-AES-256) und ist nur für root lesbar. Ohne Sicherungsschlüssel bleibt sie im
+**Kopien davor.** Jede neue Kopie geht verschlüsselt auf die Platte (AES-256;
+der Dateiname bleibt, am Anfang steht `Salted__`) und ist nur für root lesbar. Ohne Sicherungsschlüssel bleibt sie im
 Klartext, dann aber auch nur für root. Was frühere Fassungen im Klartext abgelegt haben, verschlüsselt
 der nächste Sicherungslauf nach und entfernt das Original erst, wenn sich die
 verschlüsselte Fassung mit demselben Inhalt zurücklesen ließ. Die Frist ist
