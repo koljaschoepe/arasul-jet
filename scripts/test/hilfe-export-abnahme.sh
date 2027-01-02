@@ -168,6 +168,9 @@ sauber() { # <Beschriftung> <datei>
   pruefe "$1: keine E-Mail-Adresse, keine Adresse im Netz" \
     "$(if grep -qE '[^ ]@[^ ]|([0-9]{1,3}\.){3}[0-9]{1,3}' "$2"; then echo nein; else echo ja; fi)"
 }
+zeige() { # <datei>: nur wenn kein Marker darin steht, auch wenn sonst etwas rot ist
+  if cat "$T"/m/* | grep -qiFf - "$1"; then echo "       (nicht gezeigt, ein Marker steht darin)"; else sed 's/^/       /' "$1"; fi
+}
 traegt() { # <Beschriftung> <datei> <text>
   pruefe "$1: nennt: $3" "$(ja grep -qF -- "$3" "$2")"
 }
@@ -186,7 +189,7 @@ for t in 'Fassung: 99.0.0' 'postgres-db: läuft, gesund' 'App 1 (test): läuft' 
   traegt Oberflaeche "$T/oberflaeche.txt" "$t"
 done
 echo "-- die Datei, wie sie ein Administrator sieht"
-if [ "$rot" -eq 0 ]; then sed 's/^/       /' "$T/oberflaeche.txt"; fi
+zeige "$T/oberflaeche.txt"
 
 skript() { # <name>: legt $T/<name>.txt
   rm -rf "$T/aus"
@@ -210,9 +213,11 @@ skript Ohne-Verwaltung
 traegt Ohne-Verwaltung "$T/Ohne-Verwaltung.txt" 'dashboard-backend: beendet'
 traegt Ohne-Verwaltung "$T/Ohne-Verwaltung.txt" 'Tabelle oder Spalte fehlt'
 traegt Ohne-Verwaltung "$T/Ohne-Verwaltung.txt" 'Fassung: 99.0.0'
+zeige "$T/Ohne-Verwaltung.txt"
 docker stop docker-proxy postgres-db >/dev/null
 skript Fast-alles-aus
 traegt Fast-alles-aus "$T/Fast-alles-aus.txt" 'postgres-db: beendet'
 traegt Fast-alles-aus "$T/Fast-alles-aus.txt" 'Nicht lesbar'
+zeige "$T/Fast-alles-aus.txt"
 pruefe "kein Hilfscontainer bleibt zurueck" "$(ja [ -z "$(docker ps -aq --filter label=com.docker.compose.oneoff=True)" ])"
 ende

@@ -304,8 +304,8 @@ async function benutzung() {
            (SELECT count(*) FROM app_staende WHERE stand = 'live') AS live,
            (SELECT count(*) FROM admin_users) AS personen`);
   const laeufe = await abfrage(`
-    SELECT status, count(*) AS anzahl, max(started_at) AS zuletzt FROM flow_runs
-     WHERE started_at > NOW() - INTERVAL '7 days' GROUP BY 1 ORDER BY 2 DESC LIMIT 20`);
+    SELECT status, count(*) AS anzahl, max(created_at) AS zuletzt FROM flow_runs
+     WHERE created_at > NOW() - INTERVAL '7 days' GROUP BY 1 ORDER BY 2 DESC LIMIT 20`);
   return [
     zeile`${zahl(n.apps)} Apps, davon live ${zahl(n.live)}; ${zahl(n.personen)} Personen`,
     ...laeufe.map(

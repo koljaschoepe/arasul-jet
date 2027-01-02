@@ -34,9 +34,9 @@ docker compose exec -T dashboard-backend node src/cli/hilfeExport.js > "$ENTWURF
 if ! vollstaendig; then
   # Der Server der Verwaltung laeuft nicht. Ein eigener, kurzer Lauf aus
   # demselben Image, mit dem Zugang zu Docker am docker-proxy vorbei, denn auch
-  # der kann stehen.
+  # der kann stehen. Die Gruppe des Sockets heisst auf jedem Rechner anders.
   echo "Die Verwaltung antwortet nicht, der Export entsteht ohne sie."
-  docker compose run --rm --no-deps -T --pull never \
+  DOCKER_GID="$(stat -c %g /var/run/docker.sock)" docker compose run --rm --no-deps -T --pull never \
     -v /var/run/docker.sock:/var/run/docker.sock -e DOCKER_HOST=/var/run/docker.sock \
     dashboard-backend node src/cli/hilfeExport.js > "$ENTWURF" 2>/dev/null || true
 fi
