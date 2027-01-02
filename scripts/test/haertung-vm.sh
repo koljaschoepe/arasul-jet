@@ -92,7 +92,10 @@ iptables -I "${SPERRE[@]}"
 if [ "$VM_UBUNTU" = noble ]; then
   abschnitt "2. Zweimal abgebrochen, dann derselbe Befehl"
   BEFEHL='cd /root/arasul && ./install.sh --ohne-lokale-ki --benutzer-anlegen --passwort'
-  als_root "$BEFEHL kurz" 2>&1 | tail -4
+  # Ein Ordner an der Stelle von `.env.tmp` haelt den Lauf nach dem Umzug an.
+  als_root 'mkdir /root/arasul/.env.tmp'
+  als_root "$BEFEHL AbnahmeCi2026x" 2>&1 | tail -4
+  als_root 'rmdir /root/arasul/.env.tmp /home/arasul/arasul/.env.tmp'
   pruefe "Abbruch vor der .env, der Benutzer ist da" "$(ja als_kunde 'test -x arasul/install.sh && test ! -e arasul/.env')"
 
   als_root "systemd-run -q --unit=versuch -p StandardOutput=file:/root/versuch.log -p StandardError=file:/root/versuch.log bash -c '$BEFEHL AbnahmeCi2026x'"

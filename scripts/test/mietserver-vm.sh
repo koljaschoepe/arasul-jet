@@ -99,15 +99,24 @@ als_root 'systemctl stop belegt'
 
 # --- 2. Der Benutzer ----------------------------------------------------------------------
 abschnitt "2. --benutzer-anlegen"
-# Ein zu kurzes Passwort haelt den Lauf NACH dem Umzug an, vor der `.env`: die
-# Installation selbst faehrt gleich die Abnahme.
-aus="$(als_root 'cd /root/arasul && ./install.sh --ohne-lokale-ki --benutzer-anlegen --passwort kurz' 2>&1)"
+# Ein zu kurzes Passwort haelt den Lauf an, bevor etwas geaendert ist (J89).
+aus="$(als_root 'cd /root/arasul && ./install.sh --ohne-lokale-ki --benutzer-anlegen --passwort kurz' 2>&1)"; rc=$?
+echo "$aus"
+pruefe "ein zu kurzes Startpasswort: der Grund steht da, es gibt noch keinen Benutzer" \
+  "$(ja [ "$rc $(grep -c 'Mindestens 8 Zeichen' <<<"$aus") $(als_root 'id -u arasul 2>/dev/null || echo keiner')" = '1 1 keiner' ])" "Rueckgabe $rc"
+# Ein Ordner an der Stelle von `.env.tmp` haelt den Lauf NACH dem Umzug an, vor der
+# `.env`: die Installation selbst faehrt gleich die Abnahme.
+als_root 'mkdir /root/arasul/.env.tmp'
+aus="$(als_root 'cd /root/arasul && ./install.sh --ohne-lokale-ki --benutzer-anlegen' 2>&1)"
+als_root 'rmdir /root/arasul/.env.tmp /home/arasul/arasul/.env.tmp'
 echo "$aus"
 pruefe "der Benutzer arasul hat UID 1000" "$(ja [ "$(als_root 'id -u arasul')" = 1000 ])"
 pruefe "root's SSH-Schluessel gilt fuer ihn" "$(ja als_kunde true)"
 pruefe "er darf Docker und sudo" "$(ja als_kunde 'docker info && sudo -n true')"
 pruefe "der Installer lief dort weiter" "$(ja [ "$(grep -c 'Rechner in Ordnung' <<<"$aus")" = 2 ])"
 pruefe "Arasul liegt in seinem Heimatordner, ohne .env" "$(ja als_kunde 'test -x arasul/install.sh && test ! -e arasul/.env')"
+pruefe "und der unerwartete Abbruch nennt Schritt und Stelle" \
+  "$(ja grep -qE 'Abgebrochen im Schritt "\.env schreiben" \(interactive_setup\.sh, Zeile [0-9]+' <<<"$aus")"
 [ "$rot" -eq 0 ] || ende
 
 # --- 3. Die Abnahme ------------------------------------------------------------------------
